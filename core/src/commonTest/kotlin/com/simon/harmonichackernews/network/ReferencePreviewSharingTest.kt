@@ -28,10 +28,11 @@ class ReferencePreviewSharingTest {
         val github = LinkPreviewData.GitHub(RepoInfo(owner = "data-desk-eco", name = "sift"))
         var fail = false
         val requested = mutableListOf<String>()
-        val overlay = runtime(repository { summary }) { url ->
+        val recent = RecentLinkPreviews()
+        val overlay = runtime(repository { summary }, cachedProvider = recent::get) { url ->
             requested += url
             if (fail) error("Rate limited")
-            github
+            github.also { recent.begin(url).complete(it) }
         }
         overlay.load(PAGE, "Fallback", null)
         runCurrent()
@@ -42,7 +43,7 @@ class ReferencePreviewSharingTest {
         fail = true
         overlay.load(PAGE, "Fallback", null)
         runCurrent()
-        assertNull(overlay.state.value.providerPreview)
+        assertEquals(github, overlay.state.value.providerPreview)
         assertNull(overlay.state.value.error)
         assertEquals(summary, overlay.state.value.summary)
     }
@@ -186,12 +187,13 @@ class ReferencePreviewSharingTest {
     private fun TestScope.runtime(
         repository: StoryPreviewRepository,
         online: Boolean = true,
+        cachedProvider: (String) -> LinkPreviewData? = { null },
         loadProvider: suspend (String) -> LinkPreviewData? = { null },
     ) =
         ReferenceLinkPreviewRuntime(backgroundScope, repository, object : ConnectivityService {
             override fun isOnline() = online
             override fun isUnmetered() = online
-        }, loadProvider)
+        }, loadProvider, cachedProvider)
 
     companion object { private const val PAGE = "https://example.com/article" }
 }

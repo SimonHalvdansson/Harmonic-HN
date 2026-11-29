@@ -114,6 +114,7 @@ class CommentsFeatureRuntime(
     private val publishStoryUpdate: (Story) -> Unit = {},
     previewResourceService: StoryPreviewResourceService? = null,
     private val storyResourceTints: StoryResourceTintStore = StoryResourceTintStore.None,
+    private val restoreRichPreview: (Story) -> Unit = {},
     private val nowMillis: () -> Long,
 ) {
     private val mutableEffects = MutableSharedFlow<CommentsFeatureEffect>(extraBufferCapacity = 32)
@@ -237,6 +238,7 @@ class CommentsFeatureRuntime(
             automaticSummaryRequested = false
             summaryPageTextRetryAttempted = false
             summaryPageTextRetryPending = false
+            restoreRichPreview(initialStory)
             sessionState.story = initialStory
             sessionState.showWebsite = showWebsite
             sessionState.scrollToCommentId = scrollToCommentId
@@ -509,6 +511,7 @@ class CommentsFeatureRuntime(
             if (headerGeneration != generation || story !== target || header?.storyId != target.id) return@launch
             if (!target.loaded) {
                 header.applyTo(target)
+                restoreRichPreview(target)
             } else if (target.kids?.isNotEmpty() != true && header.topLevelCommentIds.isNotEmpty()) {
                 // Loaded feed/search metadata is newer. Only fill its missing comment ordering.
                 target.kids = header.topLevelCommentIds.toIntArray()

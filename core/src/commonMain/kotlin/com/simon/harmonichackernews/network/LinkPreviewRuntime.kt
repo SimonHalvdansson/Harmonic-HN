@@ -23,19 +23,18 @@ class LinkPreviewRuntime(
 ) {
     private val mutableState = MutableStateFlow(LinkPreviewRuntimeState())
     private var activeJob: Job? = null
-    private val failedUrls = mutableSetOf<String>()
+    private val completedUrls = mutableSetOf<String>()
 
     val state: StateFlow<LinkPreviewRuntimeState> = mutableState.asStateFlow()
 
     fun load(
         url: String?,
         preferences: LinkPreviewPreferences,
-        alreadyLoaded: Boolean,
     ): Boolean {
-        if (url.isNullOrBlank() || alreadyLoaded || mutableState.value.loading) return false
+        if (url.isNullOrBlank() || mutableState.value.loading) return false
         // The transport owns bounded transient retries, keeping this request loading throughout.
-        // Later thread/cache updates must not restart a failed request (especially a rate limit).
-        if (url in failedUrls) return false
+        // Later thread/cache updates must not repeat a completed refresh (including a failure or rate limit).
+        if (url in completedUrls) return false
         val provider = useCase.selectProvider(url, preferences) ?: return false
         activeJob?.cancel()
         val generation = mutableState.value.generation + 1
@@ -44,6 +43,7 @@ class LinkPreviewRuntime(
             try {
                 val preview = useCase.load(provider, url)
                 if (mutableState.value.generation == generation) {
+                    completedUrls += url
                     mutableState.value = LinkPreviewRuntimeState(
                         preview = preview,
                         generation = generation,
@@ -51,7 +51,7 @@ class LinkPreviewRuntime(
                 }
             } catch (error: CancellationException) {
                 if (error is TimeoutCancellationException && mutableState.value.generation == generation) {
-                    failedUrls += url
+                    completedUrls += url
                     mutableState.value = LinkPreviewRuntimeState(
                         failure = "Preview timed out",
                         generation = generation,
@@ -61,7 +61,7 @@ class LinkPreviewRuntime(
                 }
             } catch (error: Throwable) {
                 if (mutableState.value.generation == generation) {
-                    failedUrls += url
+                    completedUrls += url
                     mutableState.value = LinkPreviewRuntimeState(
                         failure = error.message?.takeIf(String::isNotBlank) ?: "Preview failed",
                         generation = generation,

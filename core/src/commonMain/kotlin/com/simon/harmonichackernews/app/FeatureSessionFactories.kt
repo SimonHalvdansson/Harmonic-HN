@@ -6,7 +6,6 @@ import com.simon.harmonichackernews.network.AlgoliaCommentRequest
 import com.simon.harmonichackernews.network.CommentThreadRepository
 import com.simon.harmonichackernews.network.CaptchaAwareHackerNewsActions
 import com.simon.harmonichackernews.network.HackerNewsCaptchaChallenge
-import com.simon.harmonichackernews.network.LinkPreviewUseCase
 import com.simon.harmonichackernews.network.StoryFeedRepository
 import com.simon.harmonichackernews.network.StoryLinkPreviewSession
 import com.simon.harmonichackernews.platform.CommentsPlatformDependencies
@@ -204,6 +203,7 @@ fun HarmonicAppComposition.createCommentsFeatureStore(
             cache = recentSummaries,
         ),
         canLoadArticleTextOnDemand = host.canLoadArticleTextOnDemand,
+        restoreRichPreview = { richLinkPreviews.restore(it, host.userSettings.reading) },
         loadCachedStoryHeader = { storyCache.loadStoryHeader(it) },
         isThreadCached = storyCache::hasStoryPayload,
         hasViewedComments = storyCache::hasViewedComments,
@@ -304,7 +304,7 @@ fun HarmonicAppComposition.createStoryLinkPreviewSession(
 ): StoryLinkPreviewSession = StoryLinkPreviewSession(
     scope = scope,
     story = story,
-    useCase = LinkPreviewUseCase(network.linkPreviewRepository),
+    useCase = richLinkPreviews,
     readingPreferences = readingPreferences,
     onPreviewChanged = onPreviewChanged,
 )

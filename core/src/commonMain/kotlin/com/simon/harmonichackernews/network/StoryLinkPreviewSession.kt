@@ -14,12 +14,12 @@ import kotlinx.coroutines.launch
 class StoryLinkPreviewSession(
     scope: CoroutineScope,
     private val story: Story?,
-    useCase: LinkPreviewUseCase,
+    private val useCase: LinkPreviewUseCase,
     private val readingPreferences: ReadingPreferences,
     private val onPreviewChanged: () -> Unit,
 ) {
     private val network = LinkPreviewRuntime(scope, useCase)
-    private val nitter = NitterLinkPreviewRuntime(scope)
+    private val nitter = NitterLinkPreviewRuntime(scope, recent = useCase.recent)
     private var networkState = LinkPreviewRuntimeState()
     private var nitterState = NitterLinkPreviewState()
 
@@ -30,10 +30,12 @@ class StoryLinkPreviewSession(
 
     fun loadNetworkPreviews(): Boolean {
         val current = story ?: return false
+        if (!current.hasLoadedLinkPreview() && useCase.restore(current, readingPreferences)) {
+            onPreviewChanged()
+        }
         return network.load(
             url = current.url,
             preferences = LinkPreviewPreferences(readingPreferences.activeLinkPreviews),
-            alreadyLoaded = current.hasLoadedLinkPreview(),
         )
     }
 
@@ -48,7 +50,7 @@ class StoryLinkPreviewSession(
         return nitter.prepareLoad(
             requestedUrl = url,
             preferences = nitterPreferences(),
-            alreadyLoaded = story?.nitterInfo != null,
+            alreadyLoaded = nitter.state.value.preview != null,
             extractor = extractor,
         )
     }
@@ -60,7 +62,7 @@ class StoryLinkPreviewSession(
         nitter.onPageFinished(
             loadedUrl = url,
             preferences = nitterPreferences(),
-            alreadyLoaded = story?.nitterInfo != null,
+            alreadyLoaded = nitter.state.value.preview != null,
             extractor = extractor,
         )
     }
@@ -94,7 +96,7 @@ class StoryLinkPreviewSession(
 
     private fun syncLoading(changed: Boolean) {
         val current = story ?: return
-        val loading = networkState.loading || nitterState.loading
+        val loading = !current.hasLoadedLinkPreview() && (networkState.loading || nitterState.loading)
         if (current.linkPreviewLoading != loading || changed) {
             current.linkPreviewLoading = loading
             onPreviewChanged()

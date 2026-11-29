@@ -49,12 +49,13 @@ data class NitterLinkPreviewState(
  * Portable redirect and page-extraction state machine. The platform owns the web page and
  * JavaScript implementation through [WebPageExtractor].
  */
-class NitterLinkPreviewRuntime(
+internal class NitterLinkPreviewRuntime(
     private val scope: CoroutineScope,
     private val maxAttempts: Int = DEFAULT_MAX_ATTEMPTS,
     private val pageLoadTimeoutMillis: Long = DEFAULT_PAGE_LOAD_TIMEOUT_MILLIS,
     private val htmlReadTimeoutMillis: Long = DEFAULT_HTML_READ_TIMEOUT_MILLIS,
     private val retryDelaysMillis: List<Long> = DEFAULT_RETRY_DELAYS_MILLIS,
+    private val recent: RecentLinkPreviews? = null,
 ) {
     private val mutableState = MutableStateFlow(NitterLinkPreviewState())
     private var activeJob: Job? = null
@@ -81,7 +82,7 @@ class NitterLinkPreviewRuntime(
             requestedUrl
         }
         if (!alreadyLoaded && shouldExtract(targetUrl, preferences)) {
-            beginRead(targetUrl, extractor, pageLoadTimeoutMillis)
+            beginRead(targetUrl, extractor, preferences.instanceUrl, pageLoadTimeoutMillis)
         } else {
             cancel()
         }
@@ -97,7 +98,7 @@ class NitterLinkPreviewRuntime(
         if (alreadyLoaded || !preferences.previewEnabled || !NitterPreview.isNitterUrl(loadedUrl, preferences.instanceUrl)) {
             return false
         }
-        beginRead(loadedUrl.orEmpty(), extractor, initialDelayMillis = 0)
+        beginRead(loadedUrl.orEmpty(), extractor, preferences.instanceUrl, initialDelayMillis = 0)
         return true
     }
 
@@ -128,6 +129,7 @@ class NitterLinkPreviewRuntime(
     private fun beginRead(
         targetUrl: String,
         extractor: WebPageExtractor<NitterInfo>,
+        instanceUrl: String,
         initialDelayMillis: Long,
     ) {
         activeJob?.cancel()
@@ -138,10 +140,11 @@ class NitterLinkPreviewRuntime(
             targetUrl = targetUrl,
             generation = generation,
         )
+        val request = recent?.begin(targetUrl, instanceUrl)
         val job = scope.launch {
             try {
                 if (initialDelayMillis > 0) delay(initialDelayMillis)
-                readWithRetry(targetUrl, extractor, generation)
+                readWithRetry(targetUrl, extractor, generation, request)
             } catch (error: CancellationException) {
                 throw error
             }
@@ -156,6 +159,7 @@ class NitterLinkPreviewRuntime(
         targetUrl: String,
         extractor: WebPageExtractor<NitterInfo>,
         generation: Long,
+        request: RecentLinkPreviews.Request?,
     ) {
         val attemptCount = maxAttempts.coerceAtLeast(1)
         repeat(attemptCount) { attempt ->
@@ -180,6 +184,7 @@ class NitterLinkPreviewRuntime(
             }
             if (!isCurrent(targetUrl, extractor, generation)) return
             if (preview != null) {
+                request?.complete(LinkPreviewData.Nitter(preview))
                 mutableState.value = mutableState.value.copy(
                     phase = NitterLinkPreviewPhase.FINISHED,
                     preview = preview,

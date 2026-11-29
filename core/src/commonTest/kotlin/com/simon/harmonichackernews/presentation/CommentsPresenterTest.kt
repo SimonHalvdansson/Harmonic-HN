@@ -1249,10 +1249,9 @@ class CommentsPresenterTest {
     }
 
     @Test
-    fun storyPresentationRefreshPublishesExternallyMutatedPreviewState() = runTest {
+    fun firstStorySnapshotContainsRestoredCardAndRefreshPublishesNewDetails() = runTest {
         val session = CommentsSessionState()
         val story = Story("Shared", 42, true, false)
-        session.story = story
         val presenter = CommentsPresenter(
             backgroundScope,
             session,
@@ -1267,15 +1266,19 @@ class CommentsPresenterTest {
         )
         val store = CommentsFeatureStore(
             backgroundScope,
-            CommentsFeatureRuntime(backgroundScope, session, presenter) { 123L },
+            CommentsFeatureRuntime(backgroundScope, session, presenter, restoreRichPreview = {
+                it.arxivInfo = com.simon.harmonichackernews.data.ArxivInfo(arxivAbstract = "Cached")
+            }) { 123L },
         )
 
+        store.start(story, showWebsite = false, scrollToCommentId = -1, restoring = false, restoredSorting = null)
+        assertEquals("Cached", store.state.value.story?.arxivInfo?.arxivAbstract)
         assertFalse(store.state.value.story!!.linkPreviewLoading)
 
-        story.linkPreviewLoading = true
+        story.arxivInfo = story.arxivInfo!!.copy(arxivAbstract = "Updated")
         store.refreshStoryPresentation()
 
-        assertTrue(store.state.value.story!!.linkPreviewLoading)
+        assertEquals("Updated", store.state.value.story?.arxivInfo?.arxivAbstract)
     }
 
     @Test

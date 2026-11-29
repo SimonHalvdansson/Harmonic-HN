@@ -246,7 +246,7 @@ class GitHubPreviewLoaderTest {
                 backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                     runtime.state.collect { states += it }
                 }
-                assertTrue(runtime.load(URL, preferences, alreadyLoaded = false))
+                assertTrue(runtime.load(URL, preferences))
                 advanceUntilIdle()
                 assertEquals(listOf(false, true, false), states.map { it.loading })
                 assertEquals(2, apiCalls)
@@ -258,7 +258,7 @@ class GitHubPreviewLoaderTest {
                     assertTrue(states.drop(1).all { it.loading || it.preview != null })
                 } else {
                     assertTrue(states.last().failure != null)
-                    repeat(3) { assertFalse(runtime.load(URL, preferences, alreadyLoaded = false)) }
+                    repeat(3) { assertFalse(runtime.load(URL, preferences)) }
                     advanceUntilIdle()
                     assertEquals(3, states.size)
                     assertEquals(2, apiCalls)

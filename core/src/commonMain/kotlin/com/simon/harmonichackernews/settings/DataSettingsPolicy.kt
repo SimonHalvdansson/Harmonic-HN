@@ -99,6 +99,7 @@ class DataSettingsService(
     private val localModels: LocalModelService?,
     private val settingsTransfer: SettingsTransfer? = null,
     private val hiddenPosts: HiddenPostsStore? = null,
+    private val clearRichPreviews: () -> Unit = {},
 ) {
     fun storageCounts(): DataSettingsStorageCounts = DataSettingsStorageCounts(
         posts = storyCache.itemCount(),
@@ -157,6 +158,7 @@ class DataSettingsService(
     suspend fun clearPostCache(): String? {
         val count = storyCache.clear()
         previewResources.clear()
+        clearRichPreviews()
         return DataSettingsPolicy.clearedItemsMessage(count, "cached post", "cached posts")
     }
 

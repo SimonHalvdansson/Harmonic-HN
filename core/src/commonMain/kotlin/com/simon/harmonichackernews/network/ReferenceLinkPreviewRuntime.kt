@@ -33,6 +33,7 @@ class ReferenceLinkPreviewRuntime(
     private val previews: StoryPreviewRepository,
     private val connectivity: ConnectivityService,
     private val loadProviderPreview: suspend (String) -> LinkPreviewData? = { null },
+    private val cachedProviderPreview: (String) -> LinkPreviewData? = { null },
 ) {
     private val mutableState = MutableStateFlow(ReferenceLinkPreviewState())
     private var loadJob: Job? = null
@@ -49,8 +50,10 @@ class ReferenceLinkPreviewRuntime(
         loadJob?.cancel()
         val generation = mutableState.value.generation + 1
         val known = resolvedSummary?.takeIf { !forceRefresh && StoryPreviewRepository.isValidSummary(url, it) }
+        val initialUrl = known?.finalUrl?.takeIf(String::isNotBlank) ?: url
         mutableState.value = ReferenceLinkPreviewState(
-            url = known?.finalUrl?.takeIf(String::isNotBlank) ?: url,
+            url = initialUrl,
+            providerPreview = cachedProviderPreview(initialUrl),
             summary = known,
             loading = known == null,
             showFallback = !resolvedTitle.isNullOrBlank(),
@@ -61,10 +64,12 @@ class ReferenceLinkPreviewRuntime(
             try {
                 val result = previews.loadLinkSummary(url, fallbackTitle, forceRefresh, known)
                 currentCoroutineContext().ensureActive()
+                val finalUrl = result.finalUrl.takeIf(String::isNotBlank) ?: url
                 publish(
                     generation,
                     ReferenceLinkPreviewState(
-                        url = result.finalUrl.takeIf(String::isNotBlank) ?: url,
+                        url = finalUrl,
+                        providerPreview = cachedProviderPreview(finalUrl),
                         summary = result,
                         generation = generation,
                     ),
@@ -80,6 +85,7 @@ class ReferenceLinkPreviewRuntime(
                     generation,
                     ReferenceLinkPreviewState(
                         url = url,
+                        providerPreview = cachedProviderPreview(url),
                         showFallback = true,
                         error = message.takeUnless { contentFallback },
                         offline = !connectivity.isOnline(),

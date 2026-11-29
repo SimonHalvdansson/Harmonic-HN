@@ -113,6 +113,7 @@ object NitterPreview {
     fun statusId(url: String?): String? {
         val segments = url?.toNetworkUrlOrNull()?.pathSegments.orEmpty()
         val statusIndex = segments.indexOf("status")
+        if (statusIndex < 0) return null
         return segments.getOrNull(statusIndex + 1)?.takeIf(String::isNotEmpty)
     }
 

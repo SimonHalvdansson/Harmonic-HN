@@ -39,6 +39,7 @@ class NitterPreviewTest {
             ),
         )
 
+        assertNull(NitterPreview.statusId("https://nitter.net/example/media"))
         assertFalse(NitterPreview.isConvertibleUrl("https://example.com/example/status/123"))
         assertFalse(NitterPreview.isConvertibleUrl("https://x.com/example/status/not-a-number"))
         assertFalse(NitterPreview.isConvertibleUrl("https://x.com/name_is_too_long/status/123"))

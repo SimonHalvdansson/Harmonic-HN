@@ -161,6 +161,7 @@ class HarmonicAppComposition(
         globalSettings = host.appDataStore,
         aiSummarySettings = aiSummarySettings,
     )
+    internal val richLinkPreviews = LinkPreviewUseCase(network.linkPreviewRepository)
     val previewResources = StoryPreviewRepository(
         coordinator = network.previewContentCoordinator,
         linkSummaries = network.linkSummaryRepository,
@@ -234,6 +235,7 @@ class HarmonicAppComposition(
         hiddenPosts = hiddenPosts,
         storyCache = storyCache,
         previewResources = previewResources,
+        clearRichPreviews = richLinkPreviews.recent::clear,
         storyResourceTints = storyResourceTints,
         localModels = localModels,
         settingsTransfer = com.simon.harmonichackernews.settings.SettingsTransfer(host.settingsStore, host.appDataStore),
@@ -324,16 +326,18 @@ class HarmonicAppComposition(
     }
 
     fun createReferenceLinkPreviewRuntime(scope: CoroutineScope): ReferenceLinkPreviewRuntime {
-        val providers = LinkPreviewUseCase(network.linkPreviewRepository)
         return ReferenceLinkPreviewRuntime(
             scope = scope,
             previews = previewResources,
             connectivity = platform.connectivity,
+            cachedProviderPreview = { url ->
+                richLinkPreviews.recent.get(url)?.takeIf { it.type in userSettings.reading.activeLinkPreviews }
+            },
             loadProviderPreview = { url ->
                 val preferences = LinkPreviewPreferences(userSettings.reading.activeLinkPreviews)
-                providers.selectProvider(url, preferences)
+                richLinkPreviews.selectProvider(url, preferences)
                     ?.takeUnless { it == LinkPreviewType.TWITTER_X }
-                    ?.let { providers.load(it, url) }
+                    ?.let { richLinkPreviews.load(it, url) }
             },
         )
     }
