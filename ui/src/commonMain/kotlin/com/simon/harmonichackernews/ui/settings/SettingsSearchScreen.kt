@@ -106,7 +106,6 @@ internal fun rememberSettingsSearchEntries(capabilities: SettingsSearchCapabilit
         cloudAi = ai.mode == AiSummaryMode.CLOUD || dependencies.localSummaryEngine?.canAttempt() != true,
         geminiNano = ai.mode == AiSummaryMode.LOCAL && dependencies.localSummaryEngine?.canAttempt() == true &&
             localModel?.selectedModelId == LocalModelCatalog.MODEL_GEMINI_NANO,
-        nighttimeScheme = settings.general.specialNighttimeTheme,
         localAi = ai.mode == AiSummaryMode.LOCAL && dependencies.localSummaryEngine?.canAttempt() == true,
     )
     return remember(labels, availability) { settingsSearchCatalog(labels, availability) }

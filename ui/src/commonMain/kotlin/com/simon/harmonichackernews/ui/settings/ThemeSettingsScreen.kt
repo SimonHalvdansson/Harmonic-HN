@@ -3,12 +3,7 @@ package com.simon.harmonichackernews.ui.settings
 import com.simon.harmonichackernews.ui.theme.themeBackground
 import androidx.compose.ui.draw.drawBehind
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -90,7 +85,7 @@ fun ThemeSettingsScreen(
     onNighttimeColorSchemeSelected: (String) -> Unit,
     onNighttimeColorStyleSelected: (ColorSchemeStyle) -> Unit,
     onSpecialNighttimeChanged: (Boolean) -> Unit,
-    nighttimeRangeSetting: @Composable () -> Unit,
+    nighttimeRangeSetting: @Composable (enabled: Boolean) -> Unit,
     resolvePreviewScheme: (String, Boolean, ColorSchemeStyle) -> HarmonicThemePalette,
     previewStyle: StoryRowStyle,
     commentPreviewStyle: CommentRowStyle,
@@ -149,37 +144,31 @@ fun ThemeSettingsScreen(
                     checked = state.specialNighttime,
                     onCheckedChange = onSpecialNighttimeChanged,
                 )
-                ThemeSettingsVisibility(visible = state.specialNighttime) {
-                    SettingsDivider()
-                    nighttimeRangeSetting()
-                    SettingsDivider()
-                    ColorSchemePicker(state.schemes.nighttime, dynamicColorAvailable = state.dynamicColorAvailable, dark = true, style = state.schemes.nighttimeStyle,
-                        tag = "Nighttime color scheme", resolveScheme = resolvePreviewScheme,
-                        enabled = !state.schemes.nighttimePureBlackDarkMode,
-                        onSelected = onNighttimeColorSchemeSelected, onStyleSelected = onNighttimeColorStyleSelected)
-                    PureBlackSetting(
-                        tag = "Nighttime color scheme",
-                        checked = state.schemes.nighttimePureBlackDarkMode,
-                        enabled = state.followSystem || state.manualDark,
-                        onCheckedChange = onNighttimePureBlackDarkModeChanged,
-                        title = "Pure black",
-                        summary = null,
-                    )
-                }
+                SettingsDivider()
+                nighttimeRangeSetting(state.specialNighttime)
+                SettingsDivider()
+                ColorSchemePicker(
+                    selected = state.schemes.nighttime,
+                    enabled = state.specialNighttime && !state.schemes.nighttimePureBlackDarkMode,
+                    dynamicColorAvailable = state.dynamicColorAvailable,
+                    dark = true,
+                    style = state.schemes.nighttimeStyle,
+                    tag = "Nighttime color scheme",
+                    resolveScheme = resolvePreviewScheme,
+                    onSelected = onNighttimeColorSchemeSelected,
+                    onStyleSelected = onNighttimeColorStyleSelected,
+                )
+                PureBlackSetting(
+                    tag = "Nighttime color scheme",
+                    checked = state.schemes.nighttimePureBlackDarkMode,
+                    enabled = state.specialNighttime && (state.followSystem || state.manualDark),
+                    onCheckedChange = onNighttimePureBlackDarkModeChanged,
+                    title = "Pure black",
+                    summary = null,
+                )
             }
         }
         item { Spacer(Modifier.height(8.dp)) }
-    }
-}
-
-@Composable
-private fun ThemeSettingsVisibility(visible: Boolean, content: @Composable () -> Unit) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = expandVertically(tween(300), expandFrom = Alignment.Top) + fadeIn(tween(180, delayMillis = 60)),
-        exit = shrinkVertically(tween(300), shrinkTowards = Alignment.Top) + fadeOut(tween(120)),
-    ) {
-        Column { content() }
     }
 }
 

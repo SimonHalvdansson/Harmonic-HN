@@ -33,10 +33,11 @@ import org.jetbrains.compose.resources.painterResource
 internal fun NighttimeRangeSetting(
     appearance: AppearanceRuntime,
     is24Hour: Boolean,
+    enabled: Boolean,
     onThemeChanged: () -> Unit,
 ) {
     val schedule = appearance.schedule
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable(enabled) { mutableStateOf(false) }
     // A new opening starts a fresh draft even if the closing animation is still running.
     var editSession by rememberSaveable { mutableIntStateOf(0) }
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, tween(240), label = "Timed range caret")
@@ -45,6 +46,7 @@ internal fun NighttimeRangeSetting(
             title = "Timed range",
             summary = ThemeSelectionPolicy.formatSchedule(schedule, is24Hour),
             icon = Res.drawable.ic_schedule,
+            enabled = enabled,
             onClick = {
                 if (!expanded) editSession++
                 expanded = !expanded
@@ -59,7 +61,7 @@ internal fun NighttimeRangeSetting(
                 )
             },
         )
-        AnimatedVisibility(
+        if (enabled) AnimatedVisibility(
             visible = expanded,
             enter = expandVertically(tween(240), expandFrom = Alignment.Top),
             exit = shrinkVertically(tween(240), shrinkTowards = Alignment.Top),

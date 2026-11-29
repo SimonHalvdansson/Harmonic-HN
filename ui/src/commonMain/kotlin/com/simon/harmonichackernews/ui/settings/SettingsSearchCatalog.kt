@@ -24,7 +24,6 @@ internal data class SettingsSearchAvailability(
     val cloudAi: Boolean = true,
     val cloudAiSupported: Boolean = true,
     val geminiNano: Boolean = false,
-    val nighttimeScheme: Boolean = false,
     val localAi: Boolean = false,
     val accountPreview: Boolean = false,
 )
@@ -114,8 +113,7 @@ internal fun settingsSearchCatalog(
     group(SettingsSection.Theme, "Color scheme",
         "Pure black dark mode" to "black amoled oled dark override neutral flat tint")
     group(SettingsSection.Theme, "Night schedule",
-        "Use a nighttime color scheme" to "automatic scheduled dark mode night theme time sunset")
-    if (availability.nighttimeScheme) group(SettingsSection.Theme, "Night schedule",
+        "Use a nighttime color scheme" to "automatic scheduled dark mode night theme time sunset",
         "Timed range" to "schedule start end hours night time")
     group(SettingsSection.PaletteTint, "Behavior", "Avoid background color" to "tint contrast background colour")
     group(SettingsSection.PaletteTint, "Adjust",

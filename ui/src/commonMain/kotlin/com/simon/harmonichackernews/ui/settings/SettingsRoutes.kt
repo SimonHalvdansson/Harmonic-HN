@@ -450,7 +450,7 @@ fun ThemeSettingsRoute(
         onSpecialNighttimeChanged = { value ->
             applyThemeChange { presenter.setSpecialNighttime(value) }
         },
-        nighttimeRangeSetting = { NighttimeRangeSetting(appearance, labels.is24Hour, onThemeChanged) },
+        nighttimeRangeSetting = { enabled -> NighttimeRangeSetting(appearance, labels.is24Hour, enabled, onThemeChanged) },
         resolvePreviewScheme = resolvePreviewScheme,
         previewStyle = StoryDisplaySettings.from(settings.story).toStoryRowStyle(
             StoryRowStyleContext(score = 53, commentCount = 18, isRead = false),
