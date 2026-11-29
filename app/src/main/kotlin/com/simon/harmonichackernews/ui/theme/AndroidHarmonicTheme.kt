@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.simon.harmonichackernews.harmonicAppComposition
+import com.simon.harmonichackernews.settings.ColorSchemePreferences
 import com.simon.harmonichackernews.settings.ThemeSelection
 
 @Composable
@@ -34,17 +35,14 @@ fun HarmonicTheme(
 }
 
 /** System supplies the entire scheme; presets and custom themes are portable. */
-fun harmonicThemePalette(context: Context, activeSelection: ThemeSelection): HarmonicThemePalette {
-    val dark = activeSelection.dark
-    return if (
-        activeSelection.colorScheme == com.simon.harmonichackernews.settings.ColorSchemePreferences.DYNAMIC &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    ) {
-        HarmonicThemePalette(dark, if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context))
-    } else {
-        HarmonicThemeCatalog.scheme(activeSelection.colorScheme, dark, activeSelection.colorStyle)
+fun harmonicThemePalette(context: Context, activeSelection: ThemeSelection): HarmonicThemePalette =
+    HarmonicThemeCatalog.scheme(activeSelection) { id, dark, style ->
+        if (id == ColorSchemePreferences.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            HarmonicThemePalette(dark, if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context))
+        } else {
+            HarmonicThemeCatalog.scheme(id, dark, style)
+        }
     }
-}
 
 fun harmonicColorScheme(context: Context): ColorScheme = harmonicThemePalette(
     context,

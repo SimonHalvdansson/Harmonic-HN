@@ -118,6 +118,8 @@ class SettingsTransfer(private val store: KeyValueStore, private val scheduleSto
             put(ColorSchemePreferences.DARK_KEY, schemes.dark)
             put(ColorSchemePreferences.NIGHTTIME_KEY, schemes.nighttime)
             put(ColorSchemePreferences.COUPLED_KEY, schemes.coupled)
+            put(ColorSchemePreferences.PURE_BLACK_TINT_KEY, schemes.pureBlackTint)
+            put(ColorSchemePreferences.NIGHTTIME_PURE_BLACK_TINT_KEY, schemes.nighttimePureBlackTint)
             put(ColorSchemePreferences.PURE_BLACK_KEY, schemes.pureBlackDarkMode)
             put(ColorSchemePreferences.NIGHTTIME_PURE_BLACK_KEY, schemes.nighttimePureBlackDarkMode)
             put(ColorSchemePreferences.LIGHT_STYLE_KEY, schemes.lightStyle.storedValue)
@@ -250,7 +252,10 @@ class SettingsTransfer(private val store: KeyValueStore, private val scheduleSto
             put(UserPreferenceKeys.USER_AVATAR_OPTIONS, stringRule { UserAvatarOptions.decode(it).encode() })
             put(UserPreferenceKeys.NITTER_INSTANCE_URL, stringRule { NitterInstance.normalize(it) })
             put(UserPreferenceKeys.ARCHIVE_REDIRECT_DOMAINS, stringRule { ArchiveRedirectPolicy.parseDomains(it).joinToString(",") })
-            listOf(ColorSchemePreferences.LIGHT_KEY, ColorSchemePreferences.DARK_KEY, ColorSchemePreferences.NIGHTTIME_KEY).forEach {
+            listOf(
+                ColorSchemePreferences.LIGHT_KEY, ColorSchemePreferences.DARK_KEY, ColorSchemePreferences.NIGHTTIME_KEY,
+                ColorSchemePreferences.PURE_BLACK_TINT_KEY, ColorSchemePreferences.NIGHTTIME_PURE_BLACK_TINT_KEY,
+            ).forEach {
                 put(it, choice(ColorSchemePreferences.values))
             }
             listOf(ColorSchemePreferences.LIGHT_STYLE_KEY, ColorSchemePreferences.DARK_STYLE_KEY, ColorSchemePreferences.NIGHTTIME_STYLE_KEY).forEach {

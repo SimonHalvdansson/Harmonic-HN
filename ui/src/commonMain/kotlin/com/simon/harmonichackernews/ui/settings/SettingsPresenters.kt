@@ -306,6 +306,7 @@ class AppearanceSettingsPresenter(
     fun setColorScheme(value: String) = themeEffect { repository.setColorScheme(value) }
     fun setColorStyle(value: ColorSchemeStyle) = themeEffect { repository.setColorStyle(value) }
     fun setNighttimeColorStyle(value: ColorSchemeStyle) = themeEffect { repository.setNighttimeColorStyle(value) }
+    fun setPureBlackTint(value: String, nighttime: Boolean) = themeEffect { repository.setPureBlackTint(value, nighttime) }
     fun setNighttimeColorScheme(value: String) = themeEffect { repository.setNighttimeColorScheme(value) }
     fun setPureBlackDarkMode(value: Boolean) = themeEffect {
         repository.setAppearanceBoolean(AppearanceBooleanPreference.PURE_BLACK_DARK_MODE, value)

@@ -243,7 +243,7 @@ private fun IosApp(
         initial = bootstrap.app.appearance.selection(),
     )
     val palette = remember(selection) {
-        HarmonicThemeCatalog.scheme(selection.colorScheme, selection.dark, selection.colorStyle)
+        HarmonicThemeCatalog.scheme(selection)
     }
     SideEffect {
         appearance.setAppearance(selection.dark, palette.colorScheme.pageBackground.toArgb())

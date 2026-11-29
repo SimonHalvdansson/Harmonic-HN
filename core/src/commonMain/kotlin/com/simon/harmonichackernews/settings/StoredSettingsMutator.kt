@@ -284,6 +284,11 @@ class StoredSettingsMutator(
         ColorSchemePreferences.write(store, current.copy(lightStyle = value, darkStyle = value, coupled = true))
     }
 
+    fun setPureBlackTint(value: String, nighttime: Boolean) {
+        val key = if (nighttime) ColorSchemePreferences.NIGHTTIME_PURE_BLACK_TINT_KEY else ColorSchemePreferences.PURE_BLACK_TINT_KEY
+        store.putString(key, ColorSchemePreferences.sanitizeTint(value))
+    }
+
     fun setNighttimeColorStyle(value: ColorSchemeStyle) = ColorSchemePreferences.write(
         store, ColorSchemePreferences.read(store).copy(nighttimeStyle = value),
     )

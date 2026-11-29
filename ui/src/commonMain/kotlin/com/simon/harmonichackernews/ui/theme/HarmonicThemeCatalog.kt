@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import com.simon.harmonichackernews.settings.ThemeSelection
 import com.simon.harmonichackernews.settings.ThemePreferences
 import com.simon.harmonichackernews.settings.ColorSchemePreferences
 import com.simon.harmonichackernews.settings.ColorSchemeStyle
@@ -24,6 +25,57 @@ object HarmonicThemeCatalog {
             else -> if (dark) MaterialColorSchemes.violetDark else MaterialColorSchemes.violetLight
         },
     )
+
+    fun scheme(
+        selection: ThemeSelection,
+        resolve: (String, Boolean, ColorSchemeStyle) -> HarmonicThemePalette = ::scheme,
+    ): HarmonicThemePalette = if (selection.pureBlackDarkMode) pureBlack(selection.pureBlackTint, resolve)
+        else resolve(selection.colorScheme, selection.dark, selection.colorStyle)
+
+    fun pureBlack(
+        tint: String,
+        resolve: (String, Boolean, ColorSchemeStyle) -> HarmonicThemePalette,
+    ): HarmonicThemePalette {
+        val base = resolve(ColorSchemePreferences.PURE, true, ColorSchemeStyle.NeutralSurfaces)
+        if (tint == ColorSchemePreferences.PURE) return base
+        val accent = resolve(tint, true, ColorSchemeStyle.Balanced).colorScheme
+        val neutral = base.colorScheme
+
+        // Scale the existing gray channels toward the accent hue. Black stays exactly black
+        // and a dark raised surface keeps its original peak brightness.
+        fun Color.tint(hue: Color, strength: Float): Color {
+            val peak = maxOf(hue.red, hue.green, hue.blue)
+            if (peak == 0f) return this
+            // Limit saturation even when the source is neon green (Hacker).
+            fun multiplier(channel: Float) = 1f - strength * (1f - channel / peak).coerceAtMost(0.55f)
+            return Color(
+                red = red * multiplier(hue.red),
+                green = green * multiplier(hue.green),
+                blue = blue * multiplier(hue.blue),
+                alpha = alpha,
+            )
+        }
+        fun Color.surfaceTint() = tint(accent.primary, 0.32f)
+        return base.copy(colorScheme = neutral.copy(
+            primary = neutral.primary.tint(accent.primary, 0.72f),
+            primaryContainer = neutral.primaryContainer.tint(accent.primary, 0.64f),
+            secondary = neutral.secondary.tint(accent.secondary, 0.72f),
+            secondaryContainer = neutral.secondaryContainer.tint(accent.secondary, 0.64f),
+            onSecondaryContainer = neutral.onSecondaryContainer.tint(accent.secondary, 0.32f),
+            tertiary = neutral.tertiary.tint(accent.tertiary, 0.72f),
+            tertiaryContainer = neutral.tertiaryContainer.tint(accent.tertiary, 0.64f),
+            surfaceTint = neutral.surfaceTint.tint(accent.primary, 0.72f),
+            surfaceBright = neutral.surfaceBright.surfaceTint(),
+            surfaceContainerLow = neutral.surfaceContainerLow.surfaceTint(),
+            surfaceContainer = neutral.surfaceContainer.surfaceTint(),
+            surfaceContainerHigh = neutral.surfaceContainerHigh.surfaceTint(),
+            surfaceContainerHighest = neutral.surfaceContainerHighest.surfaceTint(),
+            surfaceVariant = neutral.surfaceVariant.surfaceTint(),
+            onSurfaceVariant = neutral.onSurfaceVariant.surfaceTint(),
+            outline = neutral.outline.surfaceTint(),
+            outlineVariant = neutral.outlineVariant.surfaceTint(),
+        ))
+    }
 
     private fun grayScheme(dark: Boolean, style: ColorSchemeStyle): ColorScheme {
         val base = if (dark) gray else grayLight

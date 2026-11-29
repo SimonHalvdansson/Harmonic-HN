@@ -23,6 +23,8 @@ data class ColorSchemeSelection(
     val nighttimeStyle: ColorSchemeStyle = ColorSchemeStyle.Balanced,
     val pureBlackDarkMode: Boolean = false,
     val nighttimePureBlackDarkMode: Boolean = false,
+    val pureBlackTint: String = ColorSchemePreferences.PURE,
+    val nighttimePureBlackTint: String = ColorSchemePreferences.PURE,
 ) {
     fun forMode(darkMode: Boolean): String = if (darkMode) dark else light
     fun styleForMode(darkMode: Boolean): ColorSchemeStyle = if (darkMode) darkStyle else lightStyle
@@ -31,6 +33,8 @@ data class ColorSchemeSelection(
 object ColorSchemePreferences {
     const val PURE_BLACK_KEY = "pref_color_scheme_pure_black"
     const val NIGHTTIME_PURE_BLACK_KEY = "pref_color_scheme_nighttime_pure_black"
+    const val PURE_BLACK_TINT_KEY = "pref_color_scheme_pure_black_tint"
+    const val NIGHTTIME_PURE_BLACK_TINT_KEY = "pref_color_scheme_nighttime_pure_black_tint"
     const val LIGHT_STYLE_KEY = "pref_color_scheme_light_style"
     const val DARK_STYLE_KEY = "pref_color_scheme_dark_style"
     const val NIGHTTIME_STYLE_KEY = "pref_color_scheme_nighttime_style"
@@ -56,12 +60,16 @@ object ColorSchemePreferences {
         val resolved = selection.copy(
             light = selection.light.takeUnless { it == DYNAMIC } ?: "violet",
             dark = selection.dark.takeUnless { it == DYNAMIC } ?: "violet",
+            pureBlackTint = selection.pureBlackTint.takeUnless { it == DYNAMIC } ?: "violet",
+            nighttimePureBlackTint = selection.nighttimePureBlackTint.takeUnless { it == DYNAMIC } ?: "violet",
             nighttime = selection.nighttime.takeUnless { it == DYNAMIC } ?: "violet",
         )
         if (resolved != selection) write(store, resolved)
     }
 
     fun sanitize(value: String?): String = value?.takeIf { it in values } ?: DYNAMIC
+
+    fun sanitizeTint(value: String?): String = value?.takeIf { it in values } ?: PURE
 
     fun fromLegacyTheme(theme: String?, color: String? = null): String = when {
         ThemePreferences.isMaterial(theme) -> when (val preset = ThemePreferences.sanitizeMaterialColor(color)) {
@@ -97,6 +105,8 @@ object ColorSchemePreferences {
             light = light, dark = light, coupled = true, nighttime = nighttime,
             lightStyle = lightStyle, darkStyle = lightStyle, nighttimeStyle = nighttimeStyle,
             pureBlackDarkMode = store.getBoolean(PURE_BLACK_KEY, false),
+            pureBlackTint = sanitizeTint(store.getString(PURE_BLACK_TINT_KEY)),
+            nighttimePureBlackTint = sanitizeTint(store.getString(NIGHTTIME_PURE_BLACK_TINT_KEY)),
             nighttimePureBlackDarkMode = store.getBoolean(NIGHTTIME_PURE_BLACK_KEY, false),
         )
     }
@@ -107,6 +117,8 @@ object ColorSchemePreferences {
         putBoolean(COUPLED_KEY, true)
         putBoolean(PURE_BLACK_KEY, selection.pureBlackDarkMode)
         putBoolean(NIGHTTIME_PURE_BLACK_KEY, selection.nighttimePureBlackDarkMode)
+        putString(PURE_BLACK_TINT_KEY, sanitizeTint(selection.pureBlackTint))
+        putString(NIGHTTIME_PURE_BLACK_TINT_KEY, sanitizeTint(selection.nighttimePureBlackTint))
         putString(NIGHTTIME_KEY, sanitize(selection.nighttime))
         putString(LIGHT_STYLE_KEY, selection.lightStyle.storedValue)
         putString(DARK_STYLE_KEY, selection.lightStyle.storedValue)

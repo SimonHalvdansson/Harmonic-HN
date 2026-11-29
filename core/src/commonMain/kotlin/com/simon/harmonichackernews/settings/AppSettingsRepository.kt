@@ -272,6 +272,7 @@ class AppSettingsRepository(
     fun setColorScheme(value: String) = mutator.setColorScheme(value)
     fun setColorStyle(value: ColorSchemeStyle) = mutator.setColorStyle(value)
     fun setNighttimeColorStyle(value: ColorSchemeStyle) = mutator.setNighttimeColorStyle(value)
+    fun setPureBlackTint(value: String, nighttime: Boolean) = mutator.setPureBlackTint(value, nighttime)
     fun setNighttimeColorScheme(value: String) = mutator.setNighttimeColorScheme(value)
     fun setFollowSystemTheme(value: Boolean) = mutator.setFollowSystem(value)
     fun setManualDarkTheme(value: Boolean) = mutator.setManualDark(value)

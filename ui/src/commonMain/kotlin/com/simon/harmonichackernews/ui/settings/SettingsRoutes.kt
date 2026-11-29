@@ -443,6 +443,7 @@ fun ThemeSettingsRoute(
         onManualDarkChanged = { value -> applyThemeChange { presenter.setManualDark(value) } },
         onColorSchemeSelected = { value -> applyThemeChange { presenter.setColorScheme(value) } },
         onColorStyleSelected = { value -> applyThemeChange { presenter.setColorStyle(value) } },
+        onPureBlackTintSelected = { value, nighttime -> applyThemeChange { presenter.setPureBlackTint(value, nighttime) } },
         onPureBlackDarkModeChanged = { value -> applyThemeChange { presenter.setPureBlackDarkMode(value) } },
         onNighttimePureBlackDarkModeChanged = { value -> applyThemeChange { presenter.setNighttimePureBlackDarkMode(value) } },
         onNighttimeColorStyleSelected = { value -> applyThemeChange { presenter.setNighttimeColorStyle(value) } },

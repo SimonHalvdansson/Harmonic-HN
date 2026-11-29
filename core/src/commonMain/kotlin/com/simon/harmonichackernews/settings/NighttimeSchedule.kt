@@ -37,6 +37,7 @@ data class ThemeSelection(
     val dark: Boolean,
     val colorStyle: ColorSchemeStyle = ColorSchemeStyle.Balanced,
     val pureBlackDarkMode: Boolean = false,
+    val pureBlackTint: String = ColorSchemePreferences.PURE,
 ) {
     companion object {
         fun forScheme(scheme: String, dark: Boolean, style: ColorSchemeStyle = ColorSchemeStyle.Balanced) =
@@ -57,10 +58,15 @@ object ThemeSelectionPolicy {
     ): ThemeSelection {
         val nighttime = useSpecialNighttimeTheme && schedule.containsMinutes(currentMinutesFromMidnight)
         val dark = nighttime || if (followSystem) systemDark else manualDark
+        return forMode(colorSchemes, dark, nighttime)
+    }
+
+    fun forMode(colorSchemes: ColorSchemeSelection, dark: Boolean, nighttime: Boolean = false): ThemeSelection {
         val pureBlack = dark && if (nighttime) colorSchemes.nighttimePureBlackDarkMode else colorSchemes.pureBlackDarkMode
         if (pureBlack) return ThemeSelection(
             ColorSchemePreferences.PURE, dark = true,
             colorStyle = ColorSchemeStyle.NeutralSurfaces, pureBlackDarkMode = true,
+            pureBlackTint = if (nighttime) colorSchemes.nighttimePureBlackTint else colorSchemes.pureBlackTint,
         )
         return ThemeSelection.forScheme(
             if (nighttime) colorSchemes.nighttime else colorSchemes.forMode(dark), dark,

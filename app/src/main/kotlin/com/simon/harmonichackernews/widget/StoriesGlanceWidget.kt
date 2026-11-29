@@ -52,6 +52,7 @@ import com.simon.harmonichackernews.presentation.WidgetStoryFormatter
 import com.simon.harmonichackernews.settings.DisplayStyle
 import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.settings.ThemeSelection
+import com.simon.harmonichackernews.settings.ThemeSelectionPolicy
 import androidx.compose.material3.ColorScheme
 import com.simon.harmonichackernews.ui.theme.harmonicThemePalette
 import com.simon.harmonichackernews.ui.widget.WidgetTypography
@@ -90,8 +91,8 @@ class StoriesGlanceWidget : GlanceAppWidget() {
                 )
                 if (settings.appearance.followSystem && !scheduledNight) {
                     WidgetColors(
-                        widgetPalette(context, ThemeSelection.forScheme(settings.appearance.colorSchemes.light, false, settings.appearance.colorSchemes.lightStyle)),
-                        widgetPalette(context, ThemeSelection.forScheme(settings.appearance.colorSchemes.dark, true, settings.appearance.colorSchemes.darkStyle)),
+                        widgetPalette(context, ThemeSelectionPolicy.forMode(settings.appearance.colorSchemes, dark = false)),
+                        widgetPalette(context, ThemeSelectionPolicy.forMode(settings.appearance.colorSchemes, dark = true)),
                     )
                 } else WidgetColors(widgetPalette(context, selection))
             }

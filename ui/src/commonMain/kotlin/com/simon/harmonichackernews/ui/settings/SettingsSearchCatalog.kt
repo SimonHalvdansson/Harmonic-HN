@@ -111,7 +111,8 @@ internal fun settingsSearchCatalog(
     if (capabilities.twoPane) group(SettingsSection.Appearance, "Two panes",
         "Extra side padding" to "margins width space tablet")
     group(SettingsSection.Theme, "Color scheme",
-        "Pure black dark mode" to "black amoled oled dark override neutral flat tint")
+        "Pure black dark mode" to "black amoled oled dark override neutral flat tint",
+        "Pure black tint" to "accent color amoled oled monochrome")
     group(SettingsSection.Theme, "Night schedule",
         "Use a nighttime color scheme" to "automatic scheduled dark mode night theme time sunset",
         "Timed range" to "schedule start end hours night time")

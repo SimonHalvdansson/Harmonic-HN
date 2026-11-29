@@ -11,5 +11,8 @@ object ColorSchemeCatalog {
             else value.replaceFirstChar { it.uppercaseChar() })
     }
 
+    val tintOptions = listOf(ColorSchemeOption(ColorSchemePreferences.PURE, "None")) +
+        options.filterNot { it.value == ColorSchemePreferences.PURE }
+
     fun label(value: String) = options.first { it.value == ColorSchemePreferences.sanitize(value) }.label
 }

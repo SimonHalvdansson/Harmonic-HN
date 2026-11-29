@@ -220,7 +220,7 @@ fun main() {
                         initial = bootstrap.app.appearance.selection(),
                     )
                     val palette = remember(selection) {
-                        HarmonicThemeCatalog.scheme(selection.colorScheme, selection.dark, selection.colorStyle)
+                        HarmonicThemeCatalog.scheme(selection)
                     }
                     LaunchedEffect(window, selection.dark, palette.colorScheme.pageBackground) {
                         DesktopWindowAppearance.apply(

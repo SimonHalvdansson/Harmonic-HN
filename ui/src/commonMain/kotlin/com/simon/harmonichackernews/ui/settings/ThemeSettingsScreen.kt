@@ -6,6 +6,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -15,6 +17,7 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,6 +42,7 @@ import com.simon.harmonichackernews.settings.AppearancePreferences
 import com.simon.harmonichackernews.settings.ColorSchemeSelection
 import com.simon.harmonichackernews.settings.ColorSchemeStyle
 import com.simon.harmonichackernews.settings.ColorSchemePreferences
+import com.simon.harmonichackernews.settings.ThemeSelectionPolicy
 import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.ui.comments.CommentNavigationButtons
 import com.simon.harmonichackernews.ui.common.HazeHost
@@ -90,6 +94,7 @@ fun ThemeSettingsScreen(
     previewStyle: StoryRowStyle,
     commentPreviewStyle: CommentRowStyle,
     contentVersion: Int = 0,
+    onPureBlackTintSelected: (String, Boolean) -> Unit,
     onPureBlackDarkModeChanged: (Boolean) -> Unit = {},
     onNighttimePureBlackDarkModeChanged: (Boolean) -> Unit = {},
 ) {
@@ -133,6 +138,13 @@ fun ThemeSettingsScreen(
                 )
                 PureBlackSetting("Color scheme", state.schemes.pureBlackDarkMode, state.followSystem || state.manualDark,
                     onPureBlackDarkModeChanged)
+                PureBlackTintSetting(
+                    tint = state.schemes.pureBlackTint,
+                    enabled = state.schemes.pureBlackDarkMode && (state.followSystem || state.manualDark),
+                    dynamicColorAvailable = state.dynamicColorAvailable,
+                    resolveScheme = resolvePreviewScheme,
+                    onSelected = { onPureBlackTintSelected(it, false) },
+                )
             }
         }
         item {
@@ -166,6 +178,14 @@ fun ThemeSettingsScreen(
                     title = "Pure black",
                     summary = null,
                 )
+                PureBlackTintSetting(
+                    tint = state.schemes.nighttimePureBlackTint,
+                    enabled = state.specialNighttime && state.schemes.nighttimePureBlackDarkMode &&
+                        (state.followSystem || state.manualDark),
+                    dynamicColorAvailable = state.dynamicColorAvailable,
+                    resolveScheme = resolvePreviewScheme,
+                    onSelected = { onPureBlackTintSelected(it, true) },
+                )
             }
         }
         item { Spacer(Modifier.height(8.dp)) }
@@ -194,6 +214,49 @@ private fun PureBlackSetting(
     }
 }
 
+@Composable
+private fun PureBlackTintSetting(
+    tint: String,
+    enabled: Boolean,
+    dynamicColorAvailable: Boolean,
+    resolveScheme: (String, Boolean, ColorSchemeStyle) -> HarmonicThemePalette,
+    onSelected: (String) -> Unit,
+) {
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    val title = "Pure black tint"
+    SettingsDivider()
+    SettingRow(
+        title = title,
+        summary = ColorSchemeCatalog.tintOptions.first { it.value == tint }.label,
+        icon = Res.drawable.ic_palette,
+        enabled = enabled,
+        onClick = { showDialog = true },
+    )
+    if (showDialog && enabled) {
+        SettingsAlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { SettingsDialogTitle(title) },
+            edgeToEdgeContent = true,
+            scrollableContent = true,
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ColorSchemeGrid(
+                        selected = tint, enabled = true, dynamicColorAvailable = dynamicColorAvailable,
+                        dark = true, style = ColorSchemeStyle.NeutralSurfaces, tag = title,
+                        resolveScheme = { id, _, _ -> HarmonicThemeCatalog.pureBlack(id, resolveScheme) },
+                        choices = ColorSchemeCatalog.tintOptions,
+                        onSelected = {
+                            showDialog = false
+                            onSelected(it)
+                        },
+                    )
+                }
+            },
+            confirmButton = { SettingsDialogTextButton(onClick = { showDialog = false }) { Text("Cancel") } },
+        )
+    }
+}
+
 private val ColorSchemeSwatchWidth = 66.dp
 
 /** Minimize the difference between full and final rows without adding or removing a row. */
@@ -216,14 +279,56 @@ private fun ColorSchemePicker(
     onStyleSelected: (ColorSchemeStyle) -> Unit,
 ) {
     val colors = HarmonicTheme.colors
-    val options = remember(dynamicColorAvailable) {
-        ColorSchemeCatalog.options.filter {
+    ColorSchemeGrid(
+        selected, enabled, dynamicColorAvailable, dark, style, tag, resolveScheme, onSelected,
+        modifier = Modifier.themeBackground { cardBackground },
+    )
+    Box(Modifier.testTag("$tag style")) {
+        SegmentedSetting(
+            title = "Style",
+            options = listOf(ColorSchemeStyle.NeutralSurfaces to "Neutral",
+                ColorSchemeStyle.Balanced to "Balanced", ColorSchemeStyle.Vibrant to "Vibrant"),
+            selected = style,
+            enabled = enabled && ColorSchemePreferences.supportsStyle(selected),
+            optionContent = { value, checked ->
+                Text(
+                    when (value) {
+                        ColorSchemeStyle.NeutralSurfaces -> "Neutral"
+                        ColorSchemeStyle.Balanced -> "Balanced"
+                        ColorSchemeStyle.Vibrant -> "Vibrant"
+                    },
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    color = { if (checked) colors.onSecondaryContainer else colors.onSurface },
+                    fontFamily = AppUiFontFamily, fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp, lineHeight = 18.sp, textAlign = TextAlign.Center,
+                )
+            },
+            onSelected = onStyleSelected,
+        )
+    }
+}
+
+@Composable
+private fun ColorSchemeGrid(
+    selected: String,
+    enabled: Boolean,
+    dynamicColorAvailable: Boolean,
+    dark: Boolean,
+    style: ColorSchemeStyle,
+    tag: String,
+    resolveScheme: (String, Boolean, ColorSchemeStyle) -> HarmonicThemePalette,
+    onSelected: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    choices: List<ColorSchemeOption> = ColorSchemeCatalog.options,
+) {
+    val options = remember(choices, dynamicColorAvailable) {
+        choices.filter {
             dynamicColorAvailable || it.value != ColorSchemePreferences.DYNAMIC
         }
     }
     val swatchWidthPx = with(LocalDensity.current) { ColorSchemeSwatchWidth.roundToPx() }
     BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth().themeBackground { cardBackground }
+        modifier = modifier.fillMaxWidth()
             .testTag(tag).selectableGroup()
             .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
@@ -248,29 +353,6 @@ private fun ColorSchemePicker(
                 )
             }
         }
-    }
-    Box(Modifier.testTag("$tag style")) {
-        SegmentedSetting(
-            title = "Style",
-            options = listOf(ColorSchemeStyle.NeutralSurfaces to "Neutral",
-                ColorSchemeStyle.Balanced to "Balanced", ColorSchemeStyle.Vibrant to "Vibrant"),
-            selected = style,
-            enabled = enabled && ColorSchemePreferences.supportsStyle(selected),
-            optionContent = { value, checked ->
-                Text(
-                    when (value) {
-                        ColorSchemeStyle.NeutralSurfaces -> "Neutral"
-                        ColorSchemeStyle.Balanced -> "Balanced"
-                        ColorSchemeStyle.Vibrant -> "Vibrant"
-                    },
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    color = { if (checked) colors.onSecondaryContainer else colors.onSurface },
-                    fontFamily = AppUiFontFamily, fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp, lineHeight = 18.sp, textAlign = TextAlign.Center,
-                )
-            },
-            onSelected = onStyleSelected,
-        )
     }
 }
 
@@ -347,8 +429,7 @@ private fun ThemeLivePreview(
     }
     val pureBlack = state.schemes.pureBlackDarkMode
     val darkPalette = remember(state.schemes, resolveScheme) {
-        resolveScheme(if (pureBlack) ColorSchemePreferences.PURE else state.schemes.dark, true,
-            if (pureBlack) ColorSchemeStyle.NeutralSurfaces else state.schemes.darkStyle)
+        HarmonicThemeCatalog.scheme(ThemeSelectionPolicy.forMode(state.schemes, dark = true), resolveScheme)
     }
     // Both halves have identical content and typography, so their natural heights match.
     // Let Box measure them normally instead of walking both text trees for intrinsic height.

@@ -31,6 +31,30 @@ class HarmonicThemeCatalogTest {
     }
 
     @Test
+    fun pureBlackTintsPreserveBlackAndLegibleRolePairs() {
+        val none = HarmonicThemeCatalog.pureBlack(ColorSchemePreferences.PURE, HarmonicThemeCatalog::scheme).colorScheme
+        assertEquals(Color.White, none.primary)
+        for (tint in ColorSchemePreferences.values) {
+            val scheme = HarmonicThemeCatalog.pureBlack(tint, HarmonicThemeCatalog::scheme).colorScheme
+            assertEquals(Color.Black, scheme.pageBackground)
+            assertEquals(Color.Black, scheme.surfaceDim)
+            assertEquals(Color.Black, scheme.surfaceContainerLowest)
+            assertEquals(none.onSurface, scheme.onSurface)
+            assertTrue(scheme.cardBackground.luminance() <= none.cardBackground.luminance())
+            if (tint in ColorSchemePreferences.generatedValues) assertNotEquals(none.primary, scheme.primary)
+            for ((background, foreground) in listOf(
+                scheme.primary to scheme.onPrimary, scheme.primaryContainer to scheme.onPrimaryContainer,
+                scheme.secondaryContainer to scheme.onSecondaryContainer, scheme.tertiaryContainer to scheme.onTertiaryContainer,
+                scheme.surfaceContainerHighest to scheme.onSurfaceVariant,
+            )) {
+                val contrast = (maxOf(background.luminance(), foreground.luminance()) + 0.05f) /
+                    (minOf(background.luminance(), foreground.luminance()) + 0.05f)
+                assertTrue(contrast >= 4.5f, "$tint: $background / $foreground = $contrast")
+            }
+        }
+    }
+
+    @Test
     fun presetsChangeEveryColorFamilyAndNeutralSurfacesInBothModes() {
         for (dark in listOf(false, true)) {
             val schemes = ColorSchemeCatalog.options.filter { it.value in listOf("orange", "blue", "violet", "teal", "rose", "green", "amber", "slate") }
