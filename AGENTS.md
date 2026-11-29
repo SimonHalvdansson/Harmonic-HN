@@ -1,14 +1,7 @@
 # Agent Guidelines
 
-This repository contains the Kotlin Multiplatform Harmonic for Hacker News app. Android is the
-main distribution and the default target when the user does not specify a platform. Core logic and Compose UI have automated
-Kotlin tests, and Android release builds are checked by GitHub Actions.
+Harmonic for Hacker News is a Kotlin Multiplatform app with Android as its default target.
 
-General tips:
-- `app/` is the Android application shell. Portable application logic belongs in `core/`,
-  Compose UI belongs in `ui/`, portable assets belong in `resources/`, and
-  `ios_app/` and `desktop_app/` are the iOS and desktop hosts.
-- Building the app may require Android SDK components which may not be available in minimal environments.
 - Keep commits small and descriptive.
 - Check release tags before adding settings migrations. Settings introduced since the latest
   release tag can be revised directly; do not migrate intermediate development defaults or
@@ -18,14 +11,12 @@ General tips:
   visualization directory). Do not add standalone documentation artifacts unless requested or
   required by the project. Before finishing, inspect `git status --short` and remove any incidental
   files you created so they cannot be accidentally committed; preserve pre-existing user files.
-- Run focused KMP tests for portable changes. `:core:desktopTest` and
-  `:ui:desktopTest` execute their respective `commonTest` suites on the desktop JVM target.
-- When adding features or bug fixes, ensure the app compiles with the debug build check below.
-- For tiny, low-risk changes such as text copy, margins, padding, font weight, other simple XML/style tweaks, or Kotlin edits that only swap an existing helper call, adjust a constant, or update straightforward local control flow, do not run `assembleDebug` or `lintDebug` unless the user asks or there is a concrete reason to suspect a compile, build, resource, or API problem. Instead, inspect the diff and mention that the build was intentionally skipped.
+- See [Build Verification](#build-verification) for build and test tasks by change type.
 - If Git reports dubious ownership because Codex is running as a sandbox user, use a per-command safe-directory override such as `git -c safe.directory=C:/Users/Simon/Documents/GitHub/Harmonic-HN status --short` instead of changing global Git config.
 
 ## Kotlin Multiplatform Boundaries
 
+- `app/`, `ios_app/`, and `desktop_app/` are the platform hosts. Shared assets belong in `resources/`.
 - `core/` targets Android, iOS, and desktop. It owns platform-neutral models, parsing,
   filtering, formatting, repositories, state machines, settings contracts, suspend-first networking,
   and portable filesystem implementations. Keep `commonMain` free of Android, AndroidX, Foundation,
@@ -50,17 +41,11 @@ General tips:
 - iOS must supply `IosPlatformBindings` with an atomic, Keychain-backed
   `HackerNewsAccountRepository`; do not derive account persistence from separate credential reads.
   `IosHostRuntimeBindings` must receive the native files and cache directory paths.
-- For platform feature and release-readiness reviews, trace host capability flags through the shared
-  UI and runtime guards before treating shared code as enabled functionality. iOS intentionally sets
-  `cloudAiSupported = false` in `IosHarmonicAppBootstrap`; cloud AI is unavailable even with imported
-  cloud settings. See `ios_app/README.md` for the iOS behavior.
+- For feature and release-readiness reviews, trace host capability flags through the shared UI
+  and runtime guards. See the [iOS README](ios_app/README.md) for the cloud AI example.
 - `core/src/commonTest/` and `ui/src/commonTest/` are active test source sets;
   `core/src/desktopMain/`, both modules' `iosMain/` directories, and desktop sources are not
   placeholders.
-- After changing core logic, run `./gradlew :core:compileCommonMainKotlinMetadata` and
-  `./gradlew :core:desktopTest`. Compile affected platform adapters with
-  `:core:compileKotlinIosSimulatorArm64`, `:ui:compileKotlinIosSimulatorArm64`, or
-  `:desktop_app:compileKotlinDesktop` as applicable, in addition to Android verification below.
 
 ## Icon Guidelines
 
@@ -76,40 +61,34 @@ For selected or filled states, use the same path with `<symbol_name>_fill1_24px.
 
 ## Build Verification
 
-Use Android Studio's bundled JBR runtime when invoking Gradle from Codex or other CLI environments on this machine. A plain `./gradlew` may fail because no compatible system runtime is installed.
+Use Android Studio's bundled JBR for every Gradle invocation on this machine. For example,
 
-For quick verification, run the debug build check:
-
-```
+```sh
 /bin/zsh -lc 'PATH="/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin:$PATH" ./gradlew assembleDebug'
 ```
 
-This is the preferred default Codex verification step for substantive code, resource, manifest, or behavior changes. It is substantially faster than a full `build` while still checking that the app compiles and packages in debug mode.
-
-If a substantive change touches UI, resources, manifests, or other Android configuration that lint commonly flags, also run:
-
-```
-/bin/zsh -lc 'PATH="/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin:$PATH" ./gradlew lintDebug'
-```
-
-Use `assembleDebug` for the normal edit/verify loop when the change warrants compilation, and add `lintDebug` when the change justifies the extra time. Skip both for minor presentation-only edits where inspection of the diff is sufficient.
-
-Test verification notes:
-- `assembleDebug` does not compile or run unit tests, so missing imports or API changes in test
-  sources can go unnoticed locally. When editing tests or APIs they use, run the affected test
-  tasks with the bundled JBR above. `.github/workflows/push.yml` lists the CI checks.
-- For `core` or `ui` common tests, run both `:<module>:desktopTest` and
-  `:<module>:testAndroidHostTest`; a desktop pass does not verify Android compilation or runtime
-  behavior. For Android app unit tests, run `:app:testDebugUnitTest`. Use `--tests` to focus on
-  affected classes when appropriate; Gradle still compiles the task's test sources.
-- Android host tests run on a plain JVM with stub Android APIs. Tests that create a Compose
-  composition can fail with errors such as `android.util.Log not mocked`. Put tests requiring
-  the desktop Compose runtime in `ui/src/desktopTest`, or use an Android-capable test environment
-  for Android runtime coverage; keep portable logic tests in `commonTest`.
+- For substantive changes, run `assembleDebug`. Add `lintDebug` for changes to UI, resources,
+  manifests, or Android configuration that lint checks.
+- For tiny, low-risk edits (copy, spacing, styling, constants, or simple local Kotlin changes),
+  inspect the diff and mention that the build was skipped. Run build or lint if requested or if
+  there is a concrete compile, resource, or API concern.
+- For portable changes in `core` or `ui`, run focused tests with both `:<module>:desktopTest`
+  and `:<module>:testAndroidHostTest`. For core logic, also run `:core:compileCommonMainKotlinMetadata`.
+  Compile affected adapters with `:core:compileKotlinIosSimulatorArm64`, `:ui:compileKotlinIosSimulatorArm64`,
+  or `:desktop_app:compileKotlinDesktop` as applicable.
+- When changing tests or the APIs they exercise, run the affected test task. Android app unit
+  tests use `:app:testDebugUnitTest`. Use `--tests` to focus on affected classes. See
+  [the push workflow](.github/workflows/push.yml) for CI checks.
+- Android host tests use stub Android APIs. Keep portable logic tests in `commonTest`, desktop
+  Compose runtime tests in `ui/src/desktopTest`, and Android runtime tests in an Android-capable environment.
 
 ## Device Verification
 
-Do not start, stop, install to, or control an Android device or emulator unless the user explicitly asks for device/emulator interaction or verification. A build or code-review request alone does not authorize device use.
+Use an Android emulator when the user asks for emulator interaction, device verification, or a
+screenshot or recording of the running Android app. A request to show the UI or an animation
+authorizes starting an emulator, installing the app, and capturing it without further confirmation.
+Use a physical device only when the user specifically requests one. For build or code-review
+requests alone, leave devices and emulators untouched.
 
 When device use is authorized, use Google's Android CLI as the primary interface. It is installed as `android` (normally `/Users/simon/.local/bin/android`) together with its agent skill.
 
@@ -126,28 +105,17 @@ If a required ADB fallback is not on `PATH`, use `/Users/simon/Library/Android/s
 
 ### Settings from the CLI
 
-Development variants (`debug`, `debugFast`, `debugLLM`, `debugLLMFast`) include an ADB-shell-only
-settings endpoint. Snapshot before changing settings and restore after verification; prefer
-`tools/harmonic-dev --device=<serial>` over navigating Settings manually:
+On development builds, use `with-settings` to apply temporary preferences for a command
+and restore them afterward, including on failure or interruption.
 
 ```sh
-tools/harmonic-dev --device=emulator-5554 settings snapshot before-test
-tools/harmonic-dev --device=emulator-5554 settings set integrated-browser false
-tools/harmonic-dev --device=emulator-5554 settings get pref_webview
-tools/harmonic-dev --device=emulator-5554 settings restore before-test
-tools/harmonic-dev --device=emulator-5554 settings delete before-test
+tools/harmonic-dev --device=emulator-5554 with-settings integrated-browser=false -- \
+  android layout --device=emulator-5554 --pretty
 ```
 
-Use `with-settings integrated-browser=false pull-to-open-browser=true -- COMMAND [ARGS...]` to
-snapshot, apply overrides, run a command, and restore in `finally`, including command failures and
-interrupts. Check its exit status; if restoration fails, it reports the retained snapshot name for
-manual retry. `settings list`, `snapshots`, and `reset KEY` are also available. Values are JSON;
-raw storage keys use the portable settings schema's validation and types. Friendly aliases are
-`integrated-browser`, `external-browser`, and `pull-to-open-browser`.
-Snapshots preserve unset values and stored types, including debug/AI preferences and nighttime
-hours; credentials and content stores are excluded. Commands await persistence. Snapshots are
-private to the installed app and survive process restarts, but not uninstall/data clearing. Device
-interaction still requires user authorization; these commands do not authorize clearing app data.
+For interactive testing, use `settings snapshot NAME` before changing preferences, then
+`settings restore NAME` and `settings delete NAME` after a successful restore. If `with-settings`
+reports a restore failure, retry with the snapshot name it prints. See `tools/harmonic-dev settings --help`.
 
 ### Debug Fixtures
 
@@ -170,8 +138,7 @@ Before changing device or app state for verification, note the original state. R
 Prefer Android CLI capture over raw ADB, desktop, or computer screenshots. Use desktop or computer screenshot tools only when the user explicitly requests them or the relevant surface cannot be captured from the device.
 
 - For static screenshots and before/after comparisons, use `android screen capture --device=<serial> --output=<name>.png`, then visually inspect the resulting image before acting on it.
-- When verification depends on text, visibility, state, clickability, or scrollability, use `android layout --device=<serial> --pretty`; use `--diff` after interactions.
-- When semantic layout data is ambiguous or unavailable, capture with `--annotate`, visually inspect the labels, and use `android screen resolve` for coordinates.
+- For before/after comparisons, match the content, theme, and settings except for the change being shown. Reuse the original “before” capture throughout the iteration unless the user requests a different baseline.
 - For animations or transitions, prefer `adb shell screenrecord /sdcard/<name>.mp4`, followed by `adb pull` and frame extraction from the video. This is faster and more consistent than repeatedly invoking `screencap`.
 - For subtle animations, temporarily slow the emulator's animation scales, normally to 5x, and restore their original values afterward.
 - Avoid high-frequency screenshot loops when a screen recording will work; rapid captures can interfere with rendering or produce black GPU tiles.
