@@ -27,14 +27,11 @@ enum class StoryBooleanPreference(internal val storageKey: String) {
     LEFT_ALIGN(UserPreferenceKeys.LEFT_ALIGN),
     ALWAYS_OPEN_COMMENTS(UserPreferenceKeys.ALWAYS_OPEN_COMMENTS),
     PAGINATION(UserPreferenceKeys.PAGINATION_MODE),
-    HIDE_CLICKED(UserPreferenceKeys.HIDE_CLICKED),
     SWIPE_TO_HIDE(UserPreferenceKeys.SWIPE_TO_HIDE),
-    GRAY_OUT_CLICKED(UserPreferenceKeys.GRAY_OUT_CLICKED),
-    MARK_SCROLLED_POSTS_READ(UserPreferenceKeys.MARK_SCROLLED_POSTS_READ),
     HIDE_JOBS(UserPreferenceKeys.HIDE_JOBS),
 }
 
-enum class StoryStringPreference { DISPLAY_STYLE, CATEGORY_TAG_LOCATION }
+enum class StoryStringPreference { DISPLAY_STYLE, CATEGORY_TAG_LOCATION, OPEN_POST_ACTION, SCROLL_PAST_ACTION }
 
 enum class CommentBooleanPreference(internal val storageKey: String) {
     TRANSLATION(UserPreferenceKeys.TRANSLATION_ENABLED),

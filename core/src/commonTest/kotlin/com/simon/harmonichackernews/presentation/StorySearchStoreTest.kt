@@ -44,7 +44,7 @@ class StorySearchStoreTest {
         val requested = mutableListOf<Int>()
         val store = store(
             backgroundScope, bookmarkIds = bookmarks, readIds = listOf(9),
-            read = { it == 2 }, hideRead = { true }, filter = { it.id == 4 },
+            read = { it == 2 }, hiddenReadIds = { setOf(2) }, filter = { it.id == 4 },
             getStory = { id ->
                 requested += id
                 story(id).apply { title = if (id == 3) "Unrelated" else "Kotlin $id" }
@@ -662,7 +662,7 @@ class StorySearchStoreTest {
         val store = store(backgroundScope, search = { url ->
             val n = Url(url).parameters["page"]!!.toInt()
             if (n == 0) page(n, 2, 1, 2) else page(n, 2, 1, 2, 3, 4)
-        }, filter = { it.id in hidden }, read = { it in read }, hideRead = { true })
+        }, filter = { it.id in hidden }, read = { it in read }, hiddenReadIds = { read })
         store.search("fixture")
         runCurrent()
         read += listOf(1, 3)
@@ -681,7 +681,7 @@ class StorySearchStoreTest {
             val n = Url(url).parameters["page"]!!.toInt()
             requested += n
             if (n == 0) page(n, 2, 1, 2, 3) else page(n, 2, 4)
-        }, filter = { it.id in hidden }, read = { it in read }, hideRead = { true })
+        }, filter = { it.id in hidden }, read = { it in read }, hiddenReadIds = { read })
         store.search("fixture")
         runCurrent()
         assertEquals(listOf(3), store.state.value.stories.map(Story::id))
@@ -793,7 +793,7 @@ class StorySearchStoreTest {
         getStory: suspend (Int) -> Story? = { error("Unexpected story request") },
         filter: (Story) -> Boolean = { false },
         read: (Int) -> Boolean = { false },
-        hideRead: () -> Boolean = { false },
+        hiddenReadIds: () -> Set<Int> = { emptySet() },
         controller: StorySearchController = StorySearchController(),
         nowMillis: () -> Long = { 0L },
         savedSearchCache: SavedStorySearchCache? = null,
@@ -813,7 +813,7 @@ class StorySearchStoreTest {
         bookmarkedStoryIds = { bookmarkIds },
         isStoryRead = read,
         shouldFilterStory = filter,
-        shouldHideReadStories = hideRead,
+        hiddenStoryIds = hiddenReadIds,
         controller = controller,
         nowMillis = nowMillis,
         savedSearchCache = savedSearchCache,

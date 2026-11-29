@@ -15,7 +15,7 @@ class StoryPlaceholderFactoryTest {
             itemIds = listOf(1, 2, 3, 4),
             commentIds = setOf(3),
             readIds = setOf(2),
-            hideRead = true,
+            hiddenIds = setOf(2),
         )
 
         assertEquals(listOf(3, 4), stories.map(Story::id))
@@ -96,7 +96,7 @@ class StoryPlaceholderFactoryTest {
         val stories = StoryPlaceholderFactory.create(
             itemIds = listOf(1, 2, 3),
             readIds = setOf(1, 3),
-            hideRead = true,
+            hiddenIds = setOf(1, 3),
             hydrateCachedStory = { events += it.id; false },
         )
         assertEquals(listOf(2), stories.map(Story::id))
@@ -146,7 +146,7 @@ class StoryPlaceholderFactoryTest {
             existingStories = listOf(retained, Story("Hidden", 2, true, false)),
             itemIds = listOf(1, 2, 3, 4),
             readIds = setOf(2),
-            hideRead = true,
+            hiddenIds = setOf(2),
             cachedStories = mapOf(3 to cached),
             hydrateCachedStory = { events += "hydrate:${it.id}:${it.isRead}"; false },
             shouldHideHydratedStory = { events += "filter:${it.id}"; false },

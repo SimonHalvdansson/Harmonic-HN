@@ -123,7 +123,6 @@ class RowStyleMappingsTest {
         displayStyle = DisplayStyle.STANDARD,
         tintCardsFromImages = true,
         paletteTintMode = "vibrant:0.75",
-        dimReadStories = true,
         hotnessThreshold = 100,
         faviconProvider = "example",
         font = "serif",

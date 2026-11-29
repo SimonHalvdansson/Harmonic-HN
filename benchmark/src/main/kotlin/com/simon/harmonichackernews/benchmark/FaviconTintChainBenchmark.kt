@@ -212,7 +212,6 @@ class FaviconTintChainBenchmark {
             displayStyle = DisplayStyle.RAISED,
             tintCardsFromImages = true,
             paletteTintMode = configKey,
-            dimReadStories = true,
             hotnessThreshold = 0,
             faviconProvider = FaviconUrlBuilder.PROVIDER_GOOGLE,
             font = "default",

@@ -150,11 +150,12 @@ internal fun settingsSearchCatalog(
     group(SettingsSection.Stories, "Behavior",
         "Always open comments" to "tap click story discussion default",
         "Use pagination" to "pages infinite scrolling load 30 stories",
-        "Swipe to hide" to "gesture dismiss posts left right",
-        "Hide clicked posts" to "read stories viewed history hide read",
-        "Gray out clicked posts" to "grey dim fade read stories viewed",
-        "Mark scrolled posts as read" to "scroll past seen grey gray dim history automatic",
         "Favicon provider" to "thumbnail logo website icon source google duckduckgo twenty icons")
+    group(SettingsSection.Stories, "Read posts",
+        "Swipe to hide" to "gesture dismiss posts left right",
+        "When I open a post" to "clicked read stories viewed history hide gray grey dim",
+        "When I scroll past a post" to "scroll past seen gray dim mark read history automatic",
+        "Grayed-out appearance" to "grey dim fade opacity background")
 
     group(SettingsSection.Comments, "Comments display",
         "Display style" to "flat filled raised outlined cards border",

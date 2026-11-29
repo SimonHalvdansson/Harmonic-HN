@@ -123,5 +123,5 @@
     <string name="settings_section_spacing">Spacing</string>
     <string name="settings_section_mono_blocks">Scrollable code blocks</string>
     <string name="settings_section_quote_highlighting">Quote highlighting</string>
-    <string name="settings_section_clicked_posts">Gray out clicked posts</string>
+    <string name="settings_section_clicked_posts">Grayed-out appearance</string>
 </resources>

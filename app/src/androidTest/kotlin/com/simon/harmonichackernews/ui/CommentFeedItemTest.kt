@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui
 
+import com.simon.harmonichackernews.settings.OpenPostAction
+import com.simon.harmonichackernews.settings.StoryReadBehavior
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -75,7 +77,7 @@ class CommentFeedItemTest {
         previewImageMode = StoryPreviewMode.MEDIUM, borderlessLargePreviewImage = false,
         showPreviewText = false, storyTextSize = 20f, showIndex = true, compactHeader = false,
         commentsButtonOnLeft = false, displayStyle = DisplayStyle.RAISED, tintCardsFromImages = false,
-        paletteTintMode = "default", dimReadStories = false, hotnessThreshold = 0,
+        paletteTintMode = "default", readBehavior = StoryReadBehavior(opening = OpenPostAction.KeepAppearance), hotnessThreshold = 0,
         faviconProvider = "default", font = "default", commentTextSize = 14f,
     )
 }

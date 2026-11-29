@@ -73,7 +73,7 @@ class StoryProcessingBenchmark {
         itemIds = ids,
         commentIds = commentIds,
         readIds = isRead,
-        hideRead = hidden,
+        hiddenIds = if (hidden) isRead else emptySet(),
         cachedStories = cache,
     )
 

@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.presentation
 
+import com.simon.harmonichackernews.data.ReadSource
 import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.cache.StoryCacheRuntime
 import com.simon.harmonichackernews.cache.StoryCacheState
@@ -70,6 +71,7 @@ data class StoriesState(
     val loggedIn: Boolean = false,
     val canClearHistory: Boolean = false,
     val canHidePosts: Boolean = false,
+    val readSources: Map<Int, ReadSource> = emptyMap(),
     /** Stories the signed-in user has commented on. */
     val commentedStoryIds: Set<Int> = emptySet(),
     val cache: StoryCacheState = StoryCacheState(),
@@ -412,6 +414,7 @@ class StoriesFeatureStore internal constructor(
             loggedIn = runtime.loggedIn,
             canClearHistory = runtime.canClearHistory,
             canHidePosts = runtime.canHidePosts,
+            readSources = runtime.historyState.value.sources,
             commentedStoryIds = commentedStories?.ids?.value.orEmpty(),
             cache = storyCache.state.value,
             lastUpdatedMillis = runtime.lastUpdatedMillisForHeader(),

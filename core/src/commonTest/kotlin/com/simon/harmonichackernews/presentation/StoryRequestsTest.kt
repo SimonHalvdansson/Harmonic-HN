@@ -1,5 +1,9 @@
 package com.simon.harmonichackernews.presentation
 
+import com.simon.harmonichackernews.settings.ScrollPastAction
+import com.simon.harmonichackernews.settings.StoryReadBehavior
+import com.simon.harmonichackernews.settings.OpenPostAction
+import com.simon.harmonichackernews.data.ReadSource
 import com.simon.harmonichackernews.StorySearchSource
 import com.simon.harmonichackernews.cache.StoryCacheRequest
 import com.simon.harmonichackernews.network.AlgoliaSearchPage
@@ -1020,7 +1024,7 @@ class StoryRequestsTest {
             history = history,
         )
         requests.configureVisibility(ContentFilters(words = listOf("Blocked")), false)
-        runtime.configure(pagination = false, hideRead = true, alwaysOpenComments = false, useIntegratedWebView = false)
+        runtime.configure(pagination = false, readBehavior = StoryReadBehavior(opening = OpenPostAction.Hide, legacyOpening = OpenPostAction.Hide), alwaysOpenComments = false, useIntegratedWebView = false)
         runtime.refresh(false); runCurrent()
         repeat(4) { worker.runAll(); runCurrent() }
         assertTrue(runtime.mainStories.take(12).all { it.loaded })
@@ -1441,7 +1445,7 @@ class StoryRequestsTest {
         val runtime = cacheRuntime(backgroundScope, session, saved,
             storyRequests(session, saved, backgroundScope, feed, api), worker,
             settings = StoredUserSettings(preferences, emptyFlow()), hiddenPosts = hidden)
-        runtime.configure(pagination = true, hideRead = false, alwaysOpenComments = false, useIntegratedWebView = false)
+        runtime.configure(pagination = true, readBehavior = StoryReadBehavior(), alwaysOpenComments = false, useIntegratedWebView = false)
         runtime.refresh(false); runCurrent()
         repeat(10) { worker.runAll(); runCurrent() }
         assertEquals((36..80).toList(), runtime.mainStories.map(Story::id))
@@ -1527,6 +1531,40 @@ class StoryRequestsTest {
         runCurrent()
         assertFalse(blocked.isRead)
         assertFalse(history.contains(5))
+    }
+
+    @Test
+    fun mixedModeKeepsScrolledStoryUntilOpenedAndHonorsHistoryOnlyScrolling() = runTest {
+        val session = StoriesSessionState()
+        val saved = SavedItemsRepository(MemoryKeyValueStore())
+        val preferences = MemoryKeyValueStore().apply {
+            putString(UserPreferenceKeys.OPEN_POST_ACTION, OpenPostAction.Hide.name)
+            putString(UserPreferenceKeys.SCROLL_PAST_ACTION, ScrollPastAction.MarkRead.name)
+        }
+        val history = MemoryHistoryStore()
+        val runtime = cacheRuntime(backgroundScope, session, saved,
+            storyRequests(session, saved, backgroundScope), QueuedCacheDispatcher(),
+            settings = StoredUserSettings(preferences, emptyFlow()), history = history)
+        val story = Story("Scrolled past", 42, true, false)
+        runtime.showCachedStories(listOf(story))
+        runtime.markScrolledPostsRead(listOf(42))
+        runCurrent()
+        runtime.syncHistoryIfChanged()
+        assertEquals(listOf(story), runtime.mainStories)
+        assertEquals(ReadSource.ScrolledPast, history.load().single().source)
+        runtime.openSearch()
+        runCurrent()
+        val searchResult = Story("Same post in search", 42, true, true)
+        runtime.searchStore.replace(listOf(searchResult))
+        runtime.openStory(searchResult, showWebsite = false)
+        runCurrent()
+        runtime.syncHistoryIfChanged()
+        assertTrue(runtime.searchStories.isEmpty())
+        runtime.closeSearch()
+        assertTrue(runtime.mainStories.isEmpty())
+        assertEquals(ReadSource.Opened, history.load().single().source)
+        runtime.showCachedStories(listOf(story))
+        assertTrue(runtime.mainStories.isEmpty())
     }
 
     private fun cachedHeader(id: Int, title: String = "Cached $id", extra: String = "") =
@@ -1753,7 +1791,7 @@ class StoryRequestsTest {
             storyFeedLoader = feedLoader,
             readStoryIds = { emptyList() },
             isStoryRead = { false },
-            shouldHideReadStories = { false },
+            hiddenStoryIds = { emptySet() },
         )
         val result = requests.loadFeed(StoryType.TOP_STORIES, frontDay = null)
         assertEquals(listOf(1, 2, 3), assertIs<StoryFeedResult.ItemIds>(result).ids)
@@ -1779,7 +1817,7 @@ class StoryRequestsTest {
             storyFeedLoader = RecordingFeedLoader(StoryFeedResult.ItemIds(emptyList())),
             readStoryIds = { emptyList() },
             isStoryRead = { false },
-            shouldHideReadStories = { false },
+            hiddenStoryIds = { emptySet() },
         )
         val effect = async { requests.effects.first() }
         runCurrent()
@@ -1862,7 +1900,7 @@ class StoryRequestsTest {
         storyFeedLoader = feedLoader,
         readStoryIds = { emptyList() },
         isStoryRead = { false },
-        shouldHideReadStories = { false },
+        hiddenStoryIds = { emptySet() },
     )
 
     private class MemoryHistoryStore : ObservableHistoryStore {
@@ -1874,7 +1912,7 @@ class StoryRequestsTest {
         override fun load(): List<History> = items.toList().also { loadCalls++ }
         override fun record(id: Int, createdAtMillis: Long) {
             items.removeAll { it.id == id }
-            items += History(id, createdAtMillis)
+            items += History(id, createdAtMillis, ReadSource.Opened)
             publish()
         }
         override fun remove(id: Int) {
@@ -1888,6 +1926,10 @@ class StoryRequestsTest {
         override fun contains(id: Int) = items.any { it.id == id }
         override val size: Int get() = items.size
         override val changeVersion: Long get() = items.hashCode().toLong()
+        override suspend fun recordScrolledPosts(ids: List<Int>, createdAtMillis: Long) {
+            for (id in ids) if (!contains(id)) items += History(id, createdAtMillis, ReadSource.ScrolledPast)
+            publish()
+        }
         override suspend fun recordHistory(id: Int, createdAtMillis: Long): Boolean {
             val previousVersion = changeVersion
             record(id, createdAtMillis)

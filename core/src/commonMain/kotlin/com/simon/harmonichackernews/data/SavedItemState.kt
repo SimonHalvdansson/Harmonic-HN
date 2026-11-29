@@ -15,12 +15,14 @@ private inline fun <T> encodeTimestampedItems(
     items: List<T>,
     id: (T) -> Int,
     created: (T) -> Long,
+    suffix: (T) -> String = { "" },
 ): String = buildString {
     for (item in items) {
         if (isNotEmpty()) append('-')
         append(id(item))
         append('q')
         append(created(item))
+        append(suffix(item))
     }
 }
 
@@ -35,14 +37,14 @@ object SavedItemCodec {
     private fun decode(value: String?, sortedByCreated: Boolean, strict: Boolean): List<TimestampedItem> {
         if (value.isNullOrEmpty()) return emptyList()
         val items = ArrayList<TimestampedItem>()
-        if (!decodeInto(value, strict, items, ::TimestampedItem)) return emptyList()
+        if (!decodeInto(value, strict, items, history = false) { id, time, _ -> TimestampedItem(id, time) }) return emptyList()
         if (sortedByCreated) items.sortByDescending(TimestampedItem::created)
         return items
     }
 
     internal fun decodeHistories(value: String?, sorted: Boolean): MutableList<History> {
         val histories = ArrayList<History>()
-        if (!value.isNullOrEmpty()) decodeInto(value, strict = false, histories, ::History)
+        if (!value.isNullOrEmpty()) decodeInto(value, strict = false, histories, history = true, ::History)
         if (sorted) histories.sortByDescending(History::created)
         return histories
     }
@@ -52,7 +54,8 @@ object SavedItemCodec {
         value: String,
         strict: Boolean,
         items: MutableList<T>,
-        create: (Int, Long) -> T,
+        history: Boolean,
+        create: (Int, Long, ReadSource) -> T,
     ): Boolean {
         var segmentStart = 0
         while (segmentStart <= value.length) {
@@ -73,9 +76,15 @@ object SavedItemCodec {
             }
             if (separator > segmentStart) {
                 val id = parseInt(value, segmentStart, separator)
-                val created = parseLong(value, separator + 1, segmentEnd)
+                val source = if (history) when (value[segmentEnd - 1]) {
+                    'o' -> ReadSource.Opened
+                    's' -> ReadSource.ScrolledPast
+                    else -> ReadSource.Unknown
+                } else ReadSource.Unknown
+                val timeEnd = if (source == ReadSource.Unknown) segmentEnd else segmentEnd - 1
+                val created = parseLong(value, separator + 1, timeEnd)
                 if (id != null && created != null && (!strict || id > 0)) {
-                    items += create(id, created)
+                    items += create(id, created, source)
                 } else if (strict) return false
             } else if (strict) return false
             if (segmentEnd == value.length) break
@@ -216,19 +225,26 @@ class HistoryLedger(
 
     fun contains(id: Int): Boolean = id in historyIds
 
-    fun record(id: Int, createdAtMillis: Long): Boolean =
-        append(id, createdAtMillis).also { if (it) changeVersion++ }
+    fun record(id: Int, createdAtMillis: Long, source: ReadSource = ReadSource.Unknown): Boolean =
+        append(id, createdAtMillis, source).also { if (it) changeVersion++ }
 
-    fun recordAll(ids: List<Int>, createdAtMillis: Long): Boolean {
+    fun recordAll(ids: List<Int>, createdAtMillis: Long, source: ReadSource): Boolean {
         var changed = false
-        for (id in ids) if (append(id, createdAtMillis)) changed = true
+        for (id in ids) if (append(id, createdAtMillis, source)) changed = true
         if (changed) changeVersion++
         return changed
     }
 
-    private fun append(id: Int, createdAtMillis: Long): Boolean {
-        if (!historyIds.add(id)) return false
-        histories += History(id, createdAtMillis)
+    private fun append(id: Int, createdAtMillis: Long, source: ReadSource): Boolean {
+        if (!historyIds.add(id)) {
+            if (source != ReadSource.Opened) return false
+            val index = histories.indexOfFirst { it.id == id }
+            val existing = histories[index]
+            if (existing.source == ReadSource.Opened) return false
+            histories[index] = existing.copy(source = source)
+            return true
+        }
+        histories += History(id, createdAtMillis, source)
         if (histories.size > maximumEntries) {
             val oldestIndex = histories.indices.minBy { histories[it].created }
             historyIds.remove(histories.removeAt(oldestIndex).id)
@@ -251,7 +267,13 @@ class HistoryLedger(
         changeVersion++
     }
 
-    fun serialize(): String = encodeTimestampedItems(histories, History::id, History::created)
+    fun serialize(): String = encodeTimestampedItems(histories, History::id, History::created) {
+        when (it.source) {
+            ReadSource.Unknown -> ""
+            ReadSource.Opened -> "o"
+            ReadSource.ScrolledPast -> "s"
+        }
+    }
 
     companion object {
         const val DEFAULT_MAXIMUM_ENTRIES = 10_000

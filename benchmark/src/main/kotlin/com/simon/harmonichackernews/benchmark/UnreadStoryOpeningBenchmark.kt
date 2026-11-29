@@ -60,7 +60,7 @@ class UnreadStoryOpeningBenchmark {
         val requests = StoryRequests(
             scope, session, unused<AlgoliaRepository>(), unused<HackerNewsRepository>(),
             unused<HackerNewsApi>(), unused<HackerNewsUserItemsLoader>(), saved,
-            unused<StoryFeedLoader>(), { emptyList() }, history::contains, { false },
+            unused<StoryFeedLoader>(), { emptyList() }, history::contains, { emptySet() },
         )
         val runtime = StoriesFeatureRuntime(
             scope, session, requests, saved,
@@ -109,6 +109,7 @@ class UnreadStoryOpeningBenchmark {
         override val size get() = load().size
         override val changeVersion get() = historyState.value.changeVersion
         // Persistence and snapshot construction happen on a different worker in production.
+        override suspend fun recordScrolledPosts(ids: List<Int>, createdAtMillis: Long) = Unit
         override suspend fun recordHistory(id: Int, createdAtMillis: Long) = true
         override fun record(id: Int, createdAtMillis: Long) = Unit
         override fun remove(id: Int): Unit = error("Unused")

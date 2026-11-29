@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.settings
 
+import com.simon.harmonichackernews.settings.ScrollPastAction
+import com.simon.harmonichackernews.settings.OpenPostAction
 import com.simon.harmonichackernews.data.LinkPreviewType
 import com.simon.harmonichackernews.settings.AppSettingsRepository
 import com.simon.harmonichackernews.settings.CommentSortingPreference
@@ -58,11 +60,8 @@ class SettingsPresentersTest {
             presenter.setBoolean(StoriesBooleanSetting.ShowIndex, true),
         )
         assertTrue(presenter.snapshot.story.showIndex)
-        assertEquals(
-            emptySet(),
-            presenter.setBoolean(StoriesBooleanSetting.HideRead, true),
-        )
-        assertTrue(presenter.snapshot.story.hideRead)
+        presenter.setString(StoriesStringSetting.OpenPost, OpenPostAction.Hide.name)
+        assertEquals(OpenPostAction.Hide, presenter.snapshot.story.readBehavior.opening)
         assertEquals(
             emptySet(),
             presenter.setStartingPage("best"),
@@ -71,29 +70,29 @@ class SettingsPresentersTest {
     }
 
     @Test
-    fun scrollMarkingAndHidingClickedPostsAreMutuallyExclusive() {
+    fun scrollMarkingAndHidingOpenedPostsCanBeSelectedTogether() {
         val presenter = fixture().stories
         assertFalse(presenter.snapshot.story.markScrolledPostsRead)
-        presenter.setBoolean(StoriesBooleanSetting.MarkScrolledPostsRead, true)
+        presenter.setString(StoriesStringSetting.ScrollPast, ScrollPastAction.GrayOut.name)
         assertTrue(presenter.snapshot.story.markScrolledPostsRead)
-        assertFalse(presenter.snapshot.story.hideRead)
-        presenter.setBoolean(StoriesBooleanSetting.HideRead, true)
-        assertTrue(presenter.snapshot.story.hideRead)
-        assertFalse(presenter.snapshot.story.markScrolledPostsRead)
+        assertEquals(OpenPostAction.GrayOut, presenter.snapshot.story.readBehavior.opening)
+        presenter.setString(StoriesStringSetting.OpenPost, OpenPostAction.Hide.name)
+        assertEquals(OpenPostAction.Hide, presenter.snapshot.story.readBehavior.opening)
+        assertTrue(presenter.snapshot.story.markScrolledPostsRead)
     }
 
     @Test
     fun storiesLayoutResetRefreshesWidgetsWithoutResettingBehavior() {
         val presenter = fixture().stories
         presenter.setBoolean(StoriesBooleanSetting.ShowIndex, false)
-        presenter.setBoolean(StoriesBooleanSetting.HideRead, true)
+        presenter.setString(StoriesStringSetting.OpenPost, OpenPostAction.Hide.name)
 
         assertEquals(
             setOf(SettingsPlatformEffect.RefreshStoryWidgets),
             presenter.resetLayout(),
         )
         assertTrue(presenter.snapshot.story.showIndex)
-        assertTrue(presenter.snapshot.story.hideRead)
+        assertEquals(OpenPostAction.Hide, presenter.snapshot.story.readBehavior.opening)
     }
 
     @Test

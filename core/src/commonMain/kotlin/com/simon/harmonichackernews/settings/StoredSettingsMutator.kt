@@ -12,13 +12,6 @@ class StoredSettingsMutator(
     fun setStoryBoolean(preference: StoryBooleanPreference, value: Boolean) {
         store.update {
             putBoolean(preference.storageKey, value)
-            if (value) {
-                when (preference) {
-                    StoryBooleanPreference.HIDE_CLICKED -> putBoolean(UserPreferenceKeys.MARK_SCROLLED_POSTS_READ, false)
-                    StoryBooleanPreference.MARK_SCROLLED_POSTS_READ -> putBoolean(UserPreferenceKeys.HIDE_CLICKED, false)
-                    else -> Unit
-                }
-            }
             if (preference == StoryBooleanPreference.TINT_CARD_USING_PREVIEW && value &&
                 DisplayStyle.fromStored(store.getString(UserPreferenceKeys.STORY_DISPLAY_STYLE)) == DisplayStyle.FLAT
             ) {
@@ -29,6 +22,12 @@ class StoredSettingsMutator(
 
     fun setStoryString(preference: StoryStringPreference, value: String) {
         when (preference) {
+            StoryStringPreference.OPEN_POST_ACTION -> OpenPostAction.entries.find { it.name == value }?.let {
+                store.putString(UserPreferenceKeys.OPEN_POST_ACTION, it.name)
+            }
+            StoryStringPreference.SCROLL_PAST_ACTION -> ScrollPastAction.entries.find { it.name == value }?.let {
+                store.putString(UserPreferenceKeys.SCROLL_PAST_ACTION, it.name)
+            }
             StoryStringPreference.CATEGORY_TAG_LOCATION -> store.putString(UserPreferenceKeys.CATEGORY_TAG_LOCATION,
                 CategoryTagLocation.fromStored(value).storedValue)
             StoryStringPreference.DISPLAY_STYLE -> store.putString(

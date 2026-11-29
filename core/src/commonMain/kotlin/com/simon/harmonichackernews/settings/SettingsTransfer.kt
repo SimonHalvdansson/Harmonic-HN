@@ -51,6 +51,16 @@ class SettingsTransfer(private val store: KeyValueStore, private val scheduleSto
         // Stage every value first. No untrusted data reaches a store editor.
         val staged = validate(values, rules).toMutableMap()
         val importedSettingsCount = staged.size
+        val legacyOpening = listOf(UserPreferenceKeys.HIDE_CLICKED, UserPreferenceKeys.GRAY_OUT_CLICKED)
+        val legacyScrolling = legacyOpening + UserPreferenceKeys.MARK_SCROLLED_POSTS_READ
+        for ((key, legacyKeys) in listOf(
+            UserPreferenceKeys.OPEN_POST_ACTION to legacyOpening,
+            UserPreferenceKeys.SCROLL_PAST_ACTION to legacyScrolling,
+        )) {
+            if (key !in values && legacyKeys.any(staged::containsKey)) {
+                staged[key] = rules.getValue(key) to JsonNull
+            }
+        }
         if (UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE !in values) {
             staged[UserPreferenceKeys.COMMENTS_HEADER_TINT]?.second?.let { legacy ->
                 val mode = if ((legacy as? JsonPrimitive)?.booleanOrNull == false)
@@ -174,6 +184,8 @@ class SettingsTransfer(private val store: KeyValueStore, private val scheduleSto
                 AppearanceBooleanPreference.entries.map { it.storageKey } +
                 GeneralBooleanPreference.entries.map { it.storageKey } +
                 LinkPreviewType.entries.map { it.preferenceKey } + listOf(
+                    UserPreferenceKeys.HIDE_CLICKED, UserPreferenceKeys.GRAY_OUT_CLICKED,
+                    UserPreferenceKeys.MARK_SCROLLED_POSTS_READ,
                     UserPreferenceKeys.EXPAND_COLLECTED_LINKS, UserPreferenceKeys.USER_AVATARS_ENABLED,
                     UserPreferenceKeys.MONOCHROME_COMMENT_DEPTH,
                     UserPreferenceKeys.PALETTE_TINT_AVOID_BACKGROUND_COLOR,
@@ -224,6 +236,8 @@ class SettingsTransfer(private val store: KeyValueStore, private val scheduleSto
             put(UserPreferenceKeys.EXTRA_SIDE_PADDING, choice(ExtraSidePadding.entries.map { it.storedValue }))
             put(UserPreferenceKeys.STORY_LIST_SELECTOR, choice(StoryListSelector.entries.map { it.storedValue }))
             put(UserPreferenceKeys.STORIES_HEADER_PILL, choice(StoriesHeaderPill.entries.map { it.storedValue }))
+            put(UserPreferenceKeys.OPEN_POST_ACTION, choice(OpenPostAction.entries.map { it.name }))
+            put(UserPreferenceKeys.SCROLL_PAST_ACTION, choice(ScrollPastAction.entries.map { it.name }))
             put(UserPreferenceKeys.CATEGORY_TAG_LOCATION, choice(CategoryTagLocation.entries.map { it.storedValue }))
             put(UserPreferenceKeys.FAVICON_PROVIDER, choice(FaviconProviderCatalog.options.map { it.value }))
             put(UserPreferenceKeys.HOTNESS, numberString(-1f..10000f, integer = true))

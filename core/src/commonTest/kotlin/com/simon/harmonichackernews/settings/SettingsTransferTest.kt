@@ -70,6 +70,22 @@ class SettingsTransferTest {
     }
 
     @Test
+    fun legacyBackupRestoresHistoryOnlyScrollingOverMixedMode() {
+        store.putString(UserPreferenceKeys.OPEN_POST_ACTION, OpenPostAction.Hide.name)
+        store.putString(UserPreferenceKeys.SCROLL_PAST_ACTION, ScrollPastAction.GrayOut.name)
+        val mixed = transfer.export()
+        val settings = StoredUserSettings(store, emptyFlow())
+        assertIs<SettingsImportResult.Imported>(transfer.import(document("""{
+            "pref_gray_out_clicked":false,"pref_hide_clicked":false,"pref_mark_scrolled_posts_read":true
+        }""")))
+        assertEquals(OpenPostAction.KeepAppearance, settings.story.readBehavior.opening)
+        assertEquals(ScrollPastAction.MarkRead, settings.story.readBehavior.scrolling)
+        assertIs<SettingsImportResult.Imported>(transfer.import(mixed))
+        assertEquals(OpenPostAction.Hide, settings.story.readBehavior.opening)
+        assertEquals(ScrollPastAction.GrayOut, settings.story.readBehavior.scrolling)
+    }
+
+    @Test
     fun retiredPaneTogglesAreExcludedFromBackupsAndIgnoredOnImport() {
         store.putBoolean("pref_side_by_side_enabled", false)
         store.putBoolean("pref_allow_split_adjustment", false)

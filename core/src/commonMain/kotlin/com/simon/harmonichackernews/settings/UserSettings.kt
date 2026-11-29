@@ -44,14 +44,13 @@ data class StoryPreferences(
     val displayStyle: DisplayStyle,
     val tintCardsFromImages: Boolean,
     val paletteTintConfigKey: String,
-    val dimReadStories: Boolean,
+    val readBehavior: StoryReadBehavior,
     val clickedOpacity: Int = 0,
     val dimClickedBackground: Boolean = true,
     val hotnessThreshold: Int,
     val faviconProvider: String,
     val font: String,
     val hideJobs: Boolean,
-    val hideRead: Boolean,
     val alwaysOpenComments: Boolean,
     val pagination: Boolean,
     val alwaysShowTapToRefresh: Boolean,
@@ -59,7 +58,6 @@ data class StoryPreferences(
     val additionalFrontpages: Set<String>,
     val listSelector: StoryListSelector = StoryListSelector.DROPDOWN,
     val frontpageOrder: List<String> = emptyList(),
-    val markScrolledPostsRead: Boolean = false,
     val swipeToHide: Boolean = false,
     val headerPill: StoriesHeaderPill = StoriesHeaderPill.OFF,
     val headerPillElevation: Boolean = true,
@@ -67,6 +65,7 @@ data class StoryPreferences(
     val spacing: Int = RowSpacingPreferences.DEFAULT,
     val showDividers: Boolean = false,
 ) {
+    val markScrolledPostsRead get() = readBehavior.scrolling != ScrollPastAction.DoNothing
     val cardStyle: Boolean
         get() = displayStyle == DisplayStyle.RAISED || displayStyle == DisplayStyle.OUTLINED
     val fontChoice: AppFont

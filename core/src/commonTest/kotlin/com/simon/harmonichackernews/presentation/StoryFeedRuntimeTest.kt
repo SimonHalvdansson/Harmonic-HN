@@ -40,7 +40,7 @@ class StoryFeedRuntimeTest {
         val runtime = StoryFeedRuntime(
             StoriesSessionState(),
             readStoryIds = { setOf(1) },
-            shouldHideReadStories = { false },
+            hiddenStoryIds = { emptySet() },
             hydrateCachedStory = { error("Prepared rows must not read storage during application") },
             shouldHideHydratedStory = { it.id == 2 },
         )
@@ -118,7 +118,7 @@ class StoryFeedRuntimeTest {
     private fun runtime(session: StoriesSessionState) = StoryFeedRuntime(
         sessionState = session,
         readStoryIds = { emptySet() },
-        shouldHideReadStories = { false },
+        hiddenStoryIds = { emptySet() },
         hydrateCachedStory = { false },
         shouldHideHydratedStory = { false },
     )

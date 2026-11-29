@@ -183,7 +183,6 @@ class StoryListStoreTest {
             readStoryIds = setOf(1),
             searchingOnlyRead = false,
             showingHistory = false,
-            hideRead = false,
         )
 
         assertEquals(StoryHistorySyncResult.CONTENT_CHANGED, result)
@@ -202,7 +201,7 @@ class StoryListStoreTest {
                 readStoryIds = setOf(1, 3),
                 searchingOnlyRead = false,
                 showingHistory = false,
-                hideRead = true,
+                hiddenIds = setOf(1, 3),
             ),
         )
         assertEquals(listOf(2), store.stories.map(Story::id))
@@ -212,7 +211,7 @@ class StoryListStoreTest {
                 readStoryIds = emptySet(),
                 searchingOnlyRead = false,
                 showingHistory = false,
-                hideRead = true,
+                restoreHidden = true,
             ),
         )
     }
@@ -228,7 +227,6 @@ class StoryListStoreTest {
                 readStoryIds = setOf(1),
                 searchingOnlyRead = true,
                 showingHistory = false,
-                hideRead = false,
             ),
         )
         assertFalse(store.stories.single().isRead)

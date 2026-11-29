@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.content
 
+import com.simon.harmonichackernews.data.ReadSource
 import com.simon.harmonichackernews.adapters.CommentDisplaySettings
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.settings.CommentDepthPreferences
@@ -12,6 +13,7 @@ internal data class StoryRowStyleContext(
     val commented: Boolean = false,
     val previewTextAvailable: Boolean = true,
     val showIndex: Boolean? = null,
+    val readSource: ReadSource = ReadSource.Opened,
 )
 
 internal fun StoryDisplaySettings.toStoryRowStyle(
@@ -36,7 +38,7 @@ internal fun StoryDisplaySettings.toStoryRowStyle(
     useHotnessIcon = hotnessThreshold > 0 && context.score + context.commentCount > hotnessThreshold,
     preferredFont = font,
     textSize = storyTextSize,
-    dimmed = dimReadStories && context.isRead,
+    dimmed = context.isRead && readBehavior.dims(context.readSource),
     clickedOpacity = clickedOpacity,
     dimClickedBackground = dimClickedBackground,
     commented = context.commented,

@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.presentation
 
+import com.simon.harmonichackernews.settings.StoryReadBehavior
 import com.simon.harmonichackernews.StorySearchSource
 import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.StoryTypeMenuPolicy
@@ -136,8 +137,8 @@ class StoriesFeatureRuntime(
 
     private val feedRuntime = StoryFeedRuntime(
         sessionState = sessionState,
-        readStoryIds = { historyStore.load().mapTo(mutableSetOf()) { it.id } },
-        shouldHideReadStories = { hideRead },
+        readStoryIds = { historyState.value.ids },
+        hiddenStoryIds = { hiddenReadIds },
         hydrateCachedStory = { false },
         shouldHideHydratedStory = { requests.shouldHideStory(it, currentType) },
     )
@@ -156,7 +157,8 @@ class StoriesFeatureRuntime(
 
     private val pendingHiddenIds = mutableSetOf<Int>()
     private var paginationMode = false
-    private var hideRead = false
+    private var readBehavior = userSettings.story.readBehavior
+    private val hiddenReadIds get() = historyState.value.hiddenIds(readBehavior)
     private var swipeToHideEnabled = false
     private var hiddenFilterRevision = 0L
     private var lastHiddenInputs: HiddenInputs? = null
@@ -166,7 +168,7 @@ class StoriesFeatureRuntime(
         val type: StoryType,
         val historyVersion: Long,
         val filterRevision: Long,
-        val hideRead: Boolean,
+        val readBehavior: StoryReadBehavior,
     )
     private var alwaysOpenComments = false
     private var useIntegratedWebView = false
@@ -189,12 +191,15 @@ class StoriesFeatureRuntime(
         var lastVisible: Int? = null
     }
 
+    private var mainHistoryVersionBeforeSearch = -1L
+    private var mainHiddenIdsBeforeSearch = emptySet<Int>()
     private var storiesBeforeSearch = false
     private var loadPendingBeforeSearch = false
     private var userItemsInitialLoadInProgress = false
     private var rateLimited = false
     private var lastSelectionMillis = 0L
     private var bookmarksChanged = false
+    private var previousHiddenReadIds: Set<Int> = emptySet()
     private var historyChangeVersion = -1L
     private var enabledAdditionalFrontpages: Set<String> = emptySet()
     private var preferredStoryTypeLabel: String = userSettings.story.preferredStoryType
@@ -281,13 +286,16 @@ class StoriesFeatureRuntime(
 
     fun configure(
         pagination: Boolean,
-        hideRead: Boolean,
+        readBehavior: StoryReadBehavior,
         alwaysOpenComments: Boolean,
         useIntegratedWebView: Boolean,
     ) {
         val paginationChanged = paginationMode != pagination
         paginationMode = pagination
-        this.hideRead = hideRead
+        if (this.readBehavior != readBehavior) {
+            this.readBehavior = readBehavior
+            previousHiddenReadIds = hiddenReadIds
+        }
         this.alwaysOpenComments = alwaysOpenComments
         this.useIntegratedWebView = useIntegratedWebView
         updatePaginationModes()
@@ -307,7 +315,7 @@ class StoriesFeatureRuntime(
         swipeToHideEnabled = story.swipeToHide
         configure(
             pagination = story.pagination,
-            hideRead = story.hideRead,
+            readBehavior = story.readBehavior,
             alwaysOpenComments = story.alwaysOpenComments,
             useIntegratedWebView = settings.reading.integratedWebView,
         )
@@ -371,10 +379,10 @@ class StoriesFeatureRuntime(
         val items = mainStore.state.value.items
         if (!force && previous != null && previous.items === items && previous.ids == ids &&
             previous.type == sessionState.mainStoryType && previous.historyVersion == historyStore.changeVersion &&
-            previous.filterRevision == hiddenFilterRevision && previous.hideRead == hideRead
+            previous.filterRevision == hiddenFilterRevision && previous.readBehavior == readBehavior
         ) return
         val visible = sessionState.hiddenStoryRows.apply(mainStories, ids) { story ->
-            !(hideRead && historyStore.contains(story.id)) &&
+            story.id !in hiddenReadIds &&
                 !requests.shouldHideStory(story, sessionState.mainStoryType)
         }
         if (visible != mainStories) {
@@ -390,13 +398,14 @@ class StoriesFeatureRuntime(
         }
         lastHiddenInputs = HiddenInputs(
             mainStore.state.value.items, ids, sessionState.mainStoryType,
-            historyStore.changeVersion, hiddenFilterRevision, hideRead,
+            historyStore.changeVersion, hiddenFilterRevision, readBehavior,
         )
     }
 
     fun initializeHistory() {
         historyStore.initialize()
         historyChangeVersion = historyStore.changeVersion
+        previousHiddenReadIds = hiddenReadIds
     }
 
     fun initialize(
@@ -467,7 +476,7 @@ class StoriesFeatureRuntime(
         val currentState = mutableSettingsState.value
         val nextDisplaySettings = StoryDisplaySettings.from(storyPreferences)
         val update = nextDisplaySettings.changesFrom(currentState.displaySettings)
-        val hideReadChanged = hideRead != storyPreferences.hideRead
+        val hideReadChanged = hiddenReadIds != historyState.value.hiddenIds(storyPreferences.readBehavior)
         val swipeToHideChanged = swipeToHideEnabled != storyPreferences.swipeToHide
         val preferredStoryTypeChanged =
             preferredStoryTypeLabel != storyPreferences.preferredStoryType
@@ -556,10 +565,10 @@ class StoriesFeatureRuntime(
 
     private fun eligibleCacheStoryIds(): List<Int> {
         val includeUnloaded = requests.canCacheUnloadedStories(currentType)
-        val read = historyStore.historyState.value.ids
+        val hidden = hiddenReadIds
         return activeStories.asSequence().filter { story ->
             story.id > 0 && !story.isComment && !story.isFrontpageLink && !story.loadingFailed &&
-                (story.loaded || includeUnloaded) && (!hideRead || story.id !in read) &&
+                (story.loaded || includeUnloaded) && story.id !in hidden &&
                 !requests.shouldHideStory(story, currentType)
         }.map(Story::id).distinct().take(StoryCachePreferences.MAX_COUNT).toList()
     }
@@ -671,6 +680,8 @@ class StoriesFeatureRuntime(
     fun openSearch() {
         if (searching) return
         storiesBeforeSearch = true
+        mainHistoryVersionBeforeSearch = historyState.value.changeVersion
+        mainHiddenIdsBeforeSearch = hiddenReadIds
         loadPendingBeforeSearch = mainStories.isEmpty() && failure == null &&
             !currentType.isBookmarks && !currentType.isUserItemList
         beginGeneration()
@@ -704,12 +715,26 @@ class StoriesFeatureRuntime(
         rateLimited = false
         val retainedMain = storiesBeforeSearch
         storiesBeforeSearch = false
+        val history = historyState.value
+        val hidden = hiddenReadIds
+        val historyChanged = history.changeVersion != mainHistoryVersionBeforeSearch || hidden != mainHiddenIdsBeforeSearch
+        val restoreHidden = mainHiddenIdsBeforeSearch.any { it !in hidden }
+        mainHiddenIdsBeforeSearch = emptySet()
         val shouldRefresh = loadPendingBeforeSearch && mainStories.isEmpty()
         loadPendingBeforeSearch = false
         changed()
         if (shouldRefresh || !retainedMain) {
             refresh(false)
             return false
+        }
+        if (historyChanged) {
+            val result = mainStore.syncHistory(history.ids, searchingOnlyRead = false,
+                showingHistory = currentType.isHistory, hiddenIds = hidden, restoreHidden = restoreHidden)
+            if (result == StoryHistorySyncResult.REFRESH_REQUIRED) {
+                if (mainStore.state.value.showingCached) showCachedStories() else refresh(false)
+                return false
+            }
+            if (result == StoryHistorySyncResult.ITEMS_REMOVED) loadVisibleStories()
         }
         resumeInterruptedLoads()
         return true
@@ -947,21 +972,21 @@ class StoriesFeatureRuntime(
 
     fun markScrolledPostsRead(storyIds: List<Int>) {
         val preferences = userSettings.story
-        if (!preferences.markScrolledPostsRead || preferences.hideRead) return
+        if (!preferences.markScrolledPostsRead) return
         val ids = storyIds.toSet()
         val passed = activeStories.filter {
             it.id in ids && it.loaded && !it.isComment && !it.isFrontpageLink && !it.isRead
         }
         if (passed.isEmpty()) return
         val passedIds = passed.map(Story::id)
-        val membership = passedIds.toSet()
-        mainStore.markRead(membership)
-        searchStore.markRead(membership)
         requests.rememberSavedStories(passed)
         scope.launch {
-            historyStore.recordHistories(passedIds, nowMillis())
+            historyStore.recordScrolledPosts(passedIds, nowMillis())
+            val membership = passedIds.filterTo(mutableSetOf(), historyStore::contains)
+            mainStore.markRead(membership)
+            searchStore.markRead(membership)
+            changed(contentAlreadyPublished = true)
         }
-        changed(contentAlreadyPublished = true)
     }
 
     fun openStory(story: Story, showWebsite: Boolean) {
@@ -1240,7 +1265,7 @@ class StoriesFeatureRuntime(
         val readIds = historyStore.historyState.value.ids
         val visibleStories = cachedStories.filter { story ->
             story.isRead = story.id in readIds
-            (!hideRead || !story.isRead) && !requests.shouldHideStory(story, currentType)
+            story.id !in hiddenReadIds && !requests.shouldHideStory(story, currentType)
         }
         replaceActive(visibleStories)
         activeStore.markLoadedThrough(visibleStories.lastIndex)
@@ -1301,11 +1326,15 @@ class StoriesFeatureRuntime(
         val history = historyStore.historyState.value
         if (history.changeVersion == historyChangeVersion) return StoryHistorySyncResult.UNCHANGED
         historyChangeVersion = history.changeVersion
+        val hidden = history.hiddenIds(readBehavior)
+        val restoreHidden = previousHiddenReadIds.any { it !in hidden }
+        previousHiddenReadIds = hidden
         val result = activeStore.syncHistory(
             readStoryIds = history.ids,
             searchingOnlyRead = searching && searchOptions.state.value.options.source == StorySearchSource.HISTORY,
             showingHistory = currentType.isHistory,
-            hideRead = hideRead,
+            hiddenIds = hidden,
+            restoreHidden = restoreHidden,
         )
         when (result) {
             StoryHistorySyncResult.ITEMS_REMOVED -> loadVisibleStories()
@@ -1480,8 +1509,9 @@ class StoriesFeatureRuntime(
             cache.firstVisible = it.first
             cache.lastVisible = it.last
         }
-        val readIds = if (hideRead) historyStore.load().mapTo(mutableSetOf()) { it.id } else emptySet()
-        val candidates = ids.filterNot { (hideRead && it in readIds) || (append && it in existing) }
+        val readIds = historyState.value.ids
+        val hidden = hiddenReadIds
+        val candidates = ids.filterNot { it in hidden || (append && it in existing) }
         if (!append) {
             cache.firstVisible = min(cache.firstVisible, (candidates.size - INITIAL_CACHE_ROWS).coerceAtLeast(0))
         }

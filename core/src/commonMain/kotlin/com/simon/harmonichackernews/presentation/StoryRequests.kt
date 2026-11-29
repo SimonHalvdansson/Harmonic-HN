@@ -75,7 +75,7 @@ class StoryRequests(
     private val storyFeedLoader: StoryFeedLoader,
     readStoryIds: () -> List<Int>,
     isStoryRead: (Int) -> Boolean,
-    shouldHideReadStories: () -> Boolean,
+    hiddenStoryIds: () -> Set<Int>,
     storyLoadFailurePercent: () -> Int = { 0 },
     private val savedSearchCache: SavedStorySearchCache? = null,
 ) {
@@ -97,7 +97,7 @@ class StoryRequests(
                 },
             )
         },
-        shouldHideReadStories = shouldHideReadStories,
+        hiddenStoryIds = hiddenStoryIds,
         savedSearchCache = savedSearchCache,
     )
 

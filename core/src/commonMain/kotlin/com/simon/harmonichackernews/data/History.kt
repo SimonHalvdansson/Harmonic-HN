@@ -1,3 +1,5 @@
 package com.simon.harmonichackernews.data
 
-data class History(val id: Int, val created: Long)
+enum class ReadSource { Unknown, Opened, ScrolledPast }
+
+data class History(val id: Int, val created: Long, val source: ReadSource = ReadSource.Unknown)

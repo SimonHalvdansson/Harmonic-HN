@@ -8,13 +8,13 @@ object StoryPlaceholderFactory {
         itemIds: List<Int>,
         commentIds: Set<Int> = emptySet(),
         readIds: Set<Int> = emptySet(),
-        hideRead: Boolean = false,
+        hiddenIds: Set<Int> = emptySet(),
         hydrateCachedStory: (Story) -> Boolean = { false },
         shouldHideHydratedStory: (Story) -> Boolean = { false },
         cachedStories: Map<Int, Story> = emptyMap(),
-    ): MutableList<Story> = itemIds.mapNotNullTo(ArrayList(if (hideRead) 0 else itemIds.size)) { id ->
+    ): MutableList<Story> = itemIds.mapNotNullTo(ArrayList(itemIds.size)) { id ->
         val isRead = id in readIds
-        if (hideRead && isRead) return@mapNotNullTo null
+        if (id in hiddenIds) return@mapNotNullTo null
         val cachedStory = cachedStories[id]
         (cachedStory ?: Story("Loading...", id, false, isRead)).also { story ->
             story.isRead = isRead
@@ -30,7 +30,7 @@ object StoryPlaceholderFactory {
         itemIds: List<Int>,
         commentIds: Set<Int> = emptySet(),
         readIds: Set<Int> = emptySet(),
-        hideRead: Boolean = false,
+        hiddenIds: Set<Int> = emptySet(),
         hydrateCachedStory: (Story) -> Boolean = { false },
         shouldHideHydratedStory: (Story) -> Boolean = { false },
         cachedStories: Map<Int, Story> = emptyMap(),
@@ -40,7 +40,7 @@ object StoryPlaceholderFactory {
             itemIds = itemIds.filterNot(existingIds::contains),
             commentIds = commentIds,
             readIds = readIds,
-            hideRead = hideRead,
+            hiddenIds = hiddenIds,
             hydrateCachedStory = hydrateCachedStory,
             shouldHideHydratedStory = shouldHideHydratedStory,
             cachedStories = cachedStories,
@@ -56,14 +56,14 @@ object StoryPlaceholderFactory {
         itemIds: List<Int>,
         commentIds: Set<Int> = emptySet(),
         readIds: Set<Int> = emptySet(),
-        hideRead: Boolean = false,
+        hiddenIds: Set<Int> = emptySet(),
         hydrateCachedStory: (Story) -> Boolean = { false },
         shouldHideHydratedStory: (Story) -> Boolean = { false },
         cachedStories: Map<Int, Story> = emptyMap(),
     ): MutableList<Story> {
         val existingById = existingStories.associateBy(Story::id)
-        return itemIds.mapNotNullTo(ArrayList(if (hideRead) 0 else itemIds.size)) { id ->
-            if (hideRead && id in readIds) return@mapNotNullTo null
+        return itemIds.mapNotNullTo(ArrayList(itemIds.size)) { id ->
+            if (id in hiddenIds) return@mapNotNullTo null
             existingById[id]?.also { story ->
                 story.isComment = id in commentIds
             } ?: (cachedStories[id] ?: Story("Loading...", id, false, id in readIds)).also { story ->

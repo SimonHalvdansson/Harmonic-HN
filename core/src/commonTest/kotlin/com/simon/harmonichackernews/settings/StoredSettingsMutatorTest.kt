@@ -27,22 +27,29 @@ class StoredSettingsMutatorTest {
     }
 
     @Test
-    fun markingScrolledPostsDefaultsOffAndExcludesHidingClickedPosts() {
-        val store = TestKeyValueStore()
-        val repository = AppSettingsRepository(store, kotlinx.coroutines.flow.emptyFlow())
-        assertFalse(repository.snapshot().story.markScrolledPostsRead)
-        repository.setStoryBoolean(StoryBooleanPreference.MARK_SCROLLED_POSTS_READ, true)
-        assertTrue(repository.snapshot().story.markScrolledPostsRead)
-        assertFalse(repository.snapshot().story.hideRead)
-        repository.setStoryBoolean(StoryBooleanPreference.HIDE_CLICKED, true)
-        assertTrue(repository.snapshot().story.hideRead)
-        assertFalse(store.getBoolean(UserPreferenceKeys.MARK_SCROLLED_POSTS_READ, true))
-        repository.setStoryBoolean(StoryBooleanPreference.MARK_SCROLLED_POSTS_READ, true)
-        assertFalse(repository.snapshot().story.hideRead)
-        assertTrue(repository.snapshot().story.markScrolledPostsRead)
-        // Imported settings cannot bypass the conflict guard.
-        store.putBoolean(UserPreferenceKeys.HIDE_CLICKED, true)
-        assertFalse(repository.snapshot().story.markScrolledPostsRead)
+    fun legacyReadSettingsMapIndependentlyAndAllowMixedMode() {
+        for (hide in listOf(false, true)) for (gray in listOf(false, true)) for (scroll in listOf(false, true)) {
+            val store = TestKeyValueStore(mapOf(
+                UserPreferenceKeys.HIDE_CLICKED to hide, UserPreferenceKeys.GRAY_OUT_CLICKED to gray,
+                UserPreferenceKeys.MARK_SCROLLED_POSTS_READ to scroll,
+            ))
+            val repository = AppSettingsRepository(store, kotlinx.coroutines.flow.emptyFlow())
+            val opening = when {
+                hide -> OpenPostAction.Hide
+                gray -> OpenPostAction.GrayOut
+                else -> OpenPostAction.KeepAppearance
+            }
+            val scrolling = when {
+                hide || !scroll -> ScrollPastAction.DoNothing
+                gray -> ScrollPastAction.GrayOut
+                else -> ScrollPastAction.MarkRead
+            }
+            assertEquals(StoryReadBehavior(opening, scrolling, opening), repository.snapshot().story.readBehavior)
+            repository.setStoryString(StoryStringPreference.OPEN_POST_ACTION, OpenPostAction.Hide.name)
+            repository.setStoryString(StoryStringPreference.SCROLL_PAST_ACTION, ScrollPastAction.GrayOut.name)
+            assertEquals(StoryReadBehavior(OpenPostAction.Hide, ScrollPastAction.GrayOut, opening),
+                repository.snapshot().story.readBehavior)
+        }
     }
 
     @Test
@@ -189,8 +196,7 @@ class StoredSettingsMutatorTest {
 
         mutator.setStoryBoolean(StoryBooleanPreference.ALWAYS_OPEN_COMMENTS, true)
         mutator.setStoryBoolean(StoryBooleanPreference.PAGINATION, true)
-        mutator.setStoryBoolean(StoryBooleanPreference.HIDE_CLICKED, true)
-        mutator.setStoryBoolean(StoryBooleanPreference.GRAY_OUT_CLICKED, false)
+        mutator.setStoryString(StoryStringPreference.OPEN_POST_ACTION, OpenPostAction.Hide.name)
         mutator.setPreferredStoryType("best")
         mutator.setAdditionalFrontpages(setOf(AdditionalFrontpagePreferences.FRONT))
         mutator.setFaviconProvider(FaviconPreferences.DUCK_DUCK_GO)
@@ -216,8 +222,7 @@ class StoredSettingsMutatorTest {
 
         assertTrue(story.alwaysOpenComments)
         assertTrue(story.pagination)
-        assertTrue(story.hideRead)
-        assertFalse(story.dimReadStories)
+        assertEquals(OpenPostAction.Hide, story.readBehavior.opening)
         assertEquals("best", story.preferredStoryType)
         assertEquals(setOf(AdditionalFrontpagePreferences.FRONT), story.additionalFrontpages)
         assertEquals(FaviconPreferences.DUCK_DUCK_GO, story.faviconProvider)

@@ -67,10 +67,8 @@ class StoriesSettingsPresenter(
             startingPage = story.preferredStoryType,
             alwaysOpenComments = story.alwaysOpenComments,
             pagination = story.pagination,
-            hideRead = story.hideRead,
+            readBehavior = story.readBehavior,
             swipeToHide = story.swipeToHide,
-            dimReadStories = story.dimReadStories,
-            markScrolledPostsRead = story.markScrolledPostsRead,
             faviconProvider = story.faviconProvider,
         )
     }
@@ -405,6 +403,8 @@ val ContentFilterDialog.content: FilterDialogContent
 
 private val StoriesStringSetting.preference: StoryStringPreference
     get() = when (this) {
+        StoriesStringSetting.OpenPost -> StoryStringPreference.OPEN_POST_ACTION
+        StoriesStringSetting.ScrollPast -> StoryStringPreference.SCROLL_PAST_ACTION
         StoriesStringSetting.DisplayStyle -> StoryStringPreference.DISPLAY_STYLE
         StoriesStringSetting.CategoryTagLocation -> StoryStringPreference.CATEGORY_TAG_LOCATION
     }

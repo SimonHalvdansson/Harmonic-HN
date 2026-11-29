@@ -1,5 +1,8 @@
 package com.simon.harmonichackernews.platform
 
+import com.simon.harmonichackernews.settings.OpenPostAction
+import com.simon.harmonichackernews.settings.StoryReadBehavior
+import com.simon.harmonichackernews.data.ReadSource
 import com.simon.harmonichackernews.data.History
 import com.simon.harmonichackernews.data.HistoryLedger
 import com.simon.harmonichackernews.settings.KeyValueStore
@@ -58,7 +61,19 @@ data class HistoryStoreSnapshot(
     val changeVersion: Long = 0L,
 ) {
     // Constructed with the immutable list, so readers always see matching content and membership.
-    val ids: Set<Int> = histories.mapTo(HashSet(histories.size)) { it.id }
+    val sources: Map<Int, ReadSource> = buildMap {
+        // A legacy store can contain duplicate IDs. The newest entry is loaded first.
+        for (entry in histories) if (entry.id !in this) put(entry.id, entry.source)
+    }
+    val ids: Set<Int> get() = sources.keys
+    private val openedIds = sources.filterValues { it == ReadSource.Opened }.keys
+    private val openedOrLegacyIds = sources.filterValues { it != ReadSource.ScrolledPast }.keys
+
+    fun hiddenIds(behavior: StoryReadBehavior): Set<Int> = when {
+        behavior.opening != OpenPostAction.Hide -> emptySet()
+        behavior.legacyOpening == OpenPostAction.Hide -> openedOrLegacyIds
+        else -> openedIds
+    }
 }
 
 /** Suspend-friendly observable history storage for new shared feature code. */
@@ -67,9 +82,7 @@ interface ObservableHistoryStore : HistoryStore {
     /** Returns a stable snapshot after any asynchronous initialization has finished. */
     suspend fun awaitHistories(): List<History> = load()
     suspend fun recordHistory(id: Int, createdAtMillis: Long): Boolean
-    suspend fun recordHistories(ids: List<Int>, createdAtMillis: Long) {
-        for (id in ids) recordHistory(id, createdAtMillis)
-    }
+    suspend fun recordScrolledPosts(ids: List<Int>, createdAtMillis: Long)
     suspend fun removeHistory(id: Int): Boolean
     suspend fun clearHistory()
     fun close() = Unit
@@ -134,16 +147,16 @@ class StoredHistoryStore(
         withContext(storageDispatcher) {
             initialization.await()
             mutationMutex.withLock {
-                ledger.record(id, createdAtMillis).also { changed ->
+                ledger.record(id, createdAtMillis, ReadSource.Opened).also { changed ->
                     if (changed) persistAndPublish()
                 }
             }
         }
 
-    override suspend fun recordHistories(ids: List<Int>, createdAtMillis: Long) = withContext(storageDispatcher) {
+    override suspend fun recordScrolledPosts(ids: List<Int>, createdAtMillis: Long) = withContext(storageDispatcher) {
         initialization.await()
         mutationMutex.withLock {
-            if (ledger.recordAll(ids, createdAtMillis)) persistAndPublish()
+            if (ledger.recordAll(ids, createdAtMillis, ReadSource.ScrolledPast)) persistAndPublish()
         }
     }
 

@@ -1,5 +1,9 @@
 package com.simon.harmonichackernews.platform
 
+import com.simon.harmonichackernews.settings.StoryReadBehavior
+import com.simon.harmonichackernews.settings.ScrollPastAction
+import com.simon.harmonichackernews.settings.OpenPostAction
+import com.simon.harmonichackernews.data.ReadSource
 import com.simon.harmonichackernews.settings.TestKeyValueStore
 import com.simon.harmonichackernews.settings.KeyValueStore
 import kotlinx.coroutines.Dispatchers
@@ -30,15 +34,44 @@ class StoredHistoryStoreTest {
         try {
             runCurrent()
             val initial = history.changeVersion
-            history.recordHistories(listOf(1, 2, 1, 3), 500)
-            history.recordHistories(listOf(3, 2), 600)
+            history.recordScrolledPosts(listOf(1, 2, 1, 3), 500)
+            history.recordScrolledPosts(listOf(3, 2), 600)
             assertEquals(1, writes)
             assertEquals(initial + 1, history.changeVersion)
             assertEquals(listOf(1, 2, 3), history.load().map { it.id })
             assertTrue(history.load().all { it.created == 500L })
-            assertEquals("1q500-2q500-3q500", values.getString(StoredHistoryKeys.HISTORIES))
+            assertEquals("1q500s-2q500s-3q500s", values.getString(StoredHistoryKeys.HISTORIES))
         } finally {
             history.close()
+        }
+    }
+
+    @Test
+    fun openingPromotesScrollAndLegacyEntriesAndSurvivesRestart() = runTest {
+        val values = TestKeyValueStore(mapOf(StoredHistoryKeys.HISTORIES to "1q100-2q110"))
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val mixed = StoryReadBehavior(OpenPostAction.Hide, ScrollPastAction.GrayOut)
+        val history = StoredHistoryStore(values, storageDispatcher = dispatcher)
+        history.recordScrolledPosts(listOf(1, 3, 4), 120)
+        history.recordHistory(2, 130)
+        history.recordHistory(3, 140)
+        history.recordScrolledPosts(listOf(2, 3), 150)
+        history.close()
+
+        val reopened = StoredHistoryStore(values, storageDispatcher = dispatcher)
+        try {
+            val entries = reopened.awaitHistories()
+            assertEquals(4, entries.size)
+            val snapshot = reopened.historyState.value
+            assertEquals(setOf(2, 3), snapshot.hiddenIds(mixed))
+            assertEquals(setOf(1, 2, 3), snapshot.hiddenIds(mixed.copy(legacyOpening = OpenPostAction.Hide)))
+            assertEquals(ReadSource.Unknown, snapshot.sources[1])
+            assertEquals(ReadSource.ScrolledPast, snapshot.sources[4])
+            assertEquals(120L, entries.single { it.id == 3 }.created)
+            assertTrue(mixed.dims(snapshot.sources.getValue(4)))
+            assertFalse(mixed.copy(scrolling = ScrollPastAction.MarkRead).dims(snapshot.sources.getValue(4)))
+        } finally {
+            reopened.close()
         }
     }
 

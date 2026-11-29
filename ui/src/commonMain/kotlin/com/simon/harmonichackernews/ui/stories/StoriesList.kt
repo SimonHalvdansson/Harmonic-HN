@@ -5,6 +5,8 @@
 
 package com.simon.harmonichackernews.ui.stories
 
+import com.simon.harmonichackernews.data.ReadSource
+
 
 
 import com.simon.harmonichackernews.ui.common.statusBarScrollToTop
@@ -509,12 +511,14 @@ internal fun StoriesList(
                                     authorTagColor = authorColor)
                             }
                             val commented = story.id in controller.commentedStoryIds
-                            val style = remember(story, settings, storyRevision, model.previewText, commented) {
+                            val source = controller.readSources[story.id] ?: ReadSource.Opened
+                            val style = remember(story, settings, storyRevision, model.previewText, commented, source) {
                                 settings.toStoryRowStyle(
                                     StoryRowStyleContext(
                                         score = story.score,
                                         commentCount = story.descendantCount,
                                         isRead = story.isRead,
+                                        readSource = source,
                                         commented = commented,
                                         previewTextAvailable = model.previewText.isNotBlank(),
                                     ),

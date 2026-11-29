@@ -1,7 +1,14 @@
 package com.simon.harmonichackernews.ui.settings
 
+import com.simon.harmonichackernews.settings.ScrollPastAction
+import com.simon.harmonichackernews.settings.OpenPostAction
+import com.simon.harmonichackernews.settings.StoryReadBehavior
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.LookaheadScope
 import com.simon.harmonichackernews.ui.content.StoryRowPlacementAnimation
@@ -42,10 +49,8 @@ data class StoriesSettingsUiState(
     val startingPage: String,
     val alwaysOpenComments: Boolean,
     val pagination: Boolean,
-    val hideRead: Boolean,
-    val dimReadStories: Boolean,
+    val readBehavior: StoryReadBehavior = StoryReadBehavior(),
     val faviconProvider: String,
-    val markScrolledPostsRead: Boolean = false,
     val swipeToHide: Boolean = false,
     val showDividers: Boolean = false,
     val spacing: Int = com.simon.harmonichackernews.settings.RowSpacingPreferences.DEFAULT,
@@ -70,13 +75,10 @@ enum class StoriesBooleanSetting(internal val preference: StoryBooleanPreference
     CommentsButtonOnLeft(StoryBooleanPreference.LEFT_ALIGN),
     AlwaysOpenComments(StoryBooleanPreference.ALWAYS_OPEN_COMMENTS),
     Pagination(StoryBooleanPreference.PAGINATION),
-    HideRead(StoryBooleanPreference.HIDE_CLICKED),
     SwipeToHide(StoryBooleanPreference.SWIPE_TO_HIDE),
-    DimReadStories(StoryBooleanPreference.GRAY_OUT_CLICKED),
-    MarkScrolledPostsRead(StoryBooleanPreference.MARK_SCROLLED_POSTS_READ),
 }
 
-enum class StoriesStringSetting { DisplayStyle, CategoryTagLocation }
+enum class StoriesStringSetting { DisplayStyle, CategoryTagLocation, OpenPost, ScrollPast }
 
 @Composable
 fun StoriesSettingsScreen(
@@ -98,6 +100,7 @@ fun StoriesSettingsScreen(
     onCategorizationEnabledChanged: (Boolean) -> Unit = {},
     contentVersion: Int = 0,
 ) {
+    var readActionDialog by rememberSaveable { mutableStateOf<StoriesStringSetting?>(null) }
     // Palette settings remain reachable even when story tint is disabled.
     PreloadPalettePreviewResources()
     SettingsPage(
@@ -287,28 +290,6 @@ fun StoriesSettingsScreen(
                 BooleanRow("Use pagination", Res.drawable.ic_swipe_vertical, state.pagination, StoriesBooleanSetting.Pagination, onBooleanChanged, summary = "Load 30 stories at a time")
             }
             row {
-                BooleanRow("Swipe to hide", Res.drawable.ic_visibility_off, state.swipeToHide, StoriesBooleanSetting.SwipeToHide, onBooleanChanged, summary = "Swipe left or right to hide posts from frontpages.")
-            }
-            row {
-                BooleanRow("Hide clicked posts", Res.drawable.ic_visibility_off, state.hideRead, StoriesBooleanSetting.HideRead, onBooleanChanged,
-                    enabled = !state.markScrolledPostsRead,
-                    summary = if (state.markScrolledPostsRead) "Turn off scroll marking first" else null)
-            }
-            row {
-                NavigationSwitchSettingRow(
-                    title = "Gray out clicked posts", icon = Res.drawable.ic_visibility,
-                    checked = state.dimReadStories, switchEnabled = !state.hideRead,
-                    onClick = onClickedPostsRequested,
-                    onCheckedChange = { onBooleanChanged(StoriesBooleanSetting.DimReadStories, it) },
-                )
-            }
-            row {
-                BooleanRow("Mark scrolled posts as read", Res.drawable.ic_swipe_vertical, state.markScrolledPostsRead,
-                    StoriesBooleanSetting.MarkScrolledPostsRead, onBooleanChanged,
-                    enabled = !state.hideRead,
-                    summary = if (state.hideRead) "Turn off Hide clicked posts first" else "Marks posts as read when you scroll past them")
-            }
-            row {
                 FaviconProviderSetting(
                     selected = state.faviconProvider,
                     enabled = !state.compact && state.showFavicons,
@@ -316,6 +297,45 @@ fun StoriesSettingsScreen(
                 )
             }
         }
+        settingsCategory("Read posts") {
+            row {
+                SettingRow(
+                    title = "When I open a post", summary = state.readBehavior.opening.label,
+                    icon = Res.drawable.ic_visibility, onClick = { readActionDialog = StoriesStringSetting.OpenPost },
+                )
+            }
+            row {
+                SettingRow(
+                    title = "When I scroll past a post", summary = state.readBehavior.scrolling.label,
+                    icon = Res.drawable.ic_swipe_vertical, onClick = { readActionDialog = StoriesStringSetting.ScrollPast },
+                )
+            }
+            row {
+                SettingRow(
+                    title = "Grayed-out appearance", summary = "Opacity and background",
+                    icon = Res.drawable.ic_palette, onClick = onClickedPostsRequested,
+                )
+            }
+            row {
+                BooleanRow("Swipe to hide", Res.drawable.ic_visibility_off, state.swipeToHide,
+                    StoriesBooleanSetting.SwipeToHide, onBooleanChanged,
+                    summary = "Swipe left or right to hide posts from frontpages.")
+            }
+        }
+    }
+    readActionDialog?.let { setting ->
+        val opening = setting == StoriesStringSetting.OpenPost
+        SingleChoiceDialog(
+            title = if (opening) "When I open a post" else "When I scroll past a post",
+            options = if (opening) OpenPostAction.entries.map { it.name to it.label }
+                else ScrollPastAction.entries.map { it.name to it.label },
+            selected = if (opening) state.readBehavior.opening.name else state.readBehavior.scrolling.name,
+            onDismiss = { readActionDialog = null },
+            onSelected = {
+                onStringChanged(setting, it)
+                readActionDialog = null
+            },
+        )
     }
 }
 

@@ -133,8 +133,6 @@ class SettingsPreviewItemStylesTest {
         startingPage = "Top",
         alwaysOpenComments = false,
         pagination = false,
-        hideRead = false,
-        dimReadStories = false,
         faviconProvider = "example",
     )
 

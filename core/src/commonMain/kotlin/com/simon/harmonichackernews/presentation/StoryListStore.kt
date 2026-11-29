@@ -296,7 +296,8 @@ class StoryListStore(
         readStoryIds: Set<Int>,
         searchingOnlyRead: Boolean,
         showingHistory: Boolean,
-        hideRead: Boolean,
+        hiddenIds: Set<Int> = emptySet(),
+        restoreHidden: Boolean = false,
     ): StoryHistorySyncResult {
         if (searchingOnlyRead) {
             val hadRead = stories.any(Story::isRead)
@@ -308,14 +309,8 @@ class StoryListStore(
             return StoryHistorySyncResult.UNCHANGED
         }
         if (showingHistory) return StoryHistorySyncResult.REFRESH_REQUIRED
-        if (hideRead) {
-            val removed = mutableStories.removeAll { it.id in readStoryIds }
-            if (removed) {
-                publish()
-                return StoryHistorySyncResult.ITEMS_REMOVED
-            }
-            return StoryHistorySyncResult.REFRESH_REQUIRED
-        }
+        if (restoreHidden) return StoryHistorySyncResult.REFRESH_REQUIRED
+        val removed = hiddenIds.isNotEmpty() && mutableStories.removeAll { it.id in hiddenIds }
 
         var changed = false
         stories.forEach { story ->
@@ -325,8 +320,12 @@ class StoryListStore(
                 changed = true
             }
         }
-        if (changed) publish()
-        return if (changed) StoryHistorySyncResult.CONTENT_CHANGED else StoryHistorySyncResult.UNCHANGED
+        if (changed || removed) publish()
+        return when {
+            removed -> StoryHistorySyncResult.ITEMS_REMOVED
+            changed -> StoryHistorySyncResult.CONTENT_CHANGED
+            else -> StoryHistorySyncResult.UNCHANGED
+        }
     }
 
     fun setPaginationEnabled(enabled: Boolean) {

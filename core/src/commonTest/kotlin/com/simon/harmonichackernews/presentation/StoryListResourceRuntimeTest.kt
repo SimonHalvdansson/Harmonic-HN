@@ -264,7 +264,6 @@ class StoryListResourceRuntimeTest {
         displayStyle = DisplayStyle.RAISED,
         tintCardsFromImages = false,
         paletteTintMode = "default",
-        dimReadStories = true,
         hotnessThreshold = 0,
         faviconProvider = "",
         font = "default",

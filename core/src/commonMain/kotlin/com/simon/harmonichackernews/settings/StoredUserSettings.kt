@@ -42,6 +42,8 @@ object UserPreferenceKeys {
     const val PALETTE_TINT_TONE = "pref_palette_tint_tone"
     const val PALETTE_TINT_AVOID_BACKGROUND_COLOR = "pref_palette_tint_avoid_background_color"
     const val MARK_SCROLLED_POSTS_READ = "pref_mark_scrolled_posts_read"
+    const val OPEN_POST_ACTION = "pref_open_post_action"
+    const val SCROLL_PAST_ACTION = "pref_scroll_past_action"
     const val GRAY_OUT_CLICKED = "pref_gray_out_clicked"
     const val CLICKED_OPACITY = "pref_clicked_opacity"
     const val DIM_CLICKED_BACKGROUND = "pref_dim_clicked_background"
@@ -158,6 +160,27 @@ class StoredUserSettings(
     private val preloadCommentsFromStoriesByDefault: Boolean = false,
     private val defaultSurfaceEffectMode: SurfaceEffectMode = SurfaceEffectMode.Frosted,
 ) : UserSettings {
+    private fun readBehavior(): StoryReadBehavior {
+        val legacyOpening = when {
+            boolean(UserPreferenceKeys.HIDE_CLICKED, false) -> OpenPostAction.Hide
+            boolean(UserPreferenceKeys.GRAY_OUT_CLICKED, true) -> OpenPostAction.GrayOut
+            else -> OpenPostAction.KeepAppearance
+        }
+        val legacyScrolling = when {
+            legacyOpening == OpenPostAction.Hide || !boolean(UserPreferenceKeys.MARK_SCROLLED_POSTS_READ, false) ->
+                ScrollPastAction.DoNothing
+            legacyOpening == OpenPostAction.GrayOut -> ScrollPastAction.GrayOut
+            else -> ScrollPastAction.MarkRead
+        }
+        val opening = string(UserPreferenceKeys.OPEN_POST_ACTION, legacyOpening.name)
+        val scrolling = string(UserPreferenceKeys.SCROLL_PAST_ACTION, legacyScrolling.name)
+        return StoryReadBehavior(
+            OpenPostAction.entries.find { it.name == opening } ?: legacyOpening,
+            ScrollPastAction.entries.find { it.name == scrolling } ?: legacyScrolling,
+            legacyOpening,
+        )
+    }
+
     override val story: StoryPreferences
         get() {
             val paletteConfig = paletteTintConfigKey()
@@ -195,18 +218,15 @@ class StoredUserSettings(
                 tintCardsFromImages =
                     boolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, true),
                 paletteTintConfigKey = paletteConfig,
-                dimReadStories = boolean(UserPreferenceKeys.GRAY_OUT_CLICKED, true),
+                readBehavior = readBehavior(),
                 clickedOpacity = integer(UserPreferenceKeys.CLICKED_OPACITY, 0).coerceIn(-100, 100),
                 dimClickedBackground = boolean(UserPreferenceKeys.DIM_CLICKED_BACKGROUND, true),
-                markScrolledPostsRead = boolean(UserPreferenceKeys.MARK_SCROLLED_POSTS_READ, false) &&
-                    !boolean(UserPreferenceKeys.HIDE_CLICKED, false),
                 hotnessThreshold = string(UserPreferenceKeys.HOTNESS, "-1").toIntOrNull() ?: -1,
                 faviconProvider = FaviconPreferences.sanitizeProvider(
                     string(UserPreferenceKeys.FAVICON_PROVIDER, FaviconPreferences.GOOGLE),
                 ),
                 font = preferredFont(),
                 hideJobs = boolean(UserPreferenceKeys.HIDE_JOBS, false),
-                hideRead = boolean(UserPreferenceKeys.HIDE_CLICKED, false),
                 swipeToHide = boolean(UserPreferenceKeys.SWIPE_TO_HIDE, false),
                 alwaysOpenComments = boolean(UserPreferenceKeys.ALWAYS_OPEN_COMMENTS, false),
                 pagination = boolean(UserPreferenceKeys.PAGINATION_MODE, false),

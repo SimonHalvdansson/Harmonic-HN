@@ -62,7 +62,7 @@ class StorySearchStore(
     private val readStoryIds: () -> List<Int>,
     private val isStoryRead: (Int) -> Boolean,
     private val shouldFilterStory: (Story) -> Boolean,
-    private val shouldHideReadStories: () -> Boolean,
+    private val hiddenStoryIds: () -> Set<Int>,
     private val bookmarkedStoryIds: () -> List<Int> = { emptyList() },
     private val controller: StorySearchController = StorySearchController(),
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
@@ -285,9 +285,10 @@ class StorySearchStore(
         val ids = retainedStories.mapTo(mutableSetOf(), Story::id)
         val additions = response.stories.filter { ids.add(it.id) }
         val allStories = retainedStories + additions
+        val hidden = hiddenStoryIds()
         val visibleStories = allStories.filter { story ->
             story.isRead = isStoryRead(story.id)
-            !shouldFilterStory(story) && !(shouldHideReadStories() && story.isRead)
+            !shouldFilterStory(story) && story.id !in hidden
         }
         return SearchResult(
             stories = visibleStories,

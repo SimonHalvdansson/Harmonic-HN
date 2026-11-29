@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.presentation
 
+import com.simon.harmonichackernews.settings.StoryReadBehavior
 import com.simon.harmonichackernews.settings.DisplayStyle
 import com.simon.harmonichackernews.settings.StoryPreferences
 import com.simon.harmonichackernews.settings.StoryListSelector
@@ -24,7 +25,7 @@ data class StoryDisplaySettings(
     val displayStyle: DisplayStyle,
     val tintCardsFromImages: Boolean,
     val paletteTintMode: String,
-    val dimReadStories: Boolean,
+    val readBehavior: StoryReadBehavior = StoryReadBehavior(),
     val clickedOpacity: Int = 0,
     val dimClickedBackground: Boolean = true,
     val hotnessThreshold: Int,
@@ -83,10 +84,10 @@ data class StoryDisplaySettings(
             displayStyle = preferences.displayStyle,
             tintCardsFromImages = preferences.tintCardsFromImages,
             paletteTintMode = preferences.paletteTintConfigKey,
-            dimReadStories = preferences.dimReadStories,
+            readBehavior = preferences.readBehavior,
             clickedOpacity = preferences.clickedOpacity,
             dimClickedBackground = preferences.dimClickedBackground,
-            markScrolledPostsRead = preferences.markScrolledPostsRead && !preferences.hideRead,
+            markScrolledPostsRead = preferences.markScrolledPostsRead,
             hotnessThreshold = preferences.hotnessThreshold,
             faviconProvider = preferences.faviconProvider,
             font = TextPreferences.sanitizeFont(preferences.font),

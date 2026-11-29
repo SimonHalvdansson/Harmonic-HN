@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.stories
 
+import com.simon.harmonichackernews.data.ReadSource
 import com.simon.harmonichackernews.presentation.NewStoriesFilter
 import com.simon.harmonichackernews.StoryType
 
@@ -93,6 +94,8 @@ class StoriesScreenController private constructor(
     val displaySettings: StoryDisplaySettings? get() = displaySettingsState
     val presentation: StoriesScreenPresentation get() = shellState
     var canHidePosts by mutableStateOf(false)
+        private set
+    var readSources by mutableStateOf<Map<Int, ReadSource>>(emptyMap())
         private set
     var commentedStoryIds by mutableStateOf<Set<Int>>(emptySet())
         private set
@@ -204,6 +207,7 @@ class StoriesScreenController private constructor(
         val structureChanged = !sameStoryIds(mainStoriesState, state.mainList.items) ||
             !sameStoryIds(searchStoriesState, state.searchList.items)
         canHidePosts = state.canHidePosts
+        readSources = state.readSources
         commentedStoryIds = state.commentedStoryIds
         newStoriesFilter = state.newStoriesFilter
         canFilterNewStories = !state.searching && state.currentType == StoryType.NEW_STORIES

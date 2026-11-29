@@ -21,7 +21,7 @@ data class StoryFeedApplication(
 class StoryFeedRuntime(
     private val sessionState: StoriesSessionState,
     private val readStoryIds: () -> Set<Int>,
-    private val shouldHideReadStories: () -> Boolean,
+    private val hiddenStoryIds: () -> Set<Int>,
     private val hydrateCachedStory: (Story) -> Boolean,
     private val shouldHideHydratedStory: (Story) -> Boolean,
 ) {
@@ -107,7 +107,7 @@ class StoryFeedRuntime(
             itemIds = page.itemIds,
             commentIds = page.commentIds.toSet(),
             readIds = readStoryIds(),
-            hideRead = shouldHideReadStories(),
+            hiddenIds = hiddenStoryIds(),
             hydrateCachedStory = hydrateCachedStory,
             shouldHideHydratedStory = shouldHideHydratedStory,
             cachedStories = cachedStories + page.hydrateHeaders(emptyMap()),
@@ -155,7 +155,7 @@ class StoryFeedRuntime(
         itemIds = itemIds,
         commentIds = commentIds,
         readIds = readStoryIds(),
-        hideRead = shouldHideReadStories(),
+        hiddenIds = hiddenStoryIds(),
         hydrateCachedStory = hydrateCachedStory,
         shouldHideHydratedStory = shouldHideHydratedStory,
         cachedStories = cachedStories,
