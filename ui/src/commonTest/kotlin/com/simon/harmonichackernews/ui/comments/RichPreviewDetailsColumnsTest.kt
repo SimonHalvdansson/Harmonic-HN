@@ -15,19 +15,7 @@ class RichPreviewDetailsColumnsTest {
     }
 
     @Test
-    fun preservesAlternatingOrderAcrossColumns() {
-        val details = List(5) { index ->
-            LinkPreviewDetail(label = "label-$index", value = "value-$index")
-        }
-
-        val columns = splitRichPreviewDetails(details)
-
-        assertEquals(listOf("value-0", "value-2", "value-4"), columns.left.map { it.value })
-        assertEquals(listOf("value-1", "value-3"), columns.right.map { it.value })
-    }
-
-    @Test
-    fun givesNamesAndLinksFullWidthWithoutLeavingGapsInCompactColumns() {
+    fun keepsPrimaryDetailsAheadOfNamesAndLinksInProviderOrder() {
         val details = listOf(
             LinkPreviewDetail("Authors", "Ada, Grace"),
             LinkPreviewDetail("Published", "2026-08-04"),
@@ -37,11 +25,10 @@ class RichPreviewDetailsColumnsTest {
             LinkPreviewDetail("Publisher", "National Academy of Sciences"),
             LinkPreviewDetail("DOI", "10.1073/pnas.2420092122"),
         )
-        val columns = splitRichPreviewDetails(details)
-        assertEquals(listOf("Published", "Dependencies"), columns.left.map { it.label })
-        assertEquals(listOf("License"), columns.right.map { it.label })
-        assertEquals(listOf("Authors", "Project URL", "Publisher", "DOI"), columns.fullWidth.map { it.label })
-        assertEquals(listOf(details[1]), splitRichPreviewDetails(listOf(details[1])).fullWidth)
+        assertEquals(
+            listOf("Published", "License", "Dependencies", "Authors", "Project URL", "Publisher", "DOI"),
+            orderedRichPreviewDetails(details).map { it.label },
+        )
     }
 
     @Test

@@ -277,6 +277,9 @@ internal fun PreviewInfoRow(
 
 internal data class PreviewInfo(val icon: DrawableResource, val text: String?, val onClick: (() -> Unit)? = null)
 
+internal val PreviewColumnGap = 12.dp
+internal val PreviewTwoColumnMinWidth = 320.dp
+
 @Composable
 internal fun PreviewInfoColumns(vararg items: PreviewInfo) {
     val visible = items.filterNot { it.text.isNullOrBlank() }
@@ -287,16 +290,16 @@ internal fun PreviewInfoColumns(vararg items: PreviewInfo) {
 }
 
 @Composable
-internal fun <T> PreviewInfoColumns(left: List<T>, right: List<T>, itemContent: @Composable (T) -> Unit) {
+private fun <T> PreviewInfoColumns(left: List<T>, right: List<T>, itemContent: @Composable (T) -> Unit) {
     if (left.isEmpty() && right.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (right.isEmpty() || maxWidth < 320.dp * LocalDensity.current.fontScale) {
+        if (right.isEmpty() || maxWidth < PreviewTwoColumnMinWidth * LocalDensity.current.fontScale) {
             Column {
                 left.forEach { itemContent(it) }
                 right.forEach { itemContent(it) }
             }
         } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PreviewColumnGap)) {
                 Column(Modifier.weight(1f)) { left.forEach { itemContent(it) } }
                 Column(Modifier.weight(1f)) { right.forEach { itemContent(it) } }
             }

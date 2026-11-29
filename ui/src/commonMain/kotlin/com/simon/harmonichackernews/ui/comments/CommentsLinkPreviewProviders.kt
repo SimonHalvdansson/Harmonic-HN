@@ -277,7 +277,6 @@ internal fun WikipediaPreview(story: StoryListItemSnapshot) {
 internal fun RichLinkPreview(story: StoryListItemSnapshot) {
     val platform = LocalCommentsPreviewPlatform.current
     val info = story.linkPreviewInfo ?: return
-    val details = remember(info.details) { splitRichPreviewDetails(info.details) }
     val isRelease = info.type == LinkPreviewType.GITHUB_RELEASE
     // Some upstream discussion bodies really are just an ellipsis. They are not an excerpt
     // or a loading state; omit the empty-looking body rather than inventing a summary.
@@ -329,8 +328,7 @@ internal fun RichLinkPreview(story: StoryListItemSnapshot) {
                 topPadding = 4.dp,
             )
         }
-        PreviewInfoColumns(details.left, details.right) { detail -> RichPreviewDetail(detail, info.type) }
-        details.fullWidth.forEach { detail -> RichPreviewDetail(detail, info.type) }
+        RichPreviewDetailsColumns(info.details) { detail -> RichPreviewDetail(detail, info.type) }
     }
 }
 
