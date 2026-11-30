@@ -37,12 +37,14 @@ fun SubmissionsRoute(
     onOpenLink: (String) -> Unit,
 ) {
     val dependencies = LocalHarmonicUiDependencies.current
-    val categoryPreferences by dependencies.articleCategorySettings.updates.collectAsStateWithLifecycle(
-        initialValue = dependencies.articleCategorySettings.snapshot())
+    val categorySettings = dependencies.articleCategorySettings
+    val categoryPreferences by categorySettings.updates.collectAsStateWithLifecycle(
+        initialValue = remember(categorySettings) { categorySettings.snapshot() },
+    )
     val categoryRuntime by dependencies.articleCategories.state.collectAsStateWithLifecycle()
     val state by store.state.collectAsStateWithLifecycle()
     val userTags = dependencies.userTags
-    val tags by userTags.updates.collectAsStateWithLifecycle(initialValue = userTags.current())
+    val tags by userTags.updates.collectAsStateWithLifecycle(initialValue = remember(userTags) { userTags.current() })
     val onIntent = remember(store) { { intent: SubmissionsIntent -> store.accept(intent) } }
     val scope = rememberCoroutineScope()
     val previewResources = remember(scope, previewService, tintStore) {

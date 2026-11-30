@@ -33,8 +33,10 @@ fun CommentsRoute(
 ) {
     val dependencies = LocalHarmonicUiDependencies.current
     val settings = controller.displaySettings
-    val categoryPreferences by dependencies.articleCategorySettings.updates.collectAsStateWithLifecycle(
-        initialValue = dependencies.articleCategorySettings.snapshot())
+    val categorySettings = dependencies.articleCategorySettings
+    val categoryPreferences by categorySettings.updates.collectAsStateWithLifecycle(
+        initialValue = remember(categorySettings) { categorySettings.snapshot() },
+    )
     val categoryRuntime by dependencies.articleCategories.state.collectAsStateWithLifecycle()
     val story = controller.story
     val categoryDescription = story.presentation.linkSummaryDescription
@@ -45,7 +47,8 @@ fun CommentsRoute(
         cachedDescription = { story.url?.let { dependencies.previewResources.cachedLinkSummary(it)?.description } },
     )
     val commentPreferences = dependencies.userSettings.comments
-    val userTags by dependencies.userTags.updates.collectAsStateWithLifecycle(initialValue = dependencies.userTags.current())
+    val tags = dependencies.userTags
+    val userTags by tags.updates.collectAsStateWithLifecycle(initialValue = remember(tags) { tags.current() })
     val openLink: (String) -> Unit = remember(dependencies.links) {
         { url: String -> dependencies.links.open(url).let { } }
     }

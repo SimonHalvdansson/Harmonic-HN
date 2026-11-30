@@ -69,6 +69,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.simon.harmonichackernews.presentation.ScrolledPastStoriesTracker
+import com.simon.harmonichackernews.presentation.storyIdOrderKey
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -169,10 +170,12 @@ internal fun StoriesList(
     categoryRuntimeService: ArticleCategoryRuntime? = null,
     userTags: com.simon.harmonichackernews.settings.UserTagsRepository? = null,
 ) {
-    val authorTags = userTags?.updates?.collectAsStateWithLifecycle(initialValue = userTags.current())?.value
+    val authorTags = userTags?.updates?.collectAsStateWithLifecycle(
+        initialValue = remember(userTags) { userTags.current() },
+    )?.value
         ?: com.simon.harmonichackernews.settings.UserTagsSnapshot(emptyMap(), emptyMap())
     val categoryPreferences = categorySettings?.updates?.collectAsStateWithLifecycle(
-        initialValue = categorySettings.snapshot(),
+        initialValue = remember(categorySettings) { categorySettings.snapshot() },
     )?.value ?: ArticleCategoryPreferences()
     val categoryRuntime = categoryRuntimeService?.state?.collectAsStateWithLifecycle()?.value ?: ArticleCategoryRuntimeState()
     // Every story uses the same font and size. Retain their resources outside recycled rows.
@@ -272,7 +275,7 @@ internal fun StoriesList(
     }
 
     val storyIds = if (settings.markScrolledPostsRead) {
-        remember(stories) { stories.map { it.id } }
+        remember(storyIdOrderKey(stories)) { stories.map { it.id } }
     } else emptyList()
     val currentStoryIds by rememberUpdatedState(storyIds)
     LaunchedEffect(

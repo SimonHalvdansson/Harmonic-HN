@@ -7,6 +7,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.simon.harmonichackernews.categorization.ArticleCategories
+import com.simon.harmonichackernews.categorization.ArticleCategorySettings
 import com.simon.harmonichackernews.data.StoryPresentationSnapshot
 import com.simon.harmonichackernews.data.StorySnapshot
 import com.simon.harmonichackernews.presentation.PortableStoryListState
@@ -15,6 +17,7 @@ import com.simon.harmonichackernews.presentation.StoriesState
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.presentation.StoryListItemSnapshot
 import com.simon.harmonichackernews.settings.InMemoryKeyValueStore
+import com.simon.harmonichackernews.settings.KeyValueStore
 import com.simon.harmonichackernews.settings.StoredUserSettings
 import com.simon.harmonichackernews.ui.common.harmonicFilterButtonColors
 import com.simon.harmonichackernews.ui.content.StoryRowModelFactory
@@ -55,7 +58,19 @@ class StoriesListModelCacheTest {
         val owner = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
         }
-        val tags = com.simon.harmonichackernews.settings.UserTagsRepository(InMemoryKeyValueStore())
+        var tagStringReads = 0
+        val tagStorage = InMemoryKeyValueStore()
+        val tags = com.simon.harmonichackernews.settings.UserTagsRepository(object : KeyValueStore by tagStorage {
+            override fun getString(key: String, default: String?): String? {
+                tagStringReads++
+                return tagStorage.getString(key, default)
+            }
+        })
+        var categoryCatalogReads = 0
+        val categories = ArticleCategorySettings(InMemoryKeyValueStore(), emptyFlow(), catalog = {
+            categoryCatalogReads++
+            ArticleCategories.defaults
+        })
         val builds = mutableMapOf<Int, Int>()
         val modelTimes = mutableMapOf<Int, Long>()
         val scene = ImageComposeScene(400, 1000, Density(1f)) {
@@ -63,7 +78,7 @@ class StoriesListModelCacheTest {
             HarmonicTheme(palette.colorScheme, palette.dark) {
                 CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                     StoriesScreen(
-                        controller, storyItemModelCacheKey = 0, userTags = tags,
+                        controller, storyItemModelCacheKey = 0, userTags = tags, categorySettings = categories,
                         storyItemModel = { item, index, _, _, now ->
                             builds[item.id] = builds.getOrDefault(item.id, 0) + 1
                             modelTimes[item.id] = now
@@ -80,10 +95,13 @@ class StoriesListModelCacheTest {
             settle()
             assertEquals(setOf(1, 2, 3, 4), builds.keys)
             builds.clear()
+            val readsBeforeRowUpdate = tagStringReads to categoryCatalogReads
             val updateTime = Clock.System.now().toEpochMilliseconds()
             rows = rows.map { if (it.id == 2) it.copy(story = it.story.copy(score = 99)) else it }
             publish()
             settle()
+            assertEquals(readsBeforeRowUpdate, tagStringReads to categoryCatalogReads,
+                "A score update must not reread tag or category preferences")
             assertEquals(mapOf(2 to 1), builds, "Unchanged visible rows must keep their cached models")
             assertTrue(modelTimes.getValue(2) >= updateTime, "Changed rows must use the current time")
             builds.clear()

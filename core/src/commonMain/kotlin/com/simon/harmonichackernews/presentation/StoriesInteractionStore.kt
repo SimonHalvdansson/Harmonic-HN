@@ -481,12 +481,13 @@ class StoriesInteractionStore(
     }
 }
 
+/** Key for calculations that depend only on IDs and their order in an immutable feed. */
+fun storyIdOrderKey(items: List<StoryListItemSnapshot>): Any =
+    if (items is StoryListItems) items.idOrder else items
+
 /** Membership/order comparison that ignores metadata changes in immutable feed snapshots. */
 fun sameStoryIds(previous: List<StoryListItemSnapshot>, next: List<StoryListItemSnapshot>): Boolean {
-    if (previous === next) return true
-    if (previous is StoryListItems && next is StoryListItems && previous.hasSameIdOrder(next)) {
-        return true
-    }
+    if (previous === next || storyIdOrderKey(previous) === storyIdOrderKey(next)) return true
     if (previous.size != next.size) return false
     return previous.indices.all { previous[it].id == next[it].id }
 }

@@ -222,10 +222,14 @@ fun StoryPreviewCard(
         }
     }
     val dependencies = LocalHarmonicUiDependencies.current
-    val authorTags by dependencies.userTags.updates.collectAsStateWithLifecycle(initialValue = dependencies.userTags.current())
+    val userTags = dependencies.userTags
+    val authorTags by userTags.updates.collectAsStateWithLifecycle(
+        initialValue = remember(userTags) { userTags.current() },
+    )
     val authorTag = authorTags.tagFor(story.author)
-    val categoryPreferences by dependencies.articleCategorySettings.updates.collectAsStateWithLifecycle(
-        initialValue = dependencies.articleCategorySettings.snapshot(),
+    val categorySettings = dependencies.articleCategorySettings
+    val categoryPreferences by categorySettings.updates.collectAsStateWithLifecycle(
+        initialValue = remember(categorySettings) { categorySettings.snapshot() },
     )
     val categoryRuntimeState by dependencies.articleCategories.state.collectAsStateWithLifecycle()
     val categories = rememberArticleCategoryPresentation(

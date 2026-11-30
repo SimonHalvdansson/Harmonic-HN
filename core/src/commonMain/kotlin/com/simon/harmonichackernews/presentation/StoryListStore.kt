@@ -497,7 +497,7 @@ class StoryListStore(
 /** Owns a freshly built list. Metadata-only copies keep the same immutable ID order. */
 internal class StoryListItems private constructor(
     private val items: List<StoryListItemSnapshot>,
-    private val idOrder: Any,
+    val idOrder: Any,
 ) : AbstractList<StoryListItemSnapshot>(), RandomAccess {
     constructor(items: List<StoryListItemSnapshot>) : this(items, Any())
 
@@ -510,8 +510,6 @@ internal class StoryListItems private constructor(
         else -> super.equals(other)
     }
     override fun hashCode(): Int = items.hashCode()
-
-    fun hasSameIdOrder(other: StoryListItems): Boolean = idOrder === other.idOrder
 
     fun updated(index: Int, item: StoryListItemSnapshot): StoryListItems {
         check(items[index].id == item.id)

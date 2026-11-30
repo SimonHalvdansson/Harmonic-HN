@@ -18,6 +18,7 @@ class StoryListStoreTest {
             assertTrue(store.updateStory(id) { title = "Updated $id" })
         }
         val updated = store.state.value.items
+        assertSame(storyIdOrderKey(original), storyIdOrderKey(updated))
         assertTrue(sameStoryIds(original, updated))
         assertTrue(sameStoryIds(original.toList(), updated))
         assertEquals(updated.toList(), updated)
@@ -44,9 +45,11 @@ class StoryListStoreTest {
         val store = StoryListStore().apply { replace(listOf(story(1), story(2))) }
         val original = store.state.value.items
         store.updateStory(1) { id = 3 }
+        assertNotSame(storyIdOrderKey(original), storyIdOrderKey(store.state.value.items))
         assertFalse(sameStoryIds(original, store.state.value.items))
         val changed = store.state.value.items
         store.mutateStories { reverse() }
+        assertNotSame(storyIdOrderKey(changed), storyIdOrderKey(store.state.value.items))
         assertFalse(sameStoryIds(changed, store.state.value.items))
         assertEquals(listOf(1, 2), original.map { it.id })
         assertEquals(listOf(2, 3), store.state.value.items.map { it.id })
