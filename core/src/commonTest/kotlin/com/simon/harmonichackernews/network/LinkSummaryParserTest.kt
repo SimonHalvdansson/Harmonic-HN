@@ -102,6 +102,34 @@ class LinkSummaryParserTest {
     }
 
     @Test
+    fun emptyMetadataAndUnusableImageUrlsStillReachDocumentFallbacks() {
+        val summary = LinkSummaryParser.extract(
+            html = """
+                <html><head>
+                  <title>Document title</title>
+                  <meta property="og:title" content="  ">
+                  <meta name="author" content="&nbsp;">
+                  <meta property="og:image:secure_url" content="ftp://example.com/file">
+                  <meta property="og:image" content="data:image/png;base64,AA">
+                  <meta name="twitter:image" content="/bad%path">
+                  <link rel="image_src" href="/poster.png">
+                </head><body>
+                  <a rel="author">First author</a><a rel="author">Another author</a>
+                  <time datetime="2026-11-30"></time>
+                </body></html>
+            """.trimIndent(),
+            fallbackTitle = "Fallback title",
+            contentType = "text/html",
+            finalUrl = "https://example.com/articles/test",
+        )
+
+        assertEquals("Document title", summary.title)
+        assertEquals("First author", summary.author)
+        assertEquals("2026-11-30", summary.publishedTime)
+        assertEquals("https://example.com/poster.png", summary.imageUrl)
+    }
+
+    @Test
     fun descriptionFallbackStillPrefersArticleContentAndExcludesNavigation() {
         val summary = LinkSummaryParser.extract(
             html = """

@@ -5,6 +5,7 @@ import com.fleeksoft.ksoup.nodes.Document
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.Node
 import com.fleeksoft.ksoup.nodes.TextNode
+import com.fleeksoft.ksoup.select.Selector
 import com.simon.harmonichackernews.serialization.JsonObject
 import com.simon.harmonichackernews.utils.HtmlTextUtils
 import com.simon.harmonichackernews.utils.RelativeTimeFormatter
@@ -419,30 +420,23 @@ object LinkSummaryParser {
         // CSS selection walks the document. Index the metadata once instead of repeating that
         // traversal for every OpenGraph, Twitter and article field.
         val metadata = MetadataIndex(document)
-        val title = firstNonEmpty(
-            metadata.property("og:title"),
-            metadata.name("twitter:title"),
-            document.title(),
-            fallbackTitle,
-        )
-        val siteName = firstNonEmpty(
-            metadata.property("og:site_name"),
-            finalUrl.toNetworkUrlOrNull()?.host,
-        )
+        // Only touch the DOM fallbacks when metadata does not already supply that field.
+        val title = firstNonEmpty(metadata.property("og:title"), metadata.name("twitter:title"))
+            .ifEmpty { firstNonEmpty(document.title(), fallbackTitle) }
+        val pageUrl = finalUrl.toNetworkUrlOrNull()
+        val siteName = firstNonEmpty(metadata.property("og:site_name"), pageUrl?.host)
         val author = firstNonEmpty(
             metadata.name("author"),
             metadata.property("article:author"),
             metadata.name("byl"),
-            elementText(document.selectFirst("[rel=author]")),
-        )
+        ).ifEmpty { elementText(document.selectFirst(PreviewSelectors.author)) }
         val publishedTime = firstNonEmpty(
             metadata.property("article:published_time"),
             metadata.itemProp("datePublished"),
             metadata.name("date"),
-            elementAttribute(document.selectFirst("time[datetime]"), "datetime"),
-        )
+        ).ifEmpty { elementAttribute(document.selectFirst(PreviewSelectors.date), "datetime") }
         val language = firstNonEmpty(
-            elementAttribute(document.selectFirst("html[lang]"), "lang"),
+            elementAttribute(document.selectFirst(PreviewSelectors.language), "lang"),
             metadata.httpEquiv("content-language"),
         )
         val metadataDescription = firstNonEmpty(
@@ -463,7 +457,7 @@ object LinkSummaryParser {
                 title,
                 fallbackTitle,
             ),
-            imageUrl = extractImageUrl(metadata, document, finalUrl),
+            imageUrl = extractImageUrl(metadata, document, pageUrl),
             finalUrl = finalUrl,
         )
     }
@@ -591,25 +585,23 @@ object LinkSummaryParser {
     private fun extractImageUrl(
         metadata: MetadataIndex,
         document: Document,
-        baseUrl: String,
+        pageUrl: NetworkUrl?,
     ): String {
-        val parsedBase = baseUrl.toNetworkUrlOrNull()
-        val candidates = arrayOf(
-            metadata.property("og:image:secure_url"),
-            metadata.property("og:image:url"),
-            metadata.property("og:image"),
-            metadata.name("twitter:image:src"),
-            metadata.name("twitter:image"),
-            metadata.itemProp("image"),
-            document.selectFirst("link[rel=image_src]")?.attr("href").orEmpty(),
-        )
-        for (value in candidates) {
+        fun resolve(value: String): String? {
             val candidate = value.trim()
-            if (candidate.isEmpty() || candidate.startsWith("data:")) continue
-            val parsedImage = parsedBase?.resolve(candidate) ?: candidate.toNetworkUrlOrNull()
-            if (parsedImage != null && isHttpScheme(parsedImage)) return parsedImage.toString()
+            if (candidate.isEmpty() || candidate.startsWith("data:")) return null
+            val image = pageUrl?.resolve(candidate) ?: candidate.toNetworkUrlOrNull()
+            return image?.takeIf(::isHttpScheme)?.toString()
         }
-        return ""
+
+        return resolve(metadata.property("og:image:secure_url"))
+            ?: resolve(metadata.property("og:image:url"))
+            ?: resolve(metadata.property("og:image"))
+            ?: resolve(metadata.name("twitter:image:src"))
+            ?: resolve(metadata.name("twitter:image"))
+            ?: resolve(metadata.itemProp("image"))
+            ?: resolve(document.selectFirst(PreviewSelectors.image)?.attr("href").orEmpty())
+            ?: ""
     }
 
     private fun elementAttribute(element: Element?, attribute: String): String =
@@ -633,6 +625,15 @@ object LinkSummaryParser {
 
     private fun isHttpScheme(url: NetworkUrl): Boolean = url.scheme == "http" || url.scheme == "https"
 
+    // Simple tag and attribute evaluators hold no per-document state between selections.
+    private object PreviewSelectors {
+        val metadata = Selector.evaluatorOf("meta")
+        val author = Selector.evaluatorOf("[rel=author]")
+        val date = Selector.evaluatorOf("time[datetime]")
+        val language = Selector.evaluatorOf("html[lang]")
+        val image = Selector.evaluatorOf("link[rel=image_src]")
+    }
+
     private class MetadataIndex(document: Document) {
         private val properties = mutableMapOf<String, String>()
         private val names = mutableMapOf<String, String>()
@@ -640,7 +641,7 @@ object LinkSummaryParser {
         private val httpEquivs = mutableMapOf<String, String>()
 
         init {
-            for (element in document.select("meta")) {
+            for (element in Selector.selectStream(PreviewSelectors.metadata, document)) {
                 val content = element.attr("content")
                 putFirst(properties, element.attr("property"), content)
                 putFirst(names, element.attr("name"), content)
