@@ -122,22 +122,32 @@ object AndroidMainNavigationHost {
             id = R.id.main_navigation_compose
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
+                val dependencies = remember(appComposition, scene) {
+                    HarmonicUiDependencies(appComposition, scene)
+                }
                 val themeSelection by appComposition.appearance.selections.collectAsStateWithLifecycle(
-                    initialValue = appComposition.appearance.selection(),
+                    initialValue = remember(appComposition) { appComposition.appearance.selection() },
                 )
-                ProvideHarmonicUiDependencies(
-                    HarmonicUiDependencies(appComposition, scene),
-                ) {
+                val settings by dependencies.settings.updates.collectAsStateWithLifecycle(
+                    initialValue = remember(dependencies) { dependencies.settings.snapshot() },
+                )
+                ProvideHarmonicUiDependencies(dependencies) {
                     HarmonicTheme(
                         selection = themeSelection,
+                        appearance = settings.appearance,
                     ) {
                         androidx.compose.runtime.CompositionLocalProvider(
                             LocalPredictiveBackCompletion provides remember { PredictiveBackCompletion() },
                         ) {
-                            AndroidReadAloudHost(activity) {
+                            val reading = settings.reading
+                            AndroidReadAloudHost(
+                                activity = activity,
+                                playerEnabled = reading.readAloudEnabled && reading.readAloudMiniPlayer,
+                            ) {
                                 MainNavigation(
                                     activity = activity,
                                     controller = controller,
+                                    commentsSwipeBackEnabled = settings.comments.swipeBack,
                                 )
                             }
                             com.simon.harmonichackernews.ui.AndroidLocalNetworkPermissionHost(
@@ -154,11 +164,12 @@ object AndroidMainNavigationHost {
 }
 
 @Composable
-private fun AndroidReadAloudHost(activity: MainActivity, content: @Composable () -> Unit) {
-    val repository = LocalHarmonicUiDependencies.current.settings
-    val settings by repository.updates.collectAsStateWithLifecycle(initialValue = repository.snapshot())
+private fun AndroidReadAloudHost(
+    activity: MainActivity,
+    playerEnabled: Boolean,
+    content: @Composable () -> Unit,
+) {
     val speech by AndroidReadAloud.state.collectAsStateWithLifecycle()
-    val playerEnabled = settings.reading.readAloudEnabled && settings.reading.readAloudMiniPlayer
     val visible = playerEnabled && speech.count > 0
     val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val playerBottomInset by animateDpAsState(
@@ -184,6 +195,7 @@ private fun AndroidReadAloudHost(activity: MainActivity, content: @Composable ()
 private fun MainNavigation(
     activity: MainActivity,
     controller: AndroidMainNavigationController,
+    commentsSwipeBackEnabled: Boolean,
 ) {
     val navigationSnapshot by controller.navigationState.state.collectAsStateWithLifecycle()
     val backCompletion = LocalPredictiveBackCompletion.current
@@ -199,9 +211,6 @@ private fun MainNavigation(
     }
     val appearance = controller.scene.app.appearance
     val uiDependencies = LocalHarmonicUiDependencies.current
-    val settings by uiDependencies.settings.updates.collectAsStateWithLifecycle(
-        initialValue = uiDependencies.settings.snapshot(),
-    )
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
     val context = activity
     val supportsTwoPane = LocalConfiguration.current.smallestScreenWidthDp >= 600
@@ -467,7 +476,7 @@ private fun MainNavigation(
     )
     HarmonicAppRoot(
         plan = scenePlan,
-        commentsSwipeBackEnabled = settings.comments.swipeBack,
+        commentsSwipeBackEnabled = commentsSwipeBackEnabled,
         canStartCommentsSwipeBack = {
             controller.getCommentsCoordinator()?.canSwipeBackFromComments() == true
         },

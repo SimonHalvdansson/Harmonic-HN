@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.simon.harmonichackernews.harmonicAppComposition
+import com.simon.harmonichackernews.settings.AppearancePreferences
 import com.simon.harmonichackernews.settings.ColorSchemePreferences
 import com.simon.harmonichackernews.settings.ThemeSelection
 
@@ -23,15 +24,26 @@ fun HarmonicTheme(
     selection: ThemeSelection? = null,
     content: @Composable () -> Unit,
 ) {
+    val app = LocalContext.current.harmonicAppComposition
+    val repository = app.settings
+    val settings by repository.updates.collectAsStateWithLifecycle(
+        initialValue = remember(repository) { repository.snapshot() },
+    )
+    HarmonicTheme(selection ?: app.appearance.selection(), settings.appearance, content)
+}
+
+@Composable
+internal fun HarmonicTheme(
+    selection: ThemeSelection,
+    appearance: AppearancePreferences,
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
-    val activeSelection = selection ?: context.harmonicAppComposition.appearance.selection()
     val configuration = LocalConfiguration.current
-    val palette = remember(context, configuration, activeSelection) {
-        harmonicThemePalette(context, activeSelection)
+    val palette = remember(context, configuration, selection) {
+        harmonicThemePalette(context, selection)
     }
-    val repository = context.harmonicAppComposition.settings
-    val settings by repository.updates.collectAsStateWithLifecycle(initialValue = repository.snapshot())
-    HarmonicTheme(palette.colorScheme, palette.dark, appearance = settings.appearance, content = content)
+    HarmonicTheme(palette.colorScheme, palette.dark, appearance = appearance, content = content)
 }
 
 /** System supplies the entire scheme; presets and custom themes are portable. */
