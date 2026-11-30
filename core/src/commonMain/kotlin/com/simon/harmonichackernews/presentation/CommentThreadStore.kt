@@ -62,13 +62,16 @@ data class PortableCommentThreadState(
     val revision: Long = 0,
 )
 
-internal data class PreparedInitialCommentThread(
+/** Single-use worker result. The live store takes ownership of the indexes on commit. */
+internal class PreparedInitialCommentThread(
     val allComments: List<Comment>,
     val filteredComments: List<Comment>,
     val state: PortableCommentThreadState,
     val visibilityTopology: CommentThreadStore.CommentVisibilityTopology?,
     val initialCommentIds: Set<Int>,
-    val searchIndex: Map<Int, SearchableCommentText> = emptyMap(),
+    val commentsById: MutableMap<Int, Comment>,
+    val portableItemsById: MutableMap<Int, PortableCommentItem>,
+    val searchIndex: MutableMap<Int, SearchableCommentText>,
 )
 
 internal data class CommentThreadPreparationInput(
@@ -85,9 +88,9 @@ class CommentThreadStore {
     val allComments: MutableList<Comment> = mutableListOf()
     val filteredComments: MutableList<Comment> = mutableListOf()
 
-    private val commentsById = mutableMapOf<Int, Comment>()
-    private val searchableTextById = mutableMapOf<Int, SearchableCommentText>()
-    private val portableItemsById = mutableMapOf<Int, PortableCommentItem>()
+    private var commentsById = mutableMapOf<Int, Comment>()
+    private var searchableTextById = mutableMapOf<Int, SearchableCommentText>()
+    private var portableItemsById = mutableMapOf<Int, PortableCommentItem>()
     // Only populated on a detached preparation store. Compare content on the worker so the
     // owner can publish unchanged rows by identity without repeating large text comparisons.
     private var snapshotReuseCandidates: Map<Int, PortableCommentItem> = emptyMap()
@@ -168,14 +171,19 @@ class CommentThreadStore {
             store.reset(story, allComments.firstOrNull() ?: Comment(), sorting)
             store.replaceParsedComments(story, parsedComments, sorting, collapseTopLevel)
         }
-        return PreparedInitialCommentThread(
-            allComments = prepared.allComments.toList(),
-            filteredComments = prepared.filteredComments.toList(),
-            state = prepared.state.value,
-            visibilityTopology = prepared.visibilityTopology,
-            initialCommentIds = checkNotNull(prepared.initialCommentIds),
-        )
+        return prepared.preparedThread()
     }
+
+    private fun preparedThread() = PreparedInitialCommentThread(
+        allComments = allComments,
+        filteredComments = filteredComments,
+        state = state.value,
+        visibilityTopology = visibilityTopology,
+        initialCommentIds = checkNotNull(initialCommentIds),
+        commentsById = commentsById,
+        portableItemsById = portableItemsById,
+        searchIndex = searchableTextById,
+    )
 
     /** Atomically installs a background-prepared initial thread into the live store. */
     internal fun commitPreparedInitialComments(
@@ -192,12 +200,15 @@ class CommentThreadStore {
         initialCommentIds = prepared.initialCommentIds
         filteredComments.clear()
         filteredComments.addAll(prepared.filteredComments)
-        commentsById.clear()
-        allComments.forEach { comment -> commentsById[comment.id] = comment }
-        searchableTextById.clear()
-        searchableTextById.putAll(prepared.searchIndex)
-        portableItemsById.clear()
-        prepared.state.allComments.forEach { item -> portableItemsById[item.id] = item }
+        commentsById = prepared.commentsById
+        // Initial preparation may retain mutable input comments. A legacy caller can change
+        // an ID before commit, in which case the index must use the current IDs as before.
+        if (allComments.indices.any { allComments[it].id != prepared.state.allComments[it].id }) {
+            commentsById.clear()
+            for (comment in allComments) commentsById[comment.id] = comment
+        }
+        searchableTextById = prepared.searchIndex
+        portableItemsById = prepared.portableItemsById
         currentStory = story
         if (sorting != prepared.state.sorting) {
             // A user can change sorting while preparation is running on a worker.
@@ -257,11 +268,7 @@ class CommentThreadStore {
             val restored = if (missingBranches.isEmpty()) incoming else
                 fillCachedBranches(incoming, missingBranches, input.state.allComments, filteredUsers)
             prepared.replaceParsedComments(detachedStory, restored, input.state.sorting, collapseTopLevel && !preserveTopLevelExpansion)
-            return PreparedInitialCommentThread(
-                prepared.allComments.toList(), prepared.filteredComments.toList(),
-                prepared.state.value, prepared.visibilityTopology,
-                checkNotNull(prepared.initialCommentIds), prepared.searchableTextById.toMap(),
-            )
+            return prepared.preparedThread()
         }
 
         /** Only failed request slots can reuse old rows. Successful deletions and filters stay removed. */
@@ -503,17 +510,20 @@ class CommentThreadStore {
         collapseTopLevel: Boolean,
     ) {
         for (index in 1..<comments.size) comments[index].sortOrder = index
-        CommentSorter.sort(comments, sorting)
+        if (sorting != CommentSorter.DEFAULT) CommentSorter.sort(comments, sorting)
         if (collapseTopLevel) {
-            comments.drop(1).filter { it.depth == 0 }.forEach { it.expanded = false }
+            for (index in 1..<comments.size) {
+                val comment = comments[index]
+                if (comment.depth == 0) comment.expanded = false
+            }
         }
         allComments.clear()
         allComments.addAll(comments)
         commentsById.clear()
         allComments.forEach { comment -> commentsById[comment.id] = comment }
-        searchableTextById.keys.retainAll(allComments.mapTo(mutableSetOf(), Comment::id))
+        searchableTextById.keys.retainAll(commentsById.keys)
         if (initialCommentIds == null) {
-            initialCommentIds = comments.drop(1).mapTo(mutableSetOf()) { it.id }
+            initialCommentIds = comments.subList(1, comments.size).mapTo(HashSet(comments.size)) { it.id }
         }
         portableItemsById.clear()
         rebuildFilteredComments()
@@ -540,13 +550,12 @@ class CommentThreadStore {
         } else {
             allComments
         }
-        val next = if (hideDelayedComments || hideDeadComments || hideFlaggedComments) {
-            filteredByAuthor.filterNot { it.isHiddenPlaceholder() }
-        } else {
-            filteredByAuthor
-        }
         filteredComments.clear()
-        filteredComments.addAll(next)
+        if (hideDelayedComments || hideDeadComments || hideFlaggedComments) {
+            filteredByAuthor.filterNotTo(filteredComments) { it.isHiddenPlaceholder() }
+        } else {
+            filteredComments.addAll(filteredByAuthor)
+        }
     }
 
     private fun searchResultIds(query: String): List<Int> {
@@ -688,17 +697,14 @@ class CommentThreadStore {
 
     private fun portableItem(comment: Comment): PortableCommentItem =
         portableItemsById.getOrPut(comment.id) {
-            val item = comment.toPortableItem().copy(
+            val item = PortableCommentItem(
+                comment = comment.toSnapshot(),
+                presentation = comment.presentationSnapshot(),
                 isNew = comment !== allComments.firstOrNull() &&
                     initialCommentIds?.let { comment.id !in it } == true,
             )
             snapshotReuseCandidates[comment.id]?.takeIf { it == item } ?: item
         }
-
-    private fun Comment.toPortableItem(): PortableCommentItem = PortableCommentItem(
-        comment = toSnapshot(),
-        presentation = presentationSnapshot(),
-    )
 
     private fun buildVisibleComments(
         source: List<Comment>,
@@ -720,8 +726,6 @@ class CommentThreadStore {
             visibilityTopology = next
             next
         }
-        val byId = topology.byId
-
         // The flattened thread is in parent-before-child order. Cache each parent's visibility so
         // descendants do not repeatedly walk the same ancestor chain.
         val visibleByIndex = BooleanArray(source.size)
@@ -735,7 +739,7 @@ class CommentThreadStore {
                 else -> {
                     val parentIndex = topology.parentIndexes[index]
                     if (parentIndex in 1..<index) visibleByIndex[parentIndex]
-                    else isVisible(parent, byId)
+                    else topology.isVisible(parent)
                 }
             }
             visibleByIndex[index] = visible
@@ -764,7 +768,7 @@ class CommentThreadStore {
         private val ids = IntArray(source.size)
         private val depths = IntArray(source.size)
         private val parentIds = IntArray(source.size)
-        val byId = HashMap<Int, Comment>(source.size)
+        private val indexesById = HashMap<Int, Int>(source.size)
         val parents: List<Comment?>
         val subtreeEndExclusive = IntArray(source.size) { source.size }
         val parentIndexes = IntArray(source.size) { -1 }
@@ -775,14 +779,12 @@ class CommentThreadStore {
                 ids[index] = comment.id
                 depths[index] = comment.depth
                 parentIds[index] = comment.parent
-                byId[comment.id] = comment
+                // Capture the preceding parent's position before recording this ID. The
+                // completed map also resolves parents that are missing or appear later.
+                if (index > 0) parentIndexes[index] = indexesById[comment.parent] ?: -1
+                indexesById[comment.id] = index
             }
-            parents = source.map { byId[it.parent] }
-            val precedingIndexes = HashMap<Int, Int>(source.size)
-            for (index in 1..<source.size) {
-                parentIndexes[index] = precedingIndexes[source[index].parent] ?: -1
-                precedingIndexes[source[index].id] = index
-            }
+            parents = source.map { parentOf(it) }
             val openAncestors = IntArray(source.size)
             var openCount = 0
             for (index in 1..<source.size) {
@@ -804,17 +806,19 @@ class CommentThreadStore {
             }
             return true
         }
-    }
 
-    private fun isVisible(comment: Comment, byId: Map<Int, Comment>): Boolean {
-        var current = comment
-        repeat(byId.size) {
-            if (current.parent == -1) return true
-            val parent = byId[current.parent] ?: return true
-            if (!parent.expanded) return false
-            current = parent
+        private fun parentOf(comment: Comment): Comment? = indexesById[comment.parent]?.let(comments::get)
+
+        fun isVisible(comment: Comment): Boolean {
+            var current = comment
+            repeat(indexesById.size) {
+                if (current.parent == -1) return true
+                val parent = parentOf(current) ?: return true
+                if (!parent.expanded) return false
+                current = parent
+            }
+            return true
         }
-        return true
     }
 
 

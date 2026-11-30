@@ -660,6 +660,25 @@ class CommentThreadStoreTest {
     }
 
     @Test
+    fun preparedCommitKeepsLiveListsAndLooksUpIdsChangedDuringPreparation() {
+        val story = story()
+        val store = CommentThreadStore().also { it.reset(story) }
+        val all = store.allComments
+        val filtered = store.filteredComments
+        val source = comments()
+        val prepared = store.prepareInitialParsedComments(story, source, "Default", false)
+        source[0].id = 17
+
+        store.commitPreparedInitialComments(story, prepared)
+
+        assertSame(all, store.allComments)
+        assertSame(filtered, store.filteredComments)
+        assertSame(source[0], store.findComment(17))
+        assertNull(store.findComment(1))
+        assertEquals(1, store.state.value.allComments[1].id)
+    }
+
+    @Test
     fun preparedInitialCommentsMatchDirectReplacementAndDoNotPublishBeforeCommit() {
         val sourceStory = story()
         val preparedStore = CommentThreadStore().also { it.reset(sourceStory) }
