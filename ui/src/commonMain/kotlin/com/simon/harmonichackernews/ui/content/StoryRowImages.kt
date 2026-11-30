@@ -65,16 +65,18 @@ internal fun StoryPreviewImage(
         var loaded by remember(model.previewImageUrl) { mutableStateOf(false) }
         var loadedImage by remember(model.previewImageUrl) { mutableStateOf<coil3.Image?>(null) }
         var loadedPainter by remember(model.previewImageUrl) { mutableStateOf<Painter?>(null) }
-        val extractedTint = rememberPreviewImagePaletteTint(
-            sourceUrl = model.previewImageUrl,
-            image = loadedImage,
-            fallbackPainter = loadedPainter,
-            baseColorArgb = tintBaseColorArgb,
-            paletteTintConfigKey = paletteTintConfigKey,
-            enabled = extractTint,
-        )
-        LaunchedEffect(extractedTint) {
-            extractedTint?.let(onTintExtracted)
+        if (extractTint) {
+            val extractedTint = rememberPreviewImagePaletteTint(
+                sourceUrl = model.previewImageUrl,
+                image = loadedImage,
+                fallbackPainter = loadedPainter,
+                baseColorArgb = tintBaseColorArgb,
+                paletteTintConfigKey = paletteTintConfigKey,
+                enabled = true,
+            )
+            LaunchedEffect(extractedTint) {
+                extractedTint?.let(onTintExtracted)
+            }
         }
         val loadProgress by animateFloatAsState(
             targetValue = if (loaded) 1f else 0f,
@@ -104,14 +106,15 @@ internal fun StoryPreviewImage(
             remember(bitmap) { BitmapPainter(bitmap) }
         } ?: model.previewImageFallback?.let { painterResource(it) }
         if (painter != null) {
-            val extractedTint = rememberPainterPaletteTint(
-                painter = painter,
-                baseColorArgb = tintBaseColorArgb,
-                paletteTintConfigKey = paletteTintConfigKey,
-                enabled = extractTint,
-            )
-            LaunchedEffect(extractedTint) {
-                extractedTint?.let(onTintExtracted)
+            if (extractTint) {
+                val extractedTint = rememberPainterPaletteTint(
+                    painter = painter,
+                    baseColorArgb = tintBaseColorArgb,
+                    paletteTintConfigKey = paletteTintConfigKey,
+                )
+                LaunchedEffect(extractedTint) {
+                    extractedTint?.let(onTintExtracted)
+                }
             }
             Image(
                 painter = painter,
@@ -148,16 +151,17 @@ internal fun StoryFavicon(
         var failed by remember(model.faviconUrl) { mutableStateOf(false) }
         var loadedImage by remember(model.faviconUrl) { mutableStateOf<coil3.Image?>(null) }
         var loadedPainter by remember(model.faviconUrl) { mutableStateOf<Painter?>(null) }
-        val extractedTint = rememberCoilImagePaletteTint(
-            image = loadedImage,
-            fallbackPainter = loadedPainter,
-            baseColorArgb = tintBaseColorArgb,
-            paletteTintConfigKey = paletteTintConfigKey,
-            enabled = extractTint,
-            sharedCacheKey = model.faviconUrl,
-        )
-        LaunchedEffect(extractedTint) {
-            extractedTint?.let(onTintExtracted)
+        if (extractTint) {
+            val extractedTint = rememberCoilImagePaletteTint(
+                image = loadedImage,
+                fallbackPainter = loadedPainter,
+                baseColorArgb = tintBaseColorArgb,
+                paletteTintConfigKey = paletteTintConfigKey,
+                sharedCacheKey = model.faviconUrl,
+            )
+            LaunchedEffect(extractedTint) {
+                extractedTint?.let(onTintExtracted)
+            }
         }
         val loadAlpha by animateFloatAsState(
             targetValue = if (loaded) 1f else 0f,
@@ -199,14 +203,15 @@ internal fun StoryFavicon(
         }
     } else {
         val fallbackPainter = painterResource(model.faviconFallback)
-        val extractedTint = rememberPainterPaletteTint(
-            painter = fallbackPainter,
-            baseColorArgb = tintBaseColorArgb,
-            paletteTintConfigKey = paletteTintConfigKey,
-            enabled = extractTint && !model.tintFaviconFallback,
-        )
-        LaunchedEffect(extractedTint) {
-            extractedTint?.let(onTintExtracted)
+        if (extractTint && !model.tintFaviconFallback) {
+            val extractedTint = rememberPainterPaletteTint(
+                painter = fallbackPainter,
+                baseColorArgb = tintBaseColorArgb,
+                paletteTintConfigKey = paletteTintConfigKey,
+            )
+            LaunchedEffect(extractedTint) {
+                extractedTint?.let(onTintExtracted)
+            }
         }
         if (model.tintFaviconFallback) {
             Icon(
