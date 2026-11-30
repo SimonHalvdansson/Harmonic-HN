@@ -3,6 +3,7 @@ package com.simon.harmonichackernews.platform
 import com.simon.harmonichackernews.settings.StoryReadBehavior
 import com.simon.harmonichackernews.settings.ScrollPastAction
 import com.simon.harmonichackernews.settings.OpenPostAction
+import com.simon.harmonichackernews.data.History
 import com.simon.harmonichackernews.data.ReadSource
 import com.simon.harmonichackernews.settings.TestKeyValueStore
 import com.simon.harmonichackernews.settings.KeyValueStore
@@ -20,6 +21,24 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StoredHistoryStoreTest {
+    @Test
+    fun duplicateHistoryIdsUseTheirFirstSourceForBothHidePolicies() {
+        val snapshot = HistoryStoreSnapshot(listOf(
+            History(3, 90, ReadSource.ScrolledPast),
+            History(2, 80, ReadSource.Unknown),
+            History(1, 70, ReadSource.Opened),
+            History(3, 60, ReadSource.Opened),
+            History(2, 50, ReadSource.Opened),
+            History(1, 40, ReadSource.ScrolledPast),
+        ))
+        val hideOpened = StoryReadBehavior(opening = OpenPostAction.Hide)
+
+        assertEquals(listOf(3, 2, 1), snapshot.ids.toList())
+        assertEquals(listOf(1), snapshot.hiddenIds(hideOpened).toList())
+        assertEquals(listOf(2, 1), snapshot.hiddenIds(hideOpened.copy(legacyOpening = OpenPostAction.Hide)).toList())
+        assertTrue(snapshot.hiddenIds(StoryReadBehavior()).isEmpty())
+    }
+
     @Test
     fun scrollingPersistsAndPublishesEachBatchOnce() = runTest {
         val values = TestKeyValueStore()

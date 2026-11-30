@@ -60,14 +60,41 @@ data class HistoryStoreSnapshot(
     val histories: List<History> = emptyList(),
     val changeVersion: Long = 0L,
 ) {
-    // Constructed with the immutable list, so readers always see matching content and membership.
-    val sources: Map<Int, ReadSource> = buildMap {
-        // A legacy store can contain duplicate IDs. The newest entry is loaded first.
-        for (entry in histories) if (entry.id !in this) put(entry.id, entry.source)
-    }
+    val sources: Map<Int, ReadSource>
     val ids: Set<Int> get() = sources.keys
-    private val openedIds = sources.filterValues { it == ReadSource.Opened }.keys
-    private val openedOrLegacyIds = sources.filterValues { it != ReadSource.ScrolledPast }.keys
+    private val openedIds: Set<Int>
+    private val openedOrLegacyIds: Set<Int>
+
+    init {
+        var openedCount = 0
+        var legacyCount = 0
+        sources = buildMap(histories.size) {
+            // A legacy store can contain duplicate IDs. The newest entry is loaded first.
+            for (entry in histories) {
+                getOrPut(entry.id) {
+                    when (entry.source) {
+                        ReadSource.Opened -> openedCount++
+                        ReadSource.Unknown -> legacyCount++
+                        ReadSource.ScrolledPast -> Unit
+                    }
+                    entry.source
+                }
+            }
+        }
+        // Most histories need the same ID set for multiple policies. Prepare distinct subsets
+        // before publishing so switching the feed's policy never builds an index on the UI thread.
+        openedIds = matchingIds(openedCount) { it == ReadSource.Opened }
+        openedOrLegacyIds = if (legacyCount == 0) openedIds else
+            matchingIds(openedCount + legacyCount) { it != ReadSource.ScrolledPast }
+    }
+
+    private inline fun matchingIds(count: Int, include: (ReadSource) -> Boolean): Set<Int> = when (count) {
+        0 -> emptySet()
+        sources.size -> ids
+        else -> buildSet(count) {
+            for ((id, source) in sources) if (include(source)) add(id)
+        }
+    }
 
     fun hiddenIds(behavior: StoryReadBehavior): Set<Int> = when {
         behavior.opening != OpenPostAction.Hide -> emptySet()
