@@ -53,9 +53,11 @@ internal fun settingsSearchCatalog(
             keywords, settingTitle = null, aliases = aliases))
     }
     fun group(section: SettingsSection, category: String, vararg settings: Pair<String, String>) {
+        val sectionPath = path(section)
+        val groupPath = if (category.isEmpty()) sectionPath else sectionPath + category
         settings.forEach { (title, keywords) ->
             add(SettingsSearchEntry("${section.route}/$title", section.route, title,
-                path(section) + listOfNotNull(category.takeIf { it.isNotEmpty() }), keywords))
+                groupPath, keywords))
         }
     }
 

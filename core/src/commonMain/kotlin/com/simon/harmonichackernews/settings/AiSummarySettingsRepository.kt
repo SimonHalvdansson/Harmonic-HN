@@ -101,18 +101,26 @@ class AiSummarySettingsRepository(
     private val credentialMutex = Mutex()
     private val apiKeyState = MutableStateFlow<String?>(if (cloudAiSupported) null else "")
 
+    /** Host restrictions also apply to restored settings, before any UI is opened. */
+    val mode: AiSummaryMode
+        get() = if (cloudAiSupported) {
+            AiSummaryMode.fromStored(store.getString(AiSummaryPreferenceKeys.MODE))
+        } else {
+            AiSummaryMode.LOCAL
+        }
+
+    val modeUpdates: Flow<AiSummaryMode> = changes
+        .onStart { emit(Unit) }
+        .map { mode }
+        .distinctUntilChanged()
+
     fun snapshot(): AiSummarySettingsSnapshot = AiSummarySettingsSnapshot(
         explicitlyEnabled = if (store.contains(AiSummaryPreferenceKeys.ENABLED)) {
             store.getBoolean(AiSummaryPreferenceKeys.ENABLED, false)
         } else {
             null
         },
-        // Host restrictions also apply to restored settings, before any UI is opened.
-        mode = if (cloudAiSupported) {
-            AiSummaryMode.fromStored(store.getString(AiSummaryPreferenceKeys.MODE))
-        } else {
-            AiSummaryMode.LOCAL
-        },
+        mode = mode,
         baseUrl = store.getString(
             AiSummaryPreferenceKeys.BASE_URL,
             AiSummaryProviders.defaultBaseUrl,

@@ -20,6 +20,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -103,9 +105,15 @@ fun SettingsNavigationShell(
     val isTwoPane = directive.maxHorizontalPartitions > 1
     val scrollToTopEnabled = LocalStatusBarScrollToTopEnabled.current
     val navigationState by navigation.state.collectAsStateWithLifecycle()
-    val searchEntries = rememberSettingsSearchEntries(searchCapabilities)
+    val searchRequested = SettingsSection.Search in navigationState.detailStack || navigationState.searchResultId != null
+    val visitedSearch = remember(navigation) { mutableStateOf(false) }
+    val searchEntries = if (searchRequested || visitedSearch.value) {
+        // Keep the catalog available while the popped search surface finishes its exit.
+        SideEffect { visitedSearch.value = true }
+        rememberSettingsSearchEntries(searchCapabilities)
+    } else emptyList()
     val licenseUrl = rememberSaveable { mutableStateOf<String?>(null) }
-    val searchTarget = searchEntries.firstOrNull { it.id == navigationState.searchResultId }
+    val searchTarget = navigationState.searchResultId?.let { id -> searchEntries.firstOrNull { it.id == id } }
     val retainedContent = rememberSettingsRetainedContent(navigationState, isTwoPane)
     val listContent: @Composable (SettingsSection, Boolean, () -> Unit, (SettingsSection) -> Unit) -> Unit =
         { selected, showSelection, onBack, onSelect ->

@@ -11,9 +11,26 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 
 class AiSummarySettingsRepositoryTest {
+    @Test
+    fun observingModesReadsOnlyModeChangesAndLeavesCredentialsUnloaded() = runTest {
+        val store = TestKeyValueStore()
+        val changes = flow {
+            store.putBoolean(AiSummaryPreferenceKeys.ENABLED, true)
+            emit(Unit)
+            store.putString(AiSummaryPreferenceKeys.MODE, AiSummaryMode.LOCAL.storedValue)
+            emit(Unit)
+        }
+        val repository = AiSummarySettingsRepository(store, TestCredentialStore(), changes)
+
+        assertEquals(listOf(AiSummaryMode.CLOUD, AiSummaryMode.LOCAL), repository.modeUpdates.toList())
+        assertFalse(repository.snapshot().credentialsLoaded)
+    }
+
     @Test
     fun localOnlyHostIgnoresSavedCloudConfigurationAndCannotFallBackToCloud() = runTest {
         val store = TestKeyValueStore(mapOf(

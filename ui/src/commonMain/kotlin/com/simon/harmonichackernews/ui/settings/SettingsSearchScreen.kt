@@ -90,23 +90,23 @@ internal fun rememberSettingsSearchEntries(capabilities: SettingsSearchCapabilit
     val dependencies = LocalHarmonicUiDependencies.current
     val account by dependencies.platform.accounts.accountState.collectAsStateWithLifecycle()
     val debugAccount by dependencies.debugAccountIdentity.state.collectAsStateWithLifecycle()
-    val ai by dependencies.aiSummarySettings.updates.collectAsStateWithLifecycle(
-        initialValue = dependencies.aiSummarySettings.snapshot(),
+    val aiSettings = dependencies.aiSummarySettings
+    val mode by aiSettings.modeUpdates.collectAsStateWithLifecycle(
+        initialValue = remember(aiSettings) { aiSettings.mode },
     )
-    val settings by dependencies.settings.updates.collectAsStateWithLifecycle(initialValue = dependencies.settings.snapshot())
     val labels = SettingsSection.entries.associateWith { stringResource(it.titleResource) }
     val localModel by dependencies.localModels?.cachedState?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) }
+    val localAi = mode == AiSummaryMode.LOCAL && dependencies.localSummaryEngine?.canAttempt() == true
     val availability = SettingsSearchAvailability(
         capabilities = capabilities,
         loggedIn = account.accountOrNull != null,
         accountPreview = debugAccount.username != null,
         debug = dependencies.metadata.debugSettingsEnabled,
         cloudAiSupported = dependencies.aiSummarySettings.cloudAiSupported,
-        cloudAi = ai.mode == AiSummaryMode.CLOUD || dependencies.localSummaryEngine?.canAttempt() != true,
-        geminiNano = ai.mode == AiSummaryMode.LOCAL && dependencies.localSummaryEngine?.canAttempt() == true &&
-            localModel?.selectedModelId == LocalModelCatalog.MODEL_GEMINI_NANO,
-        localAi = ai.mode == AiSummaryMode.LOCAL && dependencies.localSummaryEngine?.canAttempt() == true,
+        cloudAi = !localAi,
+        geminiNano = localAi && localModel?.selectedModelId == LocalModelCatalog.MODEL_GEMINI_NANO,
+        localAi = localAi,
     )
     return remember(labels, availability) { settingsSearchCatalog(labels, availability) }
 }
