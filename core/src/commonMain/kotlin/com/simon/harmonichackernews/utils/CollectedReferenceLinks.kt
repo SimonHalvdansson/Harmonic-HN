@@ -50,17 +50,12 @@ object CollectedReferenceLinks {
         return Result(body.html().trim(), links, contentBlocks)
     }
 
-    private fun mayContainLink(inputHtml: String): Boolean =
-        inputHtml.indexOf("<a", ignoreCase = true) >= 0 ||
-            inputHtml.indexOf("http://", ignoreCase = true) >= 0 ||
-            inputHtml.indexOf("https://", ignoreCase = true) >= 0 ||
-            containsPossibleBareDomain(inputHtml)
-
-    /** A permissive prefilter: scan each host character once, including unsuccessful candidates. */
-    private fun containsPossibleBareDomain(value: String): Boolean {
+    /** Scan anchors, URL schemes and possible bare domains together. */
+    private fun mayContainLink(value: String): Boolean {
         var hostStarted = false
         var lettersAfterDot = -1
-        for (char in value) {
+        for (index in value.indices) {
+            val char = value[index]
             when {
                 char.isAsciiLetter() -> {
                     hostStarted = true
@@ -72,6 +67,11 @@ object CollectedReferenceLinks {
                 }
                 char == '.' && hostStarted -> lettersAfterDot = 0
                 char == '-' && hostStarted -> lettersAfterDot = -1
+                char == '<' && value.startsWith("<a", index, ignoreCase = true) -> return true
+                char == ':' && (
+                    value.startsWith("http://", index - 4, ignoreCase = true) ||
+                        value.startsWith("https://", index - 5, ignoreCase = true)
+                ) -> return true
                 else -> {
                     hostStarted = false
                     lettersAfterDot = -1

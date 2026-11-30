@@ -20,6 +20,32 @@ import kotlin.test.assertTrue
 
 class CommentHtmlTest {
     @Test
+    fun simpleProseKeepsDecodedTextParagraphSpacingAndQuoteRanges() {
+        val html = "  First\t \r\nparagraph &amp; &lt;p&gt;\u00a0 <p><p> " +
+            "&gt; It&#x27;s &#x2F; &quot;quoted&quot; <p>😀 end  "
+        val prepared = prepareCommentHtmlContent(html)
+        val lead = "First paragraph & <p>\u00a0\n\n\n\n"
+        val quote = "It's / \"quoted\""
+        assertEquals("$lead> $quote\n\n😀 end", prepared.plain.text)
+        assertEquals("$lead$quote\n\n😀 end", prepared.highlighted.text)
+        assertEquals(prepared.plain.text, prepared.decoratedPlain.text)
+        val range = prepared.highlighted.getStringAnnotations(COMMENT_QUOTE_TAG, 0, prepared.highlighted.length).single()
+        assertEquals(lead.length, range.start)
+        assertEquals(lead.length + quote.length, range.end)
+    }
+
+    @Test
+    fun unsupportedEntitiesAndMarkupRetainTheirHtmlSemantics() {
+        assertEquals("A 🙂 &lt; end", prepareCommentHtml("A &#x1f642; &amp;lt; &#0; end").text)
+        val html = "A &#x1f642; &nbsp; &amp;lt; &#0; <p class='note'><b>styled</b></p>"
+        val text = prepareCommentHtml(html)
+        assertEquals("A 🙂 \u00a0 &lt;styled", text.text)
+        val bold = text.spanStyles.single()
+        assertEquals(FontWeight.Bold, bold.item.fontWeight)
+        assertEquals("styled", text.text.substring(bold.start, bold.end))
+    }
+
+    @Test
     fun monoBlocksKeepAuthoredWhitespaceAndAnnotationsSeparateFromSurroundingProse() {
         val input = "Before<p><pre><code>  a   b\n  c</code></pre>" +
             "<pre><code>d  e</code></pre>After <a href='https://example.com'>link</a>"

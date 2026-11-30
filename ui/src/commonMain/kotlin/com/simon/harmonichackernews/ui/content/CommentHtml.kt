@@ -115,11 +115,58 @@ internal fun prepareCommentHtmlContent(html: String): PreparedCommentHtml {
 }
 
 private fun parseCommentHtml(html: String): AnnotatedString {
+    simpleCommentText(html)?.let { return AnnotatedString(it) }
     val document = Ksoup.parse(preserveLegacyCommentParagraphSpacing(html))
     return buildAnnotatedString {
         val renderer = CommentHtmlRenderer(this)
-        document.body().childNodes().forEach { renderer.appendNode(it) }
+        val body = document.body()
+        for (index in 0 until body.childNodeSize()) renderer.appendNode(body.childNode(index))
     }.trimmedCommentText()
+}
+
+/** Plain HN prose, its literal paragraph separator, and the character references HN emits. */
+private fun simpleCommentText(html: String): String? {
+    // Ksoup handles nulls specially and uses U+FFFF as its end-of-input sentinel.
+    if ('\u0000' in html || '\uffff' in html) return null
+    val firstTag = html.indexOf('<')
+    var tag = firstTag
+    while (tag >= 0) {
+        if (!html.startsWith("<p>", tag)) return null
+        tag = html.indexOf('<', tag + 3)
+    }
+    val text = collapseHtmlWhitespace(html)
+    // Match the renderer's ordinary-space trimming beside breaks. Decode character references
+    // afterward so literal text such as &lt;p&gt; never becomes a paragraph separator.
+    val paragraphs = if (firstTag < 0) text else {
+        text.replace(" <p>", "<p>").replace("<p> ", "<p>").replace("<p>", "\n\n")
+    }
+    return decodeHnEntities(paragraphs)?.trim()
+}
+
+private fun decodeHnEntities(text: String): String? {
+    var amp = text.indexOf('&')
+    if (amp < 0) return text
+    return buildString(text.length) {
+        var start = 0
+        while (amp >= 0) {
+            append(text, start, amp)
+            val end = text.indexOf(';', amp + 1)
+            if (end < 0 || end - amp > 5) return null
+            val character = when (text.substring(amp + 1, end)) {
+                "#x27" -> '\''
+                "#x2F" -> '/'
+                "quot" -> '"'
+                "gt" -> '>'
+                "lt" -> '<'
+                "amp" -> '&'
+                else -> return null
+            }
+            append(character)
+            start = end + 1
+            amp = text.indexOf('&', start)
+        }
+        append(text, start, text.length)
+    }
 }
 
 private const val COMMENT_URL_TAG = "harmonic-comment-url"
@@ -293,8 +340,10 @@ private class CommentHtmlRenderer(private val builder: AnnotatedString.Builder) 
                     return
                 }
 
-                val convertedBlock = tag == "div" && node.children().singleOrNull()?.normalName() == "tt"
-                val codeBlock = tag == "pre" || convertedBlock
+                val convertedCodeElement = if (tag == "div") {
+                    node.childElementsList().singleOrNull()?.takeIf { it.normalName() == "tt" }
+                } else null
+                val codeBlock = tag == "pre" || convertedCodeElement != null
                 if (codeBlock || pendingCodeBoundary) {
                     ensureCodeBlockBoundary()
                     pendingCodeBoundary = false
@@ -302,20 +351,20 @@ private class CommentHtmlRenderer(private val builder: AnnotatedString.Builder) 
 
                 val start = length
                 val style = htmlSpanStyle(tag)
-                val children = if (convertedBlock) node.children().toList() else node.childNodes()
                 if (style != null) pushStyle(style)
-                children.forEach { child ->
-                    appendNode(
-                        child,
-                        convertedCode = convertedCode || convertedBlock,
-                        preformatted = preformatted || tag == "pre" || tag == "code" || tag == "tt",
-                    )
+                if (convertedCodeElement != null) {
+                    appendNode(convertedCodeElement, convertedCode = true, preformatted = preformatted)
+                } else {
+                    val preserveWhitespace = preformatted || tag == "pre" || tag == "code" || tag == "tt"
+                    for (index in 0 until node.childNodeSize()) {
+                        appendNode(node.childNode(index), convertedCode, preserveWhitespace)
+                    }
                 }
                 if (style != null) pop()
                 val end = length
-                val url = node.attr("href").trim()
-                if (tag == "a" && url.isNotEmpty() && start < end) {
-                    addStringAnnotation(COMMENT_URL_TAG, url, start, end)
+                if (tag == "a" && start < end) {
+                    val url = node.attr("href").trim()
+                    if (url.isNotEmpty()) addStringAnnotation(COMMENT_URL_TAG, url, start, end)
                 }
                 if (codeBlock) {
                     if (start < end && !preformatted && !convertedCode) {

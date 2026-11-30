@@ -97,6 +97,8 @@ class CollectedReferenceLinksTest {
         )) {
             assertEquals("https://localhost/path", CollectedReferenceLinks.parse(html).links.single().url)
         }
+        val relativeAnchor = CollectedReferenceLinks.parse("<A HREF='/item?id=42'>Earlier thread</A>")
+        assertEquals("https://news.ycombinator.com/item?id=42", relativeAnchor.links.single().url)
     }
 
     @Test
