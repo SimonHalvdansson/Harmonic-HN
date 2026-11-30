@@ -159,7 +159,7 @@ class DataStoreKeyValueStore private constructor(
         check(writer.isActive) { "Preference writer is closed" }
         snapshot.update { current ->
             if (unchanged(current.preferences)) current else
-                Snapshot(current.revision + 1, current.preferences.toMutablePreferences().apply(block).toPreferences())
+                Snapshot(current.revision + 1, current.preferences.copy(block))
         }
     }
 

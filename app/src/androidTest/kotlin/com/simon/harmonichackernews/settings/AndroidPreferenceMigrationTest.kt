@@ -6,6 +6,8 @@ import androidx.datastore.core.DataMigration
 import androidx.datastore.preferences.core.Preferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.simon.harmonichackernews.platform.StoredHistoryKeys
+import com.simon.harmonichackernews.platform.StoredHistoryStore
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -21,6 +23,42 @@ import org.junit.runner.RunWith
 /** Real SharedPreferences XML -> DataStore files, isolated from the installed app's data. */
 @RunWith(AndroidJUnit4::class)
 class AndroidPreferenceMigrationTest {
+    @Test fun historySourcesAndUnrelatedPreferencesSurviveEditsAndReopening() = runBlocking {
+        val context = isolatedContext()
+        val name = "history"
+        val key = StoredHistoryKeys.HISTORIES
+        val hideOpened = StoryReadBehavior(opening = OpenPostAction.Hide)
+        val hideLegacy = hideOpened.copy(legacyOpening = OpenPostAction.Hide)
+        try {
+            val legacy = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+            assertTrue(legacy.edit().putString(key, "1q100-2q200o-3q300s").commit())
+            useStore(context, name) { store ->
+                store.putStringSet("unrelated", setOf("keep", "both"))
+                val history = StoredHistoryStore(store)
+                try {
+                    history.awaitHistories()
+                    val original = history.historyState.value
+                    history.recordScrolledPosts(listOf(4, 4), 400)
+                    history.recordHistory(3, 500)
+                    assertEquals(setOf(2), original.hiddenIds(hideOpened))
+                    assertEquals(setOf(1, 2), original.hiddenIds(hideLegacy))
+                } finally { history.close() }
+            }
+            useStore(context, name) { store ->
+                val history = StoredHistoryStore(store)
+                try {
+                    history.awaitHistories()
+                    val restored = history.historyState.value
+                    assertEquals(setOf(1, 2, 3, 4), restored.ids)
+                    assertEquals(emptySet<Int>(), restored.hiddenIds(StoryReadBehavior()))
+                    assertEquals(setOf(2, 3), restored.hiddenIds(hideOpened))
+                    assertEquals(setOf(1, 2, 3), restored.hiddenIds(hideLegacy))
+                    assertEquals(setOf("keep", "both"), store.getStringSet("unrelated"))
+                } finally { history.close() }
+            }
+        } finally { context.filesDir.deleteRecursively(); context.cleanup() }
+    }
+
     @Test fun commentsSwipeBackSurvivesLegacyXmlAndDataStoreReopening() = runBlocking {
         for (disabled in listOf(null, false, true)) {
             val context = isolatedContext()
@@ -202,7 +240,7 @@ class AndroidPreferenceMigrationTest {
             val store = DataStoreKeyValueStore.openFile(
                 File(context.filesDir, "$name.preferences_pb").absolutePath,
                 CoroutineScope(job + Dispatchers.IO),
-                listOf(legacyPreferenceMigration(context, name)) + extraMigrations,
+                legacyPreferenceMigrations(context, name) + extraMigrations,
             )
             block(store)
             store.awaitPersisted()

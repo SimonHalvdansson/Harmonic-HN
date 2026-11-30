@@ -2,7 +2,9 @@ package com.simon.harmonichackernews.settings
 
 import android.content.Context
 import android.util.Log
+import androidx.datastore.core.DataMigration
 import androidx.datastore.preferences.SharedPreferencesMigration
+import androidx.datastore.preferences.core.Preferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -24,7 +26,7 @@ class AndroidKeyValueStore private constructor(
     private suspend fun load(): DataStoreKeyValueStore = loaded ?: withContext(Dispatchers.IO) {
         loaded ?: ProcessPreferenceStores.open(
             path,
-            migrations = listOf(legacyPreferenceMigration(context, name)),
+            migrations = legacyPreferenceMigrations(context, name),
             onWriteFailure = { Log.e("HarmonicPreferences", "Preference write failed; retrying", it) },
         ).also { loaded = it }
     }
@@ -73,9 +75,10 @@ class AndroidKeyValueStore private constructor(
 }
 
 /** Leave pre-encryption secrets for the Keystore adapter, even when its migration must retry. */
-internal fun legacyPreferenceMigration(context: Context, name: String) = SharedPreferencesMigration(
-    context = context,
-    sharedPreferencesName = name,
-    keysToMigrate = context.getSharedPreferences(name, Context.MODE_PRIVATE).all.keys -
-        if (name == context.packageName + "_preferences") setOf("pref_ai_summary_api_key") else emptySet(),
-)
+internal fun legacyPreferenceMigrations(context: Context, name: String): List<DataMigration<Preferences>> {
+    val keys = context.getSharedPreferences(name, Context.MODE_PRIVATE).all.keys
+    val eligible = if (name == context.packageName + "_preferences") keys - "pref_ai_summary_api_key" else keys
+    // An empty-key migration still enumerates the entire destination Preferences map at startup.
+    if (eligible.isEmpty()) return emptyList()
+    return listOf(SharedPreferencesMigration(context, name, keysToMigrate = eligible))
+}
