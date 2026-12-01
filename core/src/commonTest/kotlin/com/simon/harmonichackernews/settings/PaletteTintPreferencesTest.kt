@@ -5,6 +5,24 @@ import kotlin.test.assertEquals
 
 class PaletteTintPreferencesTest {
     @Test
+    fun switchingPalettesKeepsAllTintInputsAndStoredKeysTogether() {
+        val keys = listOf(
+            "vibrant|087|+143|-7|false|ignored" to "vibrant|87|143|-7|false",
+            null to "default|100|110|0",
+            "dominant|400|-5|-33|true" to "dominant|200|0|-20",
+        )
+        for ((input, expected) in keys + keys.asReversed()) {
+            val parts = expected.split('|')
+            assertEquals(expected, PaletteTintPreferences.normalizeConfigKey(input))
+            assertEquals("$expected:worker-v4-kmpalette", PreviewTintPolicy.storedMode(input))
+            assertEquals(parts[1].toInt(), PaletteTintPreferences.strength(input))
+            assertEquals(parts[2].toInt(), PaletteTintPreferences.colorfulness(input))
+            assertEquals(parts[3].toInt(), PaletteTintPreferences.tone(input))
+            assertEquals(parts.size == 4, PaletteTintPreferences.avoidBackgroundColor(input))
+        }
+    }
+
+    @Test
     fun normalizeConfigKeyUsesDefaultsForMissingAndInvalidParts() {
         assertEquals("default|100|110|0", PaletteTintPreferences.normalizeConfigKey(null))
         assertEquals("vibrant|100|110|0", PaletteTintPreferences.normalizeConfigKey("vibrant"))

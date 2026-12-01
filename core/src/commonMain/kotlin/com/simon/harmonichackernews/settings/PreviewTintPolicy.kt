@@ -23,7 +23,7 @@ data class PreviewTintPalette(
 /** Platform-neutral color policy applied after a platform has extracted palette swatches. */
 object PreviewTintPolicy {
     // Retain the existing cache tag: the replacement extractor produces the same tint values.
-    private const val RESULT_VERSION = "worker-v4-kmpalette"
+    internal const val RESULT_VERSION = "worker-v4-kmpalette"
     private const val MIN_CHROMATIC_SOURCE_SATURATION = 0.05f
     private const val CARD_TINT_ALPHA_LIGHT = 0.24f
     private const val CARD_TINT_ALPHA_DARK = 0.34f
@@ -33,32 +33,32 @@ object PreviewTintPolicy {
         palette: PreviewTintPalette?,
         modeOrConfigKey: String?,
     ): Int {
-        val swatch = chooseSwatch(palette, modeOrConfigKey) ?: return baseColor
-        val configKey = PaletteTintPreferences.normalizeConfigKey(modeOrConfigKey)
+        if (palette == null) return baseColor
+        val config = PaletteTintPreferences.config(modeOrConfigKey)
+        val swatch = chooseSwatch(palette, config.mode) ?: return baseColor
         val darkBase = luminance(baseColor) < 0.5
         val tintAlpha = clamp01(
             (if (darkBase) CARD_TINT_ALPHA_DARK else CARD_TINT_ALPHA_LIGHT) *
-                PaletteTintPreferences.strengthMultiplier(configKey),
+                config.strengthMultiplier,
         )
         var targetSaturation = clamp01(
-            swatch.saturation * PaletteTintPreferences.colorfulnessMultiplier(configKey),
+            swatch.saturation * config.colorfulnessMultiplier,
         )
         if (
             swatch.saturation >= MIN_CHROMATIC_SOURCE_SATURATION &&
-            PaletteTintPreferences.colorfulness(configKey) >=
-            PaletteTintPreferences.DEFAULT_COLORFULNESS
+            config.colorfulness >= PaletteTintPreferences.DEFAULT_COLORFULNESS
         ) {
             targetSaturation = max(0.25f, targetSaturation)
         }
         val targetLightness = (
-            (if (darkBase) 0.42f else 0.66f) + PaletteTintPreferences.toneOffset(configKey)
+            (if (darkBase) 0.42f else 0.66f) + config.toneOffset
         ).coerceIn(0.05f, 0.95f)
         val tintColor = hslToColor(swatch.hue, targetSaturation, targetLightness)
         return blendArgb(baseColor, tintColor, tintAlpha)
     }
 
     fun storedMode(modeOrConfigKey: String?): String =
-        "${PaletteTintPreferences.normalizeConfigKey(modeOrConfigKey)}:$RESULT_VERSION"
+        PaletteTintPreferences.config(modeOrConfigKey).storedMode
 
     /**
      * Separates an opaque, already-blended card tint from its actual surrounding background.
@@ -67,8 +67,9 @@ object PreviewTintPolicy {
      * Reduce the floor below default strength so zero strength still removes the tint.
      */
     fun ensureCardTintContrast(tint: Int, background: Int, modeOrConfigKey: String?): Int {
-        if (!PaletteTintPreferences.avoidBackgroundColor(modeOrConfigKey)) return tint
-        val strength = PaletteTintPreferences.strengthMultiplier(modeOrConfigKey).coerceAtMost(1f)
+        val config = PaletteTintPreferences.config(modeOrConfigKey)
+        if (!config.avoidBackgroundColor) return tint
+        val strength = config.strengthMultiplier.coerceAtMost(1f)
         if (strength == 0f) return tint
         val minimumContrast = 1.0 + 0.2 * strength
         val backgroundLuminance = luminance(background)
@@ -99,11 +100,10 @@ object PreviewTintPolicy {
     }
 
     private fun chooseSwatch(
-        palette: PreviewTintPalette?,
-        modeOrConfigKey: String?,
+        palette: PreviewTintPalette,
+        mode: String,
     ): PreviewTintSwatch? {
-        if (palette == null) return null
-        return when (PaletteTintPreferences.sanitizeMode(modeOrConfigKey)) {
+        return when (mode) {
             PaletteTintPreferences.VIBRANT -> firstOf(
                 palette.vibrant,
                 palette.lightVibrant,
@@ -139,15 +139,18 @@ object PreviewTintPolicy {
     private fun firstOf(vararg swatches: PreviewTintSwatch?): PreviewTintSwatch? =
         swatches.firstOrNull { it != null }
 
-    private fun luminance(color: Int): Double {
-        fun linear(channel: Int): Double {
+    // Decode each 8-bit sRGB channel once; contrast correction probes up to 12 candidate colors.
+    private object Srgb {
+        val linear = DoubleArray(256) { channel ->
             val value = channel / 255.0
-            return if (value < 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
+            if (value < 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
         }
-        val red = linear(color ushr 16 and 0xff)
-        val green = linear(color ushr 8 and 0xff)
-        val blue = linear(color and 0xff)
-        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    }
+
+    private fun luminance(color: Int): Double {
+        val channels = Srgb.linear
+        return 0.2126 * channels[color ushr 16 and 0xff] +
+            0.7152 * channels[color ushr 8 and 0xff] + 0.0722 * channels[color and 0xff]
     }
 
     private fun hslToColor(hue: Float, saturation: Float, lightness: Float): Int {

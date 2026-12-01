@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.settings
 
+import kotlin.concurrent.Volatile
+
 object ThemePreferences {
     const val KEY = "pref_theme"
     const val NIGHTTIME_KEY = "pref_theme_nighttime"
@@ -106,6 +108,29 @@ object PaletteTintPreferences {
     const val DEFAULT_TONE = 0
     const val DEFAULT_AVOID_BACKGROUND_COLOR = true
 
+    internal class Config(
+        val mode: String,
+        val strength: Int,
+        val colorfulness: Int,
+        val tone: Int,
+        val avoidBackgroundColor: Boolean,
+    ) {
+        // Preserve legacy four-part keys when background avoidance is enabled.
+        val key = "$mode|$strength|$colorfulness|$tone" + if (avoidBackgroundColor) "" else "|false"
+        val storedMode = "$key:${PreviewTintPolicy.RESULT_VERSION}"
+        val strengthMultiplier: Float get() = strength / 100f
+        val colorfulnessMultiplier: Float get() = colorfulness / 100f
+        val toneOffset: Float get() = tone / 100f
+    }
+
+    private val defaults = Config(
+        DEFAULT, DEFAULT_STRENGTH, DEFAULT_COLORFULNESS, DEFAULT_TONE, DEFAULT_AVOID_BACKGROUND_COLOR,
+    )
+
+    // Feed rows and image workers share the current preference. A racing change only replaces
+    // this immutable entry, and never changes the result returned for another caller's key.
+    @Volatile private var recent = defaults
+
     fun sanitizeMode(modeOrConfigKey: String?): String = when (modePart(modeOrConfigKey)) {
         MUTED -> MUTED
         VIBRANT -> VIBRANT
@@ -113,53 +138,56 @@ object PaletteTintPreferences {
         else -> DEFAULT
     }
 
-    // Keep legacy four-part cache keys while background avoidance is enabled.
     fun configKey(
         mode: String?,
         strength: Int,
         colorfulness: Int,
         tone: Int,
         avoidBackgroundColor: Boolean = DEFAULT_AVOID_BACKGROUND_COLOR,
-    ): String = listOf(
+    ): String = config(
         sanitizeMode(mode),
         clampStrength(strength),
         clampColorfulness(colorfulness),
         clampTone(tone),
-    ).joinToString("|") + if (avoidBackgroundColor) "" else "|false"
+        avoidBackgroundColor,
+    ).key
 
-    fun normalizeConfigKey(modeOrConfigKey: String?): String {
-        // This is called repeatedly while story rows resolve their preview and favicon tint state.
-        // Split once instead of independently tokenizing the same value for every field.
-        val parts = modeOrConfigKey?.split('|')
-        val mode = when (parts?.getOrNull(0)) {
-            MUTED -> MUTED
-            VIBRANT -> VIBRANT
-            DOMINANT -> DOMINANT
-            else -> DEFAULT
-        }
-        val strength = clampStrength(
-            parts?.getOrNull(1)?.toIntOrNull() ?: DEFAULT_STRENGTH,
+    fun normalizeConfigKey(modeOrConfigKey: String?): String = config(modeOrConfigKey).key
+
+    internal fun config(value: String?): Config {
+        if (value == null || value == DEFAULT || value == defaults.key) return defaults
+        val cached = recent
+        if (value == cached.key) return cached
+        val parts = value.split('|', limit = 6)
+        return config(
+            sanitizeMode(parts[0]),
+            clampStrength(parts.getOrNull(1)?.toIntOrNull() ?: DEFAULT_STRENGTH),
+            clampColorfulness(parts.getOrNull(2)?.toIntOrNull() ?: DEFAULT_COLORFULNESS),
+            clampTone(parts.getOrNull(3)?.toIntOrNull() ?: DEFAULT_TONE),
+            parts.getOrNull(4)?.toBooleanStrictOrNull() ?: DEFAULT_AVOID_BACKGROUND_COLOR,
         )
-        val colorfulness = clampColorfulness(
-            parts?.getOrNull(2)?.toIntOrNull() ?: DEFAULT_COLORFULNESS,
-        )
-        val tone = clampTone(parts?.getOrNull(3)?.toIntOrNull() ?: DEFAULT_TONE)
-        val avoidBackgroundColor = parts?.getOrNull(4)?.toBooleanStrictOrNull()
-            ?: DEFAULT_AVOID_BACKGROUND_COLOR
-        return "$mode|$strength|$colorfulness|$tone" + if (avoidBackgroundColor) "" else "|false"
     }
 
-    fun strength(value: String?): Int = clampStrength(configInt(value, 1, DEFAULT_STRENGTH))
-    fun colorfulness(value: String?): Int =
-        clampColorfulness(configInt(value, 2, DEFAULT_COLORFULNESS))
+    private fun config(
+        mode: String,
+        strength: Int,
+        colorfulness: Int,
+        tone: Int,
+        avoidBackgroundColor: Boolean,
+    ): Config {
+        val cached = recent
+        if (mode == cached.mode && strength == cached.strength && colorfulness == cached.colorfulness &&
+            tone == cached.tone && avoidBackgroundColor == cached.avoidBackgroundColor) return cached
+        return Config(mode, strength, colorfulness, tone, avoidBackgroundColor).also { recent = it }
+    }
 
-    fun avoidBackgroundColor(value: String?): Boolean =
-        value?.split('|')?.getOrNull(4)?.toBooleanStrictOrNull() ?: DEFAULT_AVOID_BACKGROUND_COLOR
-
-    fun tone(value: String?): Int = clampTone(configInt(value, 3, DEFAULT_TONE))
-    fun strengthMultiplier(value: String?): Float = strength(value) / 100f
-    fun colorfulnessMultiplier(value: String?): Float = colorfulness(value) / 100f
-    fun toneOffset(value: String?): Float = tone(value) / 100f
+    fun strength(value: String?): Int = config(value).strength
+    fun colorfulness(value: String?): Int = config(value).colorfulness
+    fun avoidBackgroundColor(value: String?): Boolean = config(value).avoidBackgroundColor
+    fun tone(value: String?): Int = config(value).tone
+    fun strengthMultiplier(value: String?): Float = config(value).strengthMultiplier
+    fun colorfulnessMultiplier(value: String?): Float = config(value).colorfulnessMultiplier
+    fun toneOffset(value: String?): Float = config(value).toneOffset
     fun modeLabel(value: String?): String = when (sanitizeMode(value)) {
         VIBRANT -> "Vibrant"
         DOMINANT -> "Dominant"
@@ -187,8 +215,6 @@ object PaletteTintPreferences {
     fun clampTone(value: Int): Int = value.coerceIn(MIN_TONE, MAX_TONE)
 
     private fun modePart(value: String?): String = value.orEmpty().substringBefore('|')
-    private fun configInt(value: String?, index: Int, default: Int): Int =
-        value?.split('|')?.getOrNull(index)?.toIntOrNull() ?: default
 }
 
 object DisplayStylePreferences {
