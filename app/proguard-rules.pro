@@ -47,7 +47,7 @@
     public <init>();
 }
 
-# LiteRT-LM 0.19.1 ships no consumer rules for its JNI surface:
+# LiteRT-LM 0.20.0 ships no consumer rules for its JNI surface:
 # https://github.com/google-ai-edge/LiteRT-LM/issues/3739
 # Native code resolves configuration getters, input/response classes, constructors,
 # and streaming callback methods by name. Keep implementations and nested classes

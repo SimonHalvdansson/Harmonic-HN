@@ -193,6 +193,13 @@ dependencies {
     implementation(libs.coil.network.ktor3)
     implementation(libs.coil.svg)
     implementation(libs.androidsvg)
+    // Resolve the same Guava artifact in the base APK and the LiteRT dynamic feature.
+    constraints {
+        debugLLMImplementation(libs.guava.android)
+        debugLLMFastImplementation(libs.guava.android)
+        playReleaseImplementation(libs.guava.android)
+    }
+
     debugLLMImplementation(libs.mlkit.genai.summarization)
     debugLLMImplementation(libs.mlkit.genai.prompt)
     debugLLMImplementation(libs.mlkit.genai.embedding)
@@ -354,6 +361,6 @@ afterEvaluate {
 }
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }

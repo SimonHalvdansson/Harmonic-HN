@@ -6,10 +6,10 @@ if [[ -n "${JAVA_HOME:-}" && -x "$JAVA_HOME/bin/java" ]]; then
     :
 elif [[ -x "/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/java" ]]; then
     export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-elif [[ -x /usr/libexec/java_home ]] && /usr/libexec/java_home -v 21 >/dev/null 2>&1; then
-    export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+elif [[ -x /usr/libexec/java_home ]] && /usr/libexec/java_home -v 25 >/dev/null 2>&1; then
+    export JAVA_HOME="$(/usr/libexec/java_home -v 25)"
 else
-    print -u2 "A Java 21 runtime is required to build HarmonicKit. Set JAVA_HOME or install Android Studio/JDK 21."
+    print -u2 "A Java 25 runtime is required to build HarmonicKit. Set JAVA_HOME or install Android Studio/JDK 25."
     exit 1
 fi
 export PATH="$JAVA_HOME/bin:$PATH"

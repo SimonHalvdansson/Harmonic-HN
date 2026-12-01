@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
       - uses: gradle/actions/setup-gradle@v6
@@ -96,6 +96,7 @@ jobs:
             --overwrite
           unzip -p "$RELEASE_LLM_APKS" universal.apk > "$RELEASE_LLM_APK"
           unzip -t "$RELEASE_LLM_APK" 'lib/*/liblitertlm_jni.so'
+          bash .github/scripts/verify-litert-jni.sh "$RELEASE_LLM_APK"
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$RELEASE_LLM_APK"
       - uses: actions/upload-artifact@v7
         with:
@@ -144,7 +145,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: ${{ matrix.os == 'windows-11-arm' && 'microsoft' || 'temurin' }}
-          java-version: '21'
+          java-version: '25'
           architecture: ${{ runner.arch == 'ARM64' && 'aarch64' || 'x64' }}
       - name: Select Windows ARM64 packaging JDK
         if: matrix.os == 'windows-11-arm'
@@ -231,7 +232,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: gradle/actions/setup-gradle@v6
       # The shared KMP modules still configure an Android library target.
       - name: Set up Android SDK
