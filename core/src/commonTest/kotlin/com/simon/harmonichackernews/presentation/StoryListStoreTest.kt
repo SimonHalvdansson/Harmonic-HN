@@ -10,6 +10,32 @@ import kotlin.test.assertTrue
 
 class StoryListStoreTest {
     @Test
+    fun listStateEqualityIncludesContentAndLoadingStateWithinARevision() {
+        val store = StoryListStore().apply { replace(listOf(story(1))) }
+        val state = store.state.value
+        val independent = StoryListStore().apply { replace(listOf(story(1))) }.state.value
+        assertEquals(state, independent)
+        assertEquals(state.hashCode(), independent.hashCode())
+        for (different in listOf(
+            state.copy(revision = state.revision + 1),
+            state.copy(items = emptyList()),
+            state.copy(visibleStoryCount = 1),
+            state.copy(loadedThroughIndex = 0),
+            state.copy(paginationEnabled = true),
+            state.copy(loading = true),
+            state.copy(refreshing = true),
+            state.copy(loadMoreInProgress = true),
+            state.copy(canLoadMore = true),
+            state.copy(showingCached = true),
+            state.copy(failure = StoryLoadFailure.GENERAL),
+            state.copy(hasCompletedLoad = false),
+        )) {
+            assertFalse(state == different)
+            assertFalse(different == state)
+        }
+    }
+
+    @Test
     fun largeFeedUpdatesKeepEarlierSnapshotsStableAcrossEditsAndReplacement() {
         val store = StoryListStore()
         store.replace((1..500).map(::story))

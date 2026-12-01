@@ -107,7 +107,17 @@ data class PortableStoryListState(
     val failure: StoryLoadFailure? = null,
     val revision: Long = 0,
     val hasCompletedLoad: Boolean = false,
-)
+) {
+    // Every publication advances the revision. StateFlow can usually decide equality
+    // without comparing hundreds of stories and their enrichment snapshots.
+    override fun equals(other: Any?): Boolean = this === other ||
+        other is PortableStoryListState && revision == other.revision &&
+        visibleStoryCount == other.visibleStoryCount && loadedThroughIndex == other.loadedThroughIndex &&
+        paginationEnabled == other.paginationEnabled && loading == other.loading &&
+        refreshing == other.refreshing && loadMoreInProgress == other.loadMoreInProgress &&
+        canLoadMore == other.canLoadMore && showingCached == other.showingCached &&
+        failure == other.failure && hasCompletedLoad == other.hasCompletedLoad && items == other.items
+}
 
 /**
  * Platform-neutral owner for a story list's loading and paging state.

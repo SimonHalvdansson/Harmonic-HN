@@ -25,6 +25,7 @@ import com.simon.harmonichackernews.platform.ObservableHackerNewsAccountReposito
 import com.simon.harmonichackernews.platform.ObservableHistoryStore
 import com.simon.harmonichackernews.settings.ContentFilters
 import com.simon.harmonichackernews.settings.StoryCachePreferences
+import com.simon.harmonichackernews.settings.StoryPreferences
 import com.simon.harmonichackernews.settings.UserSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -143,21 +144,14 @@ class StoriesFeatureRuntime(
         shouldHideHydratedStory = { requests.shouldHideStory(it, currentType) },
     )
     private val searchRuntime = StorySearchRuntime()
-    val storyResources = previewResourceService?.let { service ->
-        StoryListResourceRuntime(
-            scope = scope,
-            service = service,
-            settings = StoryDisplaySettings.from(userSettings.story),
-            tintStore = storyResourceTints,
-        )
-    }
+    val storyResources: StoryListResourceRuntime?
 
     val previewResourceStates: Map<Int, StoryPreviewResourceState>
         get() = storyResources?.states().orEmpty()
 
     private val pendingHiddenIds = mutableSetOf<Int>()
     private var paginationMode = false
-    private var readBehavior = userSettings.story.readBehavior
+    private var readBehavior: StoryReadBehavior
     private val hiddenReadIds get() = historyState.value.hiddenIds(readBehavior)
     private var swipeToHideEnabled = false
     private var hiddenFilterRevision = 0L
@@ -202,11 +196,9 @@ class StoriesFeatureRuntime(
     private var previousHiddenReadIds: Set<Int> = emptySet()
     private var historyChangeVersion = -1L
     private var enabledAdditionalFrontpages: Set<String> = emptySet()
-    private var preferredStoryTypeLabel: String = userSettings.story.preferredStoryType
-    private val mutableSettingsState = MutableStateFlow(
-        StoriesSettingsState(StoryDisplaySettings.from(userSettings.story)),
-    )
-    val settingsState: StateFlow<StoriesSettingsState> = mutableSettingsState.asStateFlow()
+    private var preferredStoryTypeLabel: String
+    private val mutableSettingsState: MutableStateFlow<StoriesSettingsState>
+    val settingsState: StateFlow<StoriesSettingsState>
     val previewActionState: StateFlow<StoriesPreviewActionState> = sessionState.previewActionState
 
     var availableStoryTypes: List<StoryType> = listOf(StoryType.TOP_STORIES)
@@ -269,7 +261,16 @@ class StoriesFeatureRuntime(
     private var cacheAvailabilityJob: Job? = null
 
     init {
-        configure(userSettings, loadContentFilters())
+        val story = userSettings.story
+        val display = StoryDisplaySettings.from(story)
+        storyResources = previewResourceService?.let { service ->
+            StoryListResourceRuntime(scope, service, display, tintStore = storyResourceTints)
+        }
+        readBehavior = story.readBehavior
+        preferredStoryTypeLabel = story.preferredStoryType
+        mutableSettingsState = MutableStateFlow(StoriesSettingsState(display))
+        settingsState = mutableSettingsState.asStateFlow()
+        configure(story, loadContentFilters(), userSettings.reading.integratedWebView)
         scope.launch { requests.effects.collect(::applyRequestEffect) }
         scope.launch { requests.searchStore.state.collect(::applySearchState) }
         scope.launch { userSettings.changes.collect { reconcileSettings() } }
@@ -310,14 +311,16 @@ class StoriesFeatureRuntime(
     }
 
     /** Applies all portable story/feed preferences and reports whether filtering changed. */
-    fun configure(settings: UserSettings, filters: ContentFilters): Boolean {
-        val story = settings.story
+    fun configure(settings: UserSettings, filters: ContentFilters): Boolean =
+        configure(settings.story, filters, settings.reading.integratedWebView)
+
+    private fun configure(story: StoryPreferences, filters: ContentFilters, useIntegratedWebView: Boolean): Boolean {
         swipeToHideEnabled = story.swipeToHide
         configure(
             pagination = story.pagination,
             readBehavior = story.readBehavior,
             alwaysOpenComments = story.alwaysOpenComments,
-            useIntegratedWebView = settings.reading.integratedWebView,
+            useIntegratedWebView = useIntegratedWebView,
         )
         return requests.configureVisibility(filters, story.hideJobs).also {
             if (it) hiddenFilterRevision++
@@ -450,14 +453,17 @@ class StoriesFeatureRuntime(
         }
     }
 
-    fun initialize(settings: UserSettings, hasAccount: Boolean, restoring: Boolean) = initialize(
-        preferredTypeLabel = settings.story.preferredStoryType,
-        enabledAdditionalFrontpages = settings.story.additionalFrontpages,
-        hasAccount = hasAccount,
-        restoring = restoring,
-        frontpageOrder = settings.story.frontpageOrder,
-        bookmarksEnabled = settings.general.bookmarksEnabled,
-    )
+    fun initialize(settings: UserSettings, hasAccount: Boolean, restoring: Boolean) {
+        val story = settings.story
+        initialize(
+            preferredTypeLabel = story.preferredStoryType,
+            enabledAdditionalFrontpages = story.additionalFrontpages,
+            hasAccount = hasAccount,
+            restoring = restoring,
+            frontpageOrder = story.frontpageOrder,
+            bookmarksEnabled = settings.general.bookmarksEnabled,
+        )
+    }
 
     fun initialize(restoring: Boolean) = initialize(
         settings = userSettings,
@@ -482,11 +488,12 @@ class StoriesFeatureRuntime(
             preferredStoryTypeLabel != storyPreferences.preferredStoryType
         preferredStoryTypeLabel = storyPreferences.preferredStoryType
         storyResources?.updateSettings(nextDisplaySettings)
-        val filtersChanged = configure(userSettings, loadContentFilters())
+        val filtersChanged = configure(storyPreferences, loadContentFilters(), userSettings.reading.integratedWebView)
 
         var feedRefreshStarted = updateAvailableStoryTypes(
             enabledAdditionalFrontpages = storyPreferences.additionalFrontpages,
             hasAccount = loggedIn,
+            frontpageOrder = storyPreferences.frontpageOrder,
         )
 
         if (sessionState.initialized && preferredStoryTypeChanged) {
@@ -554,9 +561,11 @@ class StoriesFeatureRuntime(
     fun refreshAccountState() {
         requests.cancelUserItemsLoad()
         savedItems.refreshAccountScope()
+        val story = userSettings.story
         updateAvailableStoryTypes(
-            enabledAdditionalFrontpages = userSettings.story.additionalFrontpages,
+            enabledAdditionalFrontpages = story.additionalFrontpages,
             hasAccount = loggedIn,
+            frontpageOrder = story.frontpageOrder,
         )
         syncVisibleUserItemsWithCache()
         if (currentType.isUserItemList) refresh(showSwipeRefreshIndicator = false)

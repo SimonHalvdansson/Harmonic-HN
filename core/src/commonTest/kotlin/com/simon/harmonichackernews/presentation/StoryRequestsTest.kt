@@ -47,6 +47,7 @@ import com.simon.harmonichackernews.network.dto.HackerNewsUserDto
 import com.simon.harmonichackernews.settings.ContentFilters
 import com.simon.harmonichackernews.settings.KeyValueStore
 import com.simon.harmonichackernews.settings.StoredUserSettings
+import com.simon.harmonichackernews.settings.StoryPreferences
 import com.simon.harmonichackernews.settings.UserSettings
 import com.simon.harmonichackernews.settings.UserPreferenceKeys
 import kotlinx.io.IOException
@@ -1391,6 +1392,34 @@ class StoryRequestsTest {
         assertEquals(listOf(1, 2, 3), runtime.mainStories.map(Story::id))
         assertTrue(feed.requests.isEmpty())
         assertTrue(runtime.mainStore.state.value.showingCached)
+    }
+
+    @Test
+    fun storyLifecycleReadsFreshPreferencesOncePerOperation() = runTest {
+        val session = StoriesSessionState()
+        val saved = SavedItemsRepository(MemoryKeyValueStore())
+        val preferences = MemoryKeyValueStore()
+        val delegate = StoredUserSettings(preferences, emptyFlow())
+        var reads = 0
+        val settings = object : UserSettings by delegate {
+            override val story: StoryPreferences
+                get() = delegate.story.also { reads++ }
+        }
+        val runtime = cacheRuntime(backgroundScope, session, saved,
+            storyRequests(session, saved, backgroundScope), QueuedCacheDispatcher(), settings = settings)
+        assertEquals(1, reads)
+
+        preferences.putString(UserPreferenceKeys.DEFAULT_STORY_TYPE, StoryType.NEW_STORIES.label)
+        runtime.initialize(restoring = false)
+        assertEquals(2, reads)
+        assertEquals(StoryType.NEW_STORIES, runtime.currentType)
+
+        preferences.putBoolean(UserPreferenceKeys.SHOW_POINTS, false)
+        preferences.putString(UserPreferenceKeys.FRONTPAGE_ORDER, StoryType.ASK_HN.name)
+        runtime.reconcileSettings()
+        assertEquals(3, reads)
+        assertFalse(runtime.settingsState.value.displaySettings.showPoints)
+        assertEquals(StoryType.ASK_HN, runtime.availableStoryTypes.first())
     }
 
     @Test

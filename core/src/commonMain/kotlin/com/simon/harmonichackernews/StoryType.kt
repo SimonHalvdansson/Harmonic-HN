@@ -115,10 +115,12 @@ object StoryTypeMenuPolicy {
         StoryType.HN_JOBS,
     )
 
-    /** Stable enum names are persisted independently of display labels and availability. */
-    fun sanitizeOrder(order: List<String>): List<String> = order.distinct().filter { name ->
-        (baseFrontpages + StoryType.additionalFrontpages + personalPages).any { it.name == name }
+    private val validPageNames by lazy {
+        (baseFrontpages + StoryType.additionalFrontpages + personalPages).mapTo(mutableSetOf(), StoryType::name)
     }
+
+    /** Stable enum names are persisted independently of display labels and availability. */
+    fun sanitizeOrder(order: List<String>): List<String> = order.distinct().filter { it.isNotEmpty() && it in validPageNames }
 
     fun frontpages(
         enabledAdditionalFrontpages: Set<String>,
