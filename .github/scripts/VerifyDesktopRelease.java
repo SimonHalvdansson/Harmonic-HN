@@ -1,3 +1,5 @@
+import com.hrm.latex.parser.tokenizer.LatexToken;
+import com.hrm.latex.parser.tokenizer.LatexTokenizer;
 import com.sun.jna.Library;
 import com.sun.jna.NativeLibrary;
 import com.sun.jna.Structure;
@@ -50,11 +52,17 @@ public class VerifyDesktopRelease {
         verifyEnum(Class.forName("dev.chrisbanes.haze.glass.SurfaceProfile"));
 
         // Exercise the tokenizer's real field access covered by the narrow warning exception.
-        Class<?> tokenizerType = Class.forName("com.hrm.latex.parser.tokenizer.LatexTokenizer");
-        Object tokenizer = tokenizerType.getConstructor(String.class, int.class)
-                .newInstance("x^2 + \\frac{1}{2} + \\text{hello world}", 0);
-        require(!((java.util.List<?>) tokenizerType.getMethod("tokenize").invoke(tokenizer)).isEmpty(),
-                "Inline math tokenization failed");
+        var tokenizer = new LatexTokenizer("x^2 + \\frac{1}{2} + \\text{hello world}", 0);
+        boolean sawCommand = false;
+        for (int i = 0; i < 64; i++) {
+            var token = tokenizer.nextToken();
+            if (token instanceof LatexToken.EOF) {
+                require(sawCommand, "Inline math tokenizer missed the commands");
+                break;
+            }
+            sawCommand |= token instanceof LatexToken.Command;
+            require(i < 63, "Inline math tokenizer did not reach EOF");
+        }
 
         // Structure fields and their FieldOrder annotation are read reflectively by JNA,
         // including on hosts where the Windows credential API itself cannot be loaded.

@@ -9,7 +9,7 @@ android {
     namespace = "com.simon.harmonichackernews.localai.runtime"
     ndkVersion = "29.0.13113456"
     compileSdk {
-        version = release(37) { minorApiLevel = 1 }
+        version = release(37) { minorApiLevel = 2 }
     }
     testBuildType = providers.gradleProperty("harmonic.testBuildType").getOrElse("debug")
 
@@ -103,6 +103,6 @@ dependencies {
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }

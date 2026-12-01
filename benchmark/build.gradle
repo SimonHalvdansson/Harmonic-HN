@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.simon.harmonichackernews.benchmark"
     compileSdk {
-        version = release(37) { minorApiLevel = 1 }
+        version = release(37) { minorApiLevel = 2 }
     }
     targetProjectPath = ":app"
 
