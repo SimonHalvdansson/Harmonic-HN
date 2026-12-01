@@ -100,8 +100,9 @@ object ArchiveRedirectPolicy {
     )
 
     fun parseDomains(value: String?): List<String> {
+        if (value.isNullOrBlank()) return emptyList()
         val seen = mutableSetOf<String>()
-        return value.orEmpty().split(',').mapNotNull { part ->
+        return value.split(',').mapNotNull { part ->
             normalizeDomain(part).takeIf { it.isNotEmpty() && seen.add(it) }
         }
     }
@@ -125,6 +126,7 @@ object ArchiveRedirectPolicy {
     }
 
     fun redirectUrl(url: String?, configuredDomains: Collection<String>): String? {
+        if (configuredDomains.isEmpty()) return null
         val parsed = url?.toNetworkUrlOrNull() ?: return null
         if (!parsed.scheme.isHttpScheme()) return null
         val host = normalizeDomain(parsed.host)

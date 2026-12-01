@@ -10,6 +10,13 @@ class ReaderModeCommandTest {
     private val theme = ReaderModeTheme(true, "#fff", "#000", "#000", "#333", "#00f", "#aaa",
         "#eee", fontFaceCss = "FONT_BYTES".repeat(1000), font = "georgia", fontSizePx = 16)
 
+    @Test fun quotesFontCssAndInstallationTokenInTheGeneratedScript() {
+        val value = theme.copy(fontFaceCss = "a\"b\\c\n\r\t雪")
+        val command = ReaderModeScriptProtocol.applyCommand("script", value, true, "x\\\"")
+        assertTrue(command.contains(""""fontFaceCss":"a\"b\\c\n\r\t雪""""))
+        assertTrue(command.endsWith("},\"x\\\\\\\"\");\nHarmonicReaderMode.enable();"))
+    }
+
     @Test fun confirmedFontIsReusedWhileColorsAndSizeStillUpdate() {
         apply(theme)
         apply(theme.copy(textColor = "#123456", fontSizePx = 24))

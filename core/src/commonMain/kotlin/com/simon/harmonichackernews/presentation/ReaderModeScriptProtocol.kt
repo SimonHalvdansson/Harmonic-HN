@@ -59,40 +59,62 @@ object ReaderModeScriptProtocol {
         else -> "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
     }
 
-    private fun themeJson(theme: ReaderModeTheme, includeFont: Boolean = true): String {
+    private fun themeJson(theme: ReaderModeTheme, includeFont: Boolean = true): String = buildString(
+        // The font CSS can contain hundreds of kilobytes of base64.
+        512 + if (includeFont) theme.fontFaceCss.length else 0,
+    ) {
         val fallback = fontFamily(theme.font)
         val family = if (theme.fontFaceCss.isBlank()) fallback else "'HarmonicReaderFont', $fallback"
-        return buildString {
-            append("{\"isLight\":").append(theme.light)
-            append(",\"backgroundColor\":").append(json(theme.backgroundColor))
-            append(",\"textColor\":").append(json(theme.textColor))
-            append(",\"headingColor\":").append(json(theme.headingColor))
-            append(",\"secondaryTextColor\":").append(json(theme.secondaryTextColor))
-            append(",\"linkColor\":").append(json(theme.linkColor))
-            append(",\"dividerColor\":").append(json(theme.dividerColor))
-            append(",\"codeBackgroundColor\":").append(json(theme.codeBackgroundColor))
-            if (includeFont) append(",\"fontFaceCss\":").append(json(theme.fontFaceCss))
-            append(",\"fontFamily\":").append(json(family))
-            append(",\"headingFontFamily\":").append(json(family))
-            append(",\"lineHeight\":").append(theme.lineHeight)
-            append(",\"fontSizePx\":").append(theme.fontSizePx).append('}')
+        append("{\"isLight\":").append(theme.light)
+        append(",\"backgroundColor\":").appendQuoted(theme.backgroundColor)
+        append(",\"textColor\":").appendQuoted(theme.textColor)
+        append(",\"headingColor\":").appendQuoted(theme.headingColor)
+        append(",\"secondaryTextColor\":").appendQuoted(theme.secondaryTextColor)
+        append(",\"linkColor\":").appendQuoted(theme.linkColor)
+        append(",\"dividerColor\":").appendQuoted(theme.dividerColor)
+        append(",\"codeBackgroundColor\":").appendQuoted(theme.codeBackgroundColor)
+        if (includeFont) {
+            append(",\"fontFaceCss\":").appendQuoted(theme.fontFaceCss, firstEscape(theme.fontFaceCss))
         }
+        append(",\"fontFamily\":").appendQuoted(family)
+        append(",\"headingFontFamily\":").appendQuoted(family)
+        append(",\"lineHeight\":").append(theme.lineHeight)
+        append(",\"fontSizePx\":").append(theme.fontSizePx).append('}')
     }
 
     private fun normalize(result: String?): String = result.orEmpty().trim()
         .let { if (it.length >= 2 && it.startsWith('"') && it.endsWith('"')) it.substring(1, it.lastIndex) else it }
 
-    private fun json(value: String): String = buildString(value.length + 2) {
-        append('"')
-        value.forEach { character ->
-            when (character) {
-                '\\', '"' -> append('\\').append(character)
-                '\n' -> append("\\n")
-                '\r' -> append("\\r")
-                '\t' -> append("\\t")
-                else -> append(character)
-            }
+    private fun json(value: String): String = buildString(value.length + 2) { appendQuoted(value) }
+
+    private val escapedCharacters = charArrayOf('\\', '"', '\r', '\t', '\n')
+
+    private fun firstEscape(value: String): Int {
+        // Bundled font CSS is typically a pair of unescaped data URLs.
+        var first = value.length
+        for (character in escapedCharacters) {
+            val index = value.indexOf(character)
+            if (index >= 0 && index < first) first = index
         }
+        return first
+    }
+
+    private fun StringBuilder.appendQuoted(value: String, firstEscape: Int = 0) {
+        append('"')
+        var start = 0
+        for (index in firstEscape until value.length) {
+            val escaped = when (val character = value[index]) {
+                '\\', '"' -> character
+                '\n' -> 'n'
+                '\r' -> 'r'
+                '\t' -> 't'
+                else -> continue
+            }
+            appendRange(value, start, index)
+            append('\\').append(escaped)
+            start = index + 1
+        }
+        appendRange(value, start, value.length)
         append('"')
     }
 }
