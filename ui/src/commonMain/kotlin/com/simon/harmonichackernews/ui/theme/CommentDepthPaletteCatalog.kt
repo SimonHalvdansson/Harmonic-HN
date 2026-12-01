@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import com.simon.harmonichackernews.settings.CommentDepthPreferences
+import kotlin.concurrent.Volatile
 import kotlin.math.absoluteValue
 
 /** Canonical thread-depth colors and selection policy for every Compose host. */
@@ -51,21 +52,31 @@ object CommentDepthPaletteCatalog {
         val lab = color.convert(ColorSpaces.CieLab)
     }
     private val monochrome = List(colorCount) { Color(0xFF808080) }
+    // Recycled comment rows share the same Material scheme. Theme animations supply a new
+    // immutable scheme at each step, so only the most recent palette needs to be retained.
+    @Volatile private var lastRowPalette: Pair<ColorScheme, List<Color>>? = null
+
+    private fun materialForRows(scheme: ColorScheme): List<Color> {
+        lastRowPalette?.let { if (it.first === scheme) return it.second }
+        return material(scheme).also { lastRowPalette = scheme to it }
+    }
+
+    private fun fixedColors(mode: String): List<Color>? = when (mode) {
+        CommentDepthPreferences.MONOCHROME -> monochrome
+        CommentDepthPreferences.COLORS -> colors
+        CommentDepthPreferences.NONE -> emptyList()
+        else -> null
+    }
 
     fun colors(
         mode: String,
         theme: String?,
         darkTheme: Boolean,
         scheme: ColorScheme = HarmonicThemeCatalog.scheme(theme ?: "dynamic", darkTheme).colorScheme,
-    ): List<Color> = when (
-        CommentDepthPreferences.sanitizeMode(mode)
-    ) {
-        CommentDepthPreferences.MONOCHROME -> monochrome
-        CommentDepthPreferences.MATERIAL_YOU -> material(scheme)
-        CommentDepthPreferences.COLORS -> colors
-        CommentDepthPreferences.AUTHOR -> previewColors(mode, theme, darkTheme, scheme)
-        CommentDepthPreferences.NONE -> emptyList()
-        else -> material(scheme)
+    ): List<Color> = if (mode == CommentDepthPreferences.AUTHOR) {
+        previewColors(mode, theme, darkTheme, scheme)
+    } else {
+        fixedColors(mode) ?: material(scheme)
     }
 
     fun color(
@@ -75,9 +86,11 @@ object CommentDepthPaletteCatalog {
         depth: Int,
         author: String = "",
         scheme: ColorScheme = HarmonicThemeCatalog.scheme(theme ?: "dynamic", darkTheme).colorScheme,
-    ): Color {
+    ): Color = rowColor(mode, depth, author, scheme)
+
+    internal fun rowColor(mode: String, depth: Int, author: String, scheme: ColorScheme): Color {
         if (mode == CommentDepthPreferences.AUTHOR) return authorColor(author)
-        val palette = colors(mode, theme, darkTheme, scheme)
+        val palette = fixedColors(mode) ?: materialForRows(scheme)
         return if (palette.isEmpty()) Color.Transparent
         else palette[(depth % palette.size).absoluteValue]
     }

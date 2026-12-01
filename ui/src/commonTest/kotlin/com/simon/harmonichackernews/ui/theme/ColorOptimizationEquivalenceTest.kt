@@ -58,10 +58,18 @@ class ColorOptimizationEquivalenceTest {
         ))
     }
 
-    private fun assertPalette(scheme: ColorScheme) = assertEquals(
-        originalMaterialColors(scheme),
-        CommentDepthPaletteCatalog.colors(CommentDepthPreferences.MATERIAL_YOU, "dynamic", false, scheme),
-    )
+    private fun assertPalette(scheme: ColorScheme) {
+        val expected = originalMaterialColors(scheme)
+        assertEquals(
+            expected,
+            CommentDepthPaletteCatalog.colors(CommentDepthPreferences.MATERIAL_YOU, "dynamic", false, scheme),
+        )
+        for (depth in 0 until expected.size * 2) {
+            assertEquals(expected[depth % expected.size], CommentDepthPaletteCatalog.rowColor(
+                CommentDepthPreferences.THEME_DEFAULT, depth, "author", scheme,
+            ))
+        }
+    }
 }
 
 /** Previous algorithms are independent oracles for exact floating-point and tie-breaking output. */

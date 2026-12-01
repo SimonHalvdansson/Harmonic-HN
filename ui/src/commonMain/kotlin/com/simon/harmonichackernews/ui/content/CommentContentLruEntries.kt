@@ -2,13 +2,12 @@ package com.simon.harmonichackernews.ui.content
 
 /** UI-owned entries; hits refresh recency without scanning keys or allocating another map node. */
 internal class CommentContentLruEntries<K : Any, V : Any> {
-    // Revision cleanup visits every key on a miss; retain the original map's linked iteration.
     private val entries = linkedMapOf<K, Entry<K, V>>()
     private var oldest: Entry<K, V>? = null
     private var newest: Entry<K, V>? = null
 
     val size: Int get() = entries.size
-    // Used only to find obsolete content revisions; iteration does not refresh recency.
+    // Inspecting keys does not refresh recency.
     val keys: Set<K> get() = entries.keys
 
     fun isNotEmpty(): Boolean = entries.isNotEmpty()

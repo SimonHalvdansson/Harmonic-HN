@@ -102,7 +102,6 @@ import com.simon.harmonichackernews.settings.DisplayStyle
 import com.simon.harmonichackernews.settings.CommentDepthPreferences
 import com.simon.harmonichackernews.settings.CommentIndicatorThickness
 import com.simon.harmonichackernews.ui.common.relativeTimeOnResume
-import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
 import com.simon.harmonichackernews.ui.theme.CommentDepthPaletteCatalog
 import com.simon.harmonichackernews.presentation.PortableCommentItem
 import com.simon.harmonichackernews.ui.comments.CommentActionSourceGeometry
@@ -1224,10 +1223,9 @@ private fun Modifier.commentDepthIndicator(
 
 @Composable
 private fun commentDepthColor(mode: String, depth: Int, author: String): Color {
-    val selection = LocalHarmonicUiDependencies.current.appearance.selection()
     val scheme = MaterialTheme.colorScheme
-    return remember(mode, selection.colorScheme, selection.dark, depth, author, scheme) {
-        CommentDepthPaletteCatalog.color(mode, selection.colorScheme, selection.dark, depth, author, scheme)
+    return remember(mode, depth, author, scheme) {
+        CommentDepthPaletteCatalog.rowColor(mode, depth, author, scheme)
     }
 }
 

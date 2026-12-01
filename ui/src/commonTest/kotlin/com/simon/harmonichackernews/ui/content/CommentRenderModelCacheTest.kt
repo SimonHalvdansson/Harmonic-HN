@@ -327,6 +327,8 @@ class CommentRenderModelCacheTest {
         CommentRenderModelCache.clearForTest()
         CommentHtmlTextCache.clearForTest()
 
+        CommentRenderModelCache.get(999, "previous body", false)
+        CommentRenderModelCache.get(999, "previous body", true)
         CommentRenderModelCache.get(999, oversized, false)
         CommentHtmlTextCache.get(oversized)
 
@@ -459,5 +461,22 @@ class CommentRenderModelCacheTest {
         collapsedCommentPreview(10_000, "revision " + sources[0], true, parse)
         collapsedCommentPreview(10_000, sources[0], true, parse)
         assertEquals(4, parses)
+    }
+
+    @Test
+    fun collapsedPreviewComparesTheEntirePrefixAndItsLength() {
+        clearCommentContentCaches()
+        val prefixes = mutableListOf<String>()
+        fun preview(source: String) = collapsedCommentPreview(25, source, true) {
+            prefixes.add(it)
+            "parse ${prefixes.size}"
+        }
+        val short = "a".repeat(239)
+        assertEquals("parse 1", preview(short))
+        assertEquals("parse 2", preview(short + "b"))
+        assertEquals("parse 2", preview(short + "b suffix"))
+        assertEquals("parse 3", preview(short + "c suffix"))
+        assertEquals("parse 4", preview(short))
+        assertEquals(listOf(short, short + "b", short + "c", short), prefixes)
     }
 }

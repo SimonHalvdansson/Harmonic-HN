@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.lazy.LazyListState
-import com.fleeksoft.ksoup.Ksoup
 import androidx.compose.ui.text.AnnotatedString
 import com.simon.harmonichackernews.presentation.PortableCommentItem
 import com.simon.harmonichackernews.presentation.PortableCommentThreadState
@@ -21,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import com.simon.harmonichackernews.utils.CollectedReferenceLinks
+import com.simon.harmonichackernews.utils.HtmlTextUtils
 import kotlin.math.min
 
 /** Parse-heavy, style-neutral comment content retained across lazy-list disposal and re-entry. */
@@ -38,7 +38,7 @@ internal object CommentRenderModelCache {
     private const val MAX_ENTRIES = 192
     private const val MAX_CACHEABLE_SOURCE_CHARS = 64 * 1024
     private const val MAX_TOTAL_WEIGHTED_CHARS = 1024 * 1024
-    private val entries = CommentContentLruEntries<Key, CommentRenderModel>()
+    private val entries = CommentContentLruEntries<Key, CachedModel>()
     private var totalWeightedChars = 0
 
     fun get(
@@ -47,10 +47,8 @@ internal object CommentRenderModelCache {
         collectLinks: Boolean,
     ): CommentRenderModel {
         val source = expandedHtml.orEmpty()
-        val key = Key(commentId, source, collectLinks)
-        entries[key]?.let { cached ->
-            return cached
-        }
+        val key = Key(commentId, collectLinks)
+        if (entries.peek(key)?.source == source) return entries[key]!!.model
 
         val model = prepare(expandedHtml, collectLinks)
         install(commentId, source, collectLinks, model)
@@ -58,7 +56,7 @@ internal object CommentRenderModelCache {
     }
 
     fun peek(commentId: Int, source: String, collectLinks: Boolean): CommentRenderModel? =
-        entries.peek(Key(commentId, source, collectLinks))
+        entries.peek(Key(commentId, collectLinks))?.takeIf { it.source == source }?.model
 
     fun prepare(expandedHtml: String?, collectLinks: Boolean): CommentRenderModel {
         val references = if (collectLinks) CollectedReferenceLinks.parse(expandedHtml) else null
@@ -70,29 +68,29 @@ internal object CommentRenderModelCache {
     }
 
     fun install(commentId: Int, source: String, collectLinks: Boolean, model: CommentRenderModel) {
-        val key = Key(commentId, source, collectLinks)
-        if (key in entries) return
-        removePriorRevisions(commentId, source)
-        if (source.length <= MAX_CACHEABLE_SOURCE_CHARS) remember(key, model)
+        val key = Key(commentId, collectLinks)
+        val existing = entries.peek(key)
+        if (existing?.source == source) return
+        if (existing != null) remove(key)
+        // The same revision can be cached with and without collected links.
+        val otherKey = Key(commentId, !collectLinks)
+        entries.peek(otherKey)?.let { if (it.source != source) remove(otherKey) }
+        if (source.length <= MAX_CACHEABLE_SOURCE_CHARS) remember(key, source, model)
     }
 
-    private fun remember(key: Key, model: CommentRenderModel) {
-        val weight = key.source.length * 2
+    private fun remember(key: Key, source: String, model: CommentRenderModel) {
+        val weight = source.length * 2
         while (entries.isNotEmpty() &&
             (entries.size >= MAX_ENTRIES || totalWeightedChars + weight > MAX_TOTAL_WEIGHTED_CHARS)
         ) {
             remove(entries.oldestKey())
         }
-        entries.install(key, model)
+        entries.install(key, CachedModel(source, model))
         totalWeightedChars += weight
     }
 
-    private fun removePriorRevisions(commentId: Int, source: String) {
-        entries.keys.filter { it.commentId == commentId && it.source != source }.forEach(::remove)
-    }
-
     private fun remove(key: Key) {
-        if (entries.remove(key) != null) totalWeightedChars -= key.source.length * 2
+        entries.remove(key)?.let { totalWeightedChars -= it.source.length * 2 }
     }
 
     fun clear() {
@@ -104,18 +102,15 @@ internal object CommentRenderModelCache {
 
     internal fun entryCountForTest(): Int = entries.size
 
-    private data class Key(
-        val commentId: Int,
-        val source: String,
-        val collectLinks: Boolean,
-    )
+    private data class Key(val commentId: Int, val collectLinks: Boolean)
+    private class CachedModel(val source: String, val model: CommentRenderModel)
 }
 
 internal fun collapsedCommentPreview(
     commentId: Int,
     rawHtml: String?,
     needed: Boolean,
-    parse: (String) -> String = { html -> Ksoup.parse(html).text() },
+    parse: (String) -> String = { HtmlTextUtils.plainText(it) },
 ): String? = if (needed) {
     CommentCollapsedPreviewCache.get(commentId, rawHtml.orEmpty(), parse)
 } else {
@@ -125,29 +120,32 @@ internal fun collapsedCommentPreview(
 private object CommentCollapsedPreviewCache {
     private const val MAX_ENTRIES = 192
     private const val MAX_TOTAL_KEY_CHARS = 48 * 1024
-    private val entries = CommentContentLruEntries<PreviewKey, String>()
+    private const val PREFIX_LENGTH = 240
+    private val entries = CommentContentLruEntries<Int, CachedPreview>()
     private var totalKeyChars = 0
 
     fun get(commentId: Int, rawHtml: String, parse: (String) -> String): String {
-        val sourcePrefix = rawHtml.take(240)
-        val key = PreviewKey(commentId, sourcePrefix)
-        entries[key]?.let { cached ->
-            return cached
+        val cached = entries[commentId]
+        if (cached != null) {
+            if (cached.sourcePrefix.length == minOf(PREFIX_LENGTH, rawHtml.length) &&
+                rawHtml.startsWith(cached.sourcePrefix)
+            ) return cached.preview
+            remove(commentId)
         }
-        entries.keys.filter { it.commentId == commentId }.forEach(::remove)
+        val sourcePrefix = rawHtml.take(PREFIX_LENGTH)
         val preview = parse(sourcePrefix).replace('\n', ' ').take(120)
         while (entries.isNotEmpty() &&
             (entries.size >= MAX_ENTRIES || totalKeyChars + sourcePrefix.length > MAX_TOTAL_KEY_CHARS)
         ) {
             remove(entries.oldestKey())
         }
-        entries.install(key, preview)
+        entries.install(commentId, CachedPreview(sourcePrefix, preview))
         totalKeyChars += sourcePrefix.length
         return preview
     }
 
-    private fun remove(key: PreviewKey) {
-        if (entries.remove(key) != null) totalKeyChars -= key.sourcePrefix.length
+    private fun remove(commentId: Int) {
+        entries.remove(commentId)?.let { totalKeyChars -= it.sourcePrefix.length }
     }
 
     fun clear() {
@@ -155,7 +153,7 @@ private object CommentCollapsedPreviewCache {
         totalKeyChars = 0
     }
 
-    private data class PreviewKey(val commentId: Int, val sourcePrefix: String)
+    private class CachedPreview(val sourcePrefix: String, val preview: String)
 }
 
 internal fun clearCommentContentCaches() {
