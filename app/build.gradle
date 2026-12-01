@@ -14,7 +14,7 @@ def benchmarkLocalAi = providers.gradleProperty("harmonic.benchmark.localAi")
 android {
     namespace = "com.simon.harmonichackernews"
     compileSdk {
-        version = release(37) { minorApiLevel = 1 }
+        version = release(37) { minorApiLevel = 2 }
     }
     ndkVersion = "29.0.13113456"
     testBuildType = providers.gradleProperty("harmonic.testBuildType").getOrElse("debug")
