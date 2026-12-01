@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.network
 
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
+import com.fleeksoft.ksoup.select.Selector
 import com.simon.harmonichackernews.data.Story
 import com.simon.harmonichackernews.utils.HackerNewsLinks
 import io.ktor.client.HttpClient
@@ -152,6 +153,17 @@ class KtorHackerNewsWebRepository(
 }
 
 object HackerNewsWebParser {
+    private object ListingSelectors {
+        val rows = Selector.evaluatorOf("tr.athing[id]")
+        val commentAgeLinks = Selector.evaluatorOf("span.comhead span.age a[href]")
+        val moreLink = Selector.evaluatorOf("a.morelink[href]")
+        val titleLink = Selector.evaluatorOf(".titleline > a[href]")
+        val subtext = Selector.evaluatorOf("td.subtext")
+        val author = Selector.evaluatorOf("a.hnuser")
+        val age = Selector.evaluatorOf(".age[title]")
+        val links = Selector.evaluatorOf("a[href]")
+    }
+
     private val listPaths = setOf(
         "front",
         "pool",
@@ -176,14 +188,14 @@ object HackerNewsWebParser {
         val itemIds = linkedSetOf<Int>()
         val commentIds = linkedSetOf<Int>()
         val headers = mutableMapOf<Int, StoryListingHeader>()
-        for (item in document.select("tr.athing[id]")) {
+        for (item in document.select(ListingSelectors.rows)) {
             val id = item.attr("id").toIntOrNull()?.takeIf { it > 0 } ?: continue
             itemIds += id
             if (commentsPage) commentIds += id
             else if (includeHeaders) storyHeader(item, id)?.let { headers[id] = it }
         }
         if (commentsPage) {
-            for (ageLink in document.select("span.comhead span.age a[href]")) {
+            for (ageLink in document.select(ListingSelectors.commentAgeLinks)) {
                 hackerNewsItemId(ageLink)?.let {
                     itemIds += it
                     commentIds += it
@@ -193,7 +205,7 @@ object HackerNewsWebParser {
         return HackerNewsListPage(
             itemIds = itemIds.toList(),
             commentIds = commentIds.toList(),
-            nextPageUrl = document.selectFirst("a.morelink[href]")
+            nextPageUrl = document.selectFirst(ListingSelectors.moreLink)
                 ?.absUrl("href")
                 ?.takeIf(String::isNotEmpty),
             storyHeaders = headers,
@@ -203,23 +215,25 @@ object HackerNewsWebParser {
     private val commentCount = Regex("""(\d+)\s+comments?""")
 
     private fun storyHeader(item: Element, id: Int): StoryListingHeader? {
-        val link = item.selectFirst(".titleline > a[href]") ?: return null
+        val subtext = item.nextElementSibling()?.selectFirst(ListingSelectors.subtext) ?: return null
+        val author = subtext.selectFirst(ListingSelectors.author)?.text()?.takeIf { it.isNotBlank() } ?: return null
+        val link = item.selectFirst(ListingSelectors.titleLink) ?: return null
         val title = link.text().takeIf { it.isNotBlank() } ?: return null
         val url = link.absUrl("href")
         val parsed = url.toNetworkUrlOrNull() ?: return null
         if ((parsed.scheme != "http" && parsed.scheme != "https") || parsed.host.isEmpty()) return null
         // Self posts and polls need item details which the listing does not carry.
         if (parsed.host == HackerNewsLinks.HOST && parsed.encodedPath == "/item") return null
-        val subtext = item.nextElementSibling()?.selectFirst("td.subtext") ?: return null
-        val author = subtext.selectFirst("a.hnuser")?.text()?.takeIf { it.isNotBlank() } ?: return null
-        val score = subtext.selectFirst("span#score_$id")?.text()?.substringBefore(' ')?.toIntOrNull() ?: return null
-        val age = subtext.selectFirst(".age[title]")?.attr("title")?.trim() ?: return null
+        val scoreId = "score_$id"
+        val score = subtext.stream().firstOrNull { it.nameIs("span") && it.id() == scoreId }
+            ?.text()?.substringBefore(' ')?.toIntOrNull() ?: return null
+        val age = subtext.selectFirst(ListingSelectors.age)?.attr("title")?.trim() ?: return null
         val time = age.substringAfterLast(' ').toIntOrNull() ?: run {
             val utc = age.substringBefore(' ').removeSuffix("Z")
             Instant.parseOrNull("${utc}Z")?.epochSeconds?.takeIf { it in 1..Int.MAX_VALUE }?.toInt()
         } ?: return null
         if (time <= 0) return null
-        val count = subtext.select("a[href]").firstNotNullOfOrNull { anchor ->
+        val count = subtext.select(ListingSelectors.links).firstNotNullOfOrNull { anchor ->
             val label = anchor.text().replace('\u00a0', ' ')
             val number = if (label == "discuss") 0 else commentCount.matchEntire(label)?.groupValues?.get(1)?.toIntOrNull()
             number?.takeIf { hackerNewsItemId(anchor) == id }
@@ -250,6 +264,13 @@ object HackerNewsWebParser {
     }
 
     private fun hackerNewsItemId(link: Element): Int? {
+        // HN normally emits "item?id=123" relative to its root URL.
+        // Resolve other base URIs, query forms and absolute links normally.
+        val href = link.attr("href")
+        if (href.startsWith("item?id=") && link.baseUri() == HackerNewsLinks.ROOT_URL) {
+            val id = href.removePrefix("item?id=")
+            if (id.isNotEmpty() && id.all { it in '0'..'9' }) return id.toIntOrNull()?.takeIf { it > 0 }
+        }
         val url = link.absUrl("href").toNetworkUrlOrNull() ?: return null
         if (url.host != HackerNewsLinks.HOST || url.encodedPath != "/item") return null
         return url.queryParameter("id")?.toIntOrNull()?.takeIf { it > 0 }
