@@ -3,6 +3,7 @@ package com.simon.harmonichackernews.ui.comments
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -17,6 +18,7 @@ import com.simon.harmonichackernews.data.LinkPreviewType
 import com.simon.harmonichackernews.data.StoryPresentationSnapshot
 import com.simon.harmonichackernews.data.StorySnapshot
 import com.simon.harmonichackernews.presentation.StoryListItemSnapshot
+import com.simon.harmonichackernews.ui.content.contentFontFamily
 import javax.swing.SwingUtilities
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,7 +28,7 @@ class RichPreviewDetailsLayoutTest {
     @Test
     fun issueAuthorSharesDateRowWhenItFitsAndMovesBelowWhenItNeedsMoreSpace() = SwingUtilities.invokeAndWait {
         val author = mutableStateOf("mascarenhas")
-        val width = mutableStateOf(350.dp)
+        val width = mutableStateOf(420.dp)
         val scene = ImageComposeScene(700, 400) {
             MaterialTheme {
                 CommentsPreviewPlatformProvider(CommentsPreviewPlatform(TextStyle.Default, {}, {}, {}, { it })) {
@@ -38,7 +40,9 @@ class RichPreviewDetailsLayoutTest {
                             LinkPreviewDetail("Updated", "2026-11-29"),
                         ))
                     Column(Modifier.width(width.value)) {
-                        RichLinkPreview(StoryListItemSnapshot(StorySnapshot(42), StoryPresentationSnapshot(linkPreviewInfo = info)))
+                        CompositionLocalProvider(LocalPreviewFontFamily provides contentFontFamily("jetbrainsmono")) {
+                            RichLinkPreview(StoryListItemSnapshot(StorySnapshot(42), StoryPresentationSnapshot(linkPreviewInfo = info)))
+                        }
                     }
                 }
             }
