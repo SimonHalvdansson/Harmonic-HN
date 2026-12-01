@@ -44,7 +44,23 @@ class CommentThreadStoreTest {
             assertEquals("first parent", store.findComment(1)?.text)
             store.toggleExpanded(1)
             assertEquals(listOf(1, 6, 7), store.state.value.visibleComments.map { it.comment.id })
+
+            val initialIds = store.capturePreparationInput().initialCommentIds
+            assertEquals(setOf(1, 2, 6, 7), initialIds)
+            store.appendLoadedComments(story, incoming + comment(8, 99, 0, "new reply"), "Default", false)
+            assertEquals(setOf(1, 2, 6, 7), initialIds)
+            assertEquals(listOf(8), store.state.value.allComments.filter { it.isNew }.map { it.id })
         }
+    }
+
+    @Test
+    fun initialBaselineUsesLiveIdsIfAnIndexedHeaderChanged() {
+        val story = story()
+        val header = comment(99, -1, -1, "Header")
+        val store = CommentThreadStore().also { it.reset(story, header) }
+        header.id = 100
+        store.replaceParsedComments(story, listOf(comment(99, -1, 0, "reply")), "Default", false)
+        assertEquals(setOf(100), store.capturePreparationInput().initialCommentIds)
     }
 
     @Test
@@ -277,6 +293,41 @@ class CommentThreadStoreTest {
         direct.replaceParsedComments(sourceStory, comments() + comment(4, -1, 0, "arrival"), "Newest first", false)
         assertEquals(direct.state.value.copy(revision = 0), detached.state.value.copy(revision = 0))
         assertEquals(setOf(4), detached.state.value.allComments.filter { it.isNew }.map { it.id }.toSet())
+    }
+
+    @Test
+    fun preparedUpdateOwnsIncomingChildIdsAndKeepsPreparedText() {
+        val story = story()
+        val store = CommentThreadStore().also { it.reset(story) }
+        val parent = comment(10, -1, 0, "").apply {
+            restorePreparedText("raw HTML", "prepared HTML")
+            kidsIds = intArrayOf(11, 12)
+            expanded = true
+            totalReplies = 2
+        }
+        val child = Comment().apply {
+            id = 11
+            this.parent = 10
+            depth = 1
+            kidsIds = intArrayOf()
+        }
+        val prepared = CommentThreadStore.prepareUpdate(
+            store.capturePreparationInput(), story.toSnapshot(), listOf(parent, child),
+            collapseTopLevel = true, preserveExisting = true,
+        )
+        parent.kidsIds!![0] = 99
+        store.commitPreparedInitialComments(story, prepared)
+        val copy = requireNotNull(store.findComment(10))
+        assertEquals(listOf(11, 12), copy.kidsIds?.toList())
+        assertEquals("raw HTML", copy.text)
+        assertEquals("prepared HTML", copy.expandedAnchorText)
+        assertEquals(2, copy.totalReplies)
+        assertFalse(copy.expanded)
+        assertTrue(parent.expanded)
+        val copiedChild = requireNotNull(store.findComment(11))
+        assertNull(copiedChild.text)
+        assertNull(copiedChild.expandedAnchorText)
+        assertNull(copiedChild.kidsIds)
     }
 
     @Test

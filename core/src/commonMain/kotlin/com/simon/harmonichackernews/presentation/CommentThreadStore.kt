@@ -144,7 +144,10 @@ class CommentThreadStore {
         val header = allComments.firstOrNull() ?: Comment()
         val nextComments = ArrayList<Comment>(parsedComments.size + 1)
         nextComments.add(header)
-        forEachValidComment(header.id, parsedComments) { parsed ->
+        // A legacy caller can change the live header's ID after reset. In that case the
+        // merged objects, rather than the accepted incoming IDs, determine the baseline.
+        val idsMatch = initialCommentIds != null || commentsById.all { (id, comment) -> id == comment.id }
+        val acceptedIds = forEachValidComment(header.id, parsedComments) { parsed ->
             val existing = commentsById[parsed.id]
             if (existing == null) {
                 nextComments.add(parsed)
@@ -153,7 +156,7 @@ class CommentThreadStore {
                 nextComments.add(existing)
             }
         }
-        prepareAndReplace(story, nextComments, sorting, collapseTopLevel)
+        prepareAndReplace(story, nextComments, if (idsMatch) acceptedIds else null, sorting, collapseTopLevel)
     }
 
     /** Builds the initial immutable thread snapshot without mutating the live screen store. */
@@ -261,7 +264,7 @@ class CommentThreadStore {
             // Incoming objects can also be retained by cache preparation. Sort and collapse only
             // detached copies so retrying after a UI interaction cannot change that input.
             val incoming = parsedComments.map { comment ->
-                PortableCommentItem(comment.toSnapshot(), comment.presentationSnapshot()).detachedComment().also {
+                comment.detachedCopy().also {
                     if (preserveTopLevelExpansion && collapseTopLevel && it.depth == 0) it.expanded = false
                 }
             }
@@ -317,8 +320,8 @@ class CommentThreadStore {
         val header = allComments.firstOrNull() ?: Comment()
         val nextComments = ArrayList<Comment>(loadedComments.size + 1)
         nextComments.add(header)
-        forEachValidComment(header.id, loadedComments, nextComments::add)
-        prepareAndReplace(story, nextComments, sorting, collapseTopLevel)
+        val acceptedIds = forEachValidComment(header.id, loadedComments, nextComments::add)
+        prepareAndReplace(story, nextComments, acceptedIds, sorting, collapseTopLevel)
     }
 
     /** Keep the first valid ID, excluding the header. Discard ambiguous subtrees with their root. */
@@ -326,19 +329,19 @@ class CommentThreadStore {
         headerId: Int,
         comments: List<Comment>,
         accept: (Comment) -> Unit,
-    ) {
-        val seen = HashSet<Int>(comments.size + 1)
-        seen.add(headerId)
+    ): Set<Int> {
+        val seen = HashSet<Int>(comments.size)
         var skippedDepth: Int? = null
         for (comment in comments) {
             if (skippedDepth?.let { comment.depth > it } == true) continue
             skippedDepth = null
-            if (comment.id <= 0 || !seen.add(comment.id)) {
+            if (comment.id <= 0 || comment.id == headerId || !seen.add(comment.id)) {
                 skippedDepth = comment.depth
                 continue
             }
             accept(comment)
         }
+        return seen
     }
 
     fun setSorting(sortType: String) {
@@ -506,6 +509,7 @@ class CommentThreadStore {
     private fun prepareAndReplace(
         story: Story?,
         comments: MutableList<Comment>,
+        acceptedIds: Set<Int>?,
         sorting: String,
         collapseTopLevel: Boolean,
     ) {
@@ -523,7 +527,7 @@ class CommentThreadStore {
         allComments.forEach { comment -> commentsById[comment.id] = comment }
         searchableTextById.keys.retainAll(commentsById.keys)
         if (initialCommentIds == null) {
-            initialCommentIds = comments.subList(1, comments.size).mapTo(HashSet(comments.size)) { it.id }
+            initialCommentIds = acceptedIds ?: comments.subList(1, comments.size).mapTo(HashSet(comments.size)) { it.id }
         }
         portableItemsById.clear()
         rebuildFilteredComments()

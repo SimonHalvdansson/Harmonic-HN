@@ -57,6 +57,20 @@ class StoryCacheIndexTest {
     }
 
     @Test
+    fun publishedIdsMatchReopeningTheWrittenIndex() {
+        val encoded = linkedSetOf("9-0", "+7-+12", "0008-00013", "7-14", "3--1", "4-+", "bad")
+        for (id in listOf(0, 7, 18)) {
+            for (time in listOf(-1L, 0L, 1_000L)) {
+                for (capacity in listOf(0, 2, 4)) {
+                    val retained = mutableSetOf<Int>()
+                    val update = StoryCacheIndex.record(encoded, id, time, capacity, retained)
+                    assertEquals(StoryCacheIndex.storyIds(update.encodedEntries), retained)
+                }
+            }
+        }
+    }
+
+    @Test
     fun recordDeduplicatesAndEvictsTheOldestValidEntry() {
         val result = StoryCacheIndex.record(
             encodedEntries = setOf("1-100", "2-200", "broken"),

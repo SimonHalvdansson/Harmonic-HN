@@ -27,6 +27,23 @@ class Comment {
         }
     }
 
+    /** A worker can sort and collapse this copy without changing the incoming comment. */
+    internal fun detachedCopy(): Comment = Comment().also { copy ->
+        copy.id = id
+        copy.parent = parent
+        copy.by = by
+        copy.text = text
+        copy.cachedExpandedAnchorText = expandedAnchorText
+        copy.cachedExpandedAnchorTextSource = text
+        copy.time = time
+        copy.kidsIds = kidsIds?.takeIf { it.isNotEmpty() }?.copyOf()
+        copy.expanded = expanded
+        copy.depth = depth
+        copy.children = children
+        copy.totalReplies = totalReplies
+        copy.sortOrder = sortOrder
+    }
+
     var time: Int = 0
     var expanded: Boolean = false
     var depth: Int = 0

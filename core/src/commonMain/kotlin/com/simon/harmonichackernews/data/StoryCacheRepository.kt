@@ -229,11 +229,14 @@ class StoryCacheRepository(
             )
         }
 
+        val previousEntries = metadata.getStringSet(StoryCacheKeys.INDEX)
+        val retainedIds = HashSet<Int>(previousEntries.size)
         val update = StoryCacheIndex.record(
-            metadata.getStringSet(StoryCacheKeys.INDEX),
+            previousEntries,
             storyId,
             cachedAtMillis,
             maximumStories,
+            retainedIds,
         )
         metadata.update {
             putStringSet(StoryCacheKeys.INDEX, update.encodedEntries)
@@ -248,7 +251,7 @@ class StoryCacheRepository(
                 remove(StoryCacheKeys.articleOriginVersionKey(evictedStoryId))
             }
         }
-        indexedStoryIdsSnapshot = StoryCacheIndex.storyIds(update.encodedEntries)
+        indexedStoryIdsSnapshot = retainedIds
         update.evictedStoryIds.forEach(::removeFiles)
         if (storyId in indexedStoryIdsSnapshot.orEmpty()) {
             parsedSummary?.preparedThread?.let { prepared ->

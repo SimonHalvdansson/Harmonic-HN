@@ -20,46 +20,63 @@ object StoryCacheIndex {
         storyId: Int,
         cachedAtMillis: Long,
         maximumEntries: Int,
+    ): StoryCacheIndexUpdate = record(encodedEntries, storyId, cachedAtMillis, maximumEntries, null)
+
+    private class IndexedValue(val timestamp: Long, val encoded: String)
+
+    private val oldestFirst = Comparator<Map.Entry<Int, IndexedValue>> { first, second ->
+        val timeOrder = first.value.timestamp.compareTo(second.value.timestamp)
+        if (timeOrder != 0) timeOrder else first.key.compareTo(second.key)
+    }
+
+    internal fun record(
+        encodedEntries: Set<String>,
+        storyId: Int,
+        cachedAtMillis: Long,
+        maximumEntries: Int,
+        retainedIds: MutableSet<Int>?,
     ): StoryCacheIndexUpdate {
-        val validEntries = LinkedHashMap<Int, StoryCacheEntry>(encodedEntries.size)
+        val validEntries = LinkedHashMap<Int, IndexedValue>(encodedEntries.size)
         encodedEntries.forEach { value ->
-            val entry = parse(value) ?: return@forEach
-            validEntries[entry.storyId] = entry
+            parse(value) { id, time, timeStart ->
+                validEntries[id] = IndexedValue(time, normalized(value, id, time, timeStart))
+            }
         }
-        validEntries[storyId] = StoryCacheEntry(storyId, cachedAtMillis)
+        validEntries[storyId] = IndexedValue(cachedAtMillis, "$storyId-$cachedAtMillis")
         val evictionCount = validEntries.size - maximumEntries.coerceAtLeast(0)
         val evicted = if (evictionCount == 1) {
             // The normal at-capacity write needs only the oldest entry, not a sorted copy.
-            val oldest = validEntries.values.minWithOrNull(evictionOrder)!!
-            validEntries.remove(oldest.storyId)
-            listOf(oldest.storyId)
+            val oldestId = validEntries.entries.minWithOrNull(oldestFirst)!!.key
+            validEntries.remove(oldestId)
+            listOf(oldestId)
         } else if (evictionCount > 0) {
-            val ordered = validEntries.values.sortedWith(evictionOrder)
-            ArrayList<Int>(evictionCount).apply {
-                repeat(evictionCount) { index ->
-                    val entry = ordered[index]
-                    validEntries.remove(entry.storyId)
-                    add(entry.storyId)
-                }
-            }
+            val oldestIds = validEntries.entries.sortedWith(oldestFirst).take(evictionCount).map { it.key }
+            oldestIds.forEach(validEntries::remove)
+            oldestIds
         } else {
             emptyList()
         }
-        return StoryCacheIndexUpdate(validEntries.values.mapTo(linkedSetOf(), ::encode), evicted)
+        val encoded = LinkedHashSet<String>(validEntries.size)
+        for ((id, entry) in validEntries) {
+            encoded.add(entry.encoded)
+            // The new entry can have a legacy caller-supplied invalid ID or timestamp.
+            if (id > 0 && entry.timestamp >= 0) retainedIds?.add(id)
+        }
+        return StoryCacheIndexUpdate(encoded, evicted)
     }
 
     fun remove(encodedEntries: Set<String>, storyId: Int): Set<String> {
         val retained = linkedSetOf<String>()
         for (value in encodedEntries) {
-            parse(value) { id, cachedAt ->
-                if (id != storyId) retained.add("$id-$cachedAt")
+            parse(value) { id, cachedAt, timeStart ->
+                if (id != storyId) retained.add(normalized(value, id, cachedAt, timeStart))
             }
         }
         return retained
     }
 
     fun storyIds(encodedEntries: Set<String>): Set<Int> =
-        encodedEntries.mapNotNullTo(linkedSetOf()) { value -> parse(value) { id, _ -> id } }
+        encodedEntries.mapNotNullTo(linkedSetOf()) { value -> parse(value) { id, _, _ -> id } }
 
     fun entries(encodedEntries: Set<String>): List<StoryCacheEntry> =
         encodedEntries.mapNotNull(::parse)
@@ -79,10 +96,17 @@ object StoryCacheIndex {
         return recent
     }
 
-    private fun parse(value: String): StoryCacheEntry? = parse(value, ::StoryCacheEntry)
+    private fun parse(value: String): StoryCacheEntry? =
+        parse(value) { id, time, _ -> StoryCacheEntry(id, time) }
 
-    // Both callers validate the complete entry, but ID-only reads need no intermediate object.
-    private inline fun <T> parse(value: String, result: (Int, Long) -> T): T? {
+    // parse has already validated every digit. Only a plus sign or extra leading zeros
+    // distinguish an existing encoding from the one we would write.
+    private fun normalized(value: String, id: Int, time: Long, timeStart: Int): String =
+        if (value[0] in '1'..'9' && (value[timeStart] in '1'..'9' || timeStart == value.lastIndex)) value
+        else "$id-$time"
+
+    // ID-only reads validate the complete entry without an intermediate object.
+    private inline fun <T> parse(value: String, result: (Int, Long, Int) -> T): T? {
         if (value.isEmpty()) return null
 
         var index = 0
@@ -100,6 +124,7 @@ object StoryCacheIndex {
         if (idDigits == 0 || id <= 0 || index >= value.lastIndex) return null
         index++
 
+        val timeStart = index
         if (value[index] == '+') index++
 
         var time = 0L
@@ -112,10 +137,8 @@ object StoryCacheIndex {
             index++
         }
         if (timeDigits == 0) return null
-        return result(id, time)
+        return result(id, time, timeStart)
     }
-
-    private fun encode(entry: StoryCacheEntry): String = "${entry.storyId}-${entry.cachedAtMillis}"
 }
 
 object ArticleSnapshotPolicy {
