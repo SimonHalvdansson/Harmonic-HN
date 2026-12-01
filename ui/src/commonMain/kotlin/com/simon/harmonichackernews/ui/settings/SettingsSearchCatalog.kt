@@ -65,6 +65,9 @@ internal fun settingsSearchCatalog(
     page(SettingsSection.Theme, "theme dark light black amoled oled dynamic material you colors colours",
         aliases = listOf("dark mode", "light mode", "theme"))
     group(SettingsSection.Font, "", "Apply to" to "everywhere posts comments font scope menus dialogs interface")
+    group(SettingsSection.Font, "Text size",
+        "Story text size" to "stories posts font bigger smaller accessibility zoom",
+        "Comment text size" to "comments replies font bigger smaller accessibility zoom")
     page(SettingsSection.Font, "typeface typography fonts letters text size comments stories",
         aliases = listOf("font", "fonts", "typeface"))
     page(SettingsSection.PaletteTint, "image color colour vibrant muted saturation")

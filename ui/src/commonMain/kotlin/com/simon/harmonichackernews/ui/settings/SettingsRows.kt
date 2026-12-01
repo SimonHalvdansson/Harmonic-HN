@@ -74,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.simon.harmonichackernews.settings.TextPreferences
+import kotlin.math.roundToInt
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 
@@ -531,6 +533,24 @@ internal fun segmentedSettingColumns(optionCount: Int, width: Dp, fontScale: Flo
 }
 
 @Composable
+internal fun TextSizeSetting(
+    title: String,
+    offset: Int,
+    minOffset: Int = TextPreferences.MIN_TEXT_SIZE_OFFSET,
+    maxOffset: Int = TextPreferences.MAX_TEXT_SIZE_OFFSET,
+    onOffsetChanged: (Int) -> Unit,
+) {
+    SliderSetting(
+        title = title,
+        valueLabel = if (offset >= 0) "+$offset" else "$offset",
+        value = offset.toFloat(),
+        valueRange = minOffset.toFloat()..maxOffset.toFloat(),
+        steps = maxOffset - minOffset - 1,
+        onValueChange = { onOffsetChanged(it.roundToInt()) },
+    )
+}
+
+@Composable
 fun SliderSetting(
     title: String,
     valueLabel: String,
@@ -585,7 +605,7 @@ fun SliderSetting(
             value = value,
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
             enabled = enabled,
             valueRange = valueRange,
             steps = steps,

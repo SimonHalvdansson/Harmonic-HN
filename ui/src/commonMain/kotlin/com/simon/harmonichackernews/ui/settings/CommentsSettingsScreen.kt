@@ -169,18 +169,12 @@ fun CommentsSettingsScreen(
                 )
             }
             row {
-                SliderSetting(
+                TextSizeSetting(
                     title = "Text size",
-                    valueLabel = if (state.textSizeOffset >= 0) {
-                        "+${state.textSizeOffset}"
-                    } else {
-                        "${state.textSizeOffset}"
-                    },
-                    value = state.textSizeOffset.toFloat(),
-                    valueRange = state.minTextSizeOffset.toFloat()..
-                        state.maxTextSizeOffset.toFloat(),
-                    steps = state.maxTextSizeOffset - state.minTextSizeOffset - 1,
-                    onValueChange = { onTextSizeOffsetChanged(it.toInt()) },
+                    offset = state.textSizeOffset,
+                    minOffset = state.minTextSizeOffset,
+                    maxOffset = state.maxTextSizeOffset,
+                    onOffsetChanged = onTextSizeOffsetChanged,
                 )
             }
             row {

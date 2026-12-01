@@ -35,6 +35,7 @@ import com.simon.harmonichackernews.settings.AppFont
 import com.simon.harmonichackernews.settings.AppSettingsRepository
 import com.simon.harmonichackernews.settings.CommentDepthPreferences
 import com.simon.harmonichackernews.settings.StoryPreviewMode
+import com.simon.harmonichackernews.settings.TextPreferences
 import com.simon.harmonichackernews.ui.content.CommentRow
 import com.simon.harmonichackernews.ui.content.CommentRowModel
 import com.simon.harmonichackernews.ui.content.CommentRowStyle
@@ -58,6 +59,7 @@ private val FontPreviewComment = CommentRowModel(
 @Composable
 fun FontSettingsRoute(repository: AppSettingsRepository, onBack: () -> Unit) {
     val settings by repository.updates.collectAsStateWithLifecycle(initialValue = repository.snapshot())
+    val storiesPresenter = remember(repository) { StoriesSettingsPresenter(repository) }
     val commentsPresenter = remember(repository) { CommentsSettingsPresenter(repository) }
     FontSettingsScreen(
         selectedFont = settings.story.fontChoice,
@@ -73,6 +75,8 @@ fun FontSettingsRoute(repository: AppSettingsRepository, onBack: () -> Unit) {
             ),
         ),
         commentStyle = commentsPresenter.state(settings).toPreviewCommentRowStyle(),
+        onStorySizeChanged = storiesPresenter::setTextSizeOffset,
+        onCommentSizeChanged = commentsPresenter::setTextSizeOffset,
         onFontSelected = repository::setFont,
         onBack = onBack,
     )
@@ -85,6 +89,8 @@ fun FontSettingsScreen(
     onApplyEverywhereChanged: (Boolean) -> Unit,
     storyStyle: StoryRowStyle,
     commentStyle: CommentRowStyle,
+    onStorySizeChanged: (Int) -> Unit,
+    onCommentSizeChanged: (Int) -> Unit,
     onFontSelected: (AppFont) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -135,6 +141,22 @@ fun FontSettingsScreen(
                     optionWeights = mapOf(false to 1.5f, true to 1f),
                     selected = applyEverywhere,
                     onSelected = onApplyEverywhereChanged,
+                )
+            }
+        }
+        settingsCategory("Text size") {
+            row {
+                TextSizeSetting(
+                    title = "Story text size",
+                    offset = TextPreferences.storyTextSizeOffset(storyStyle.textSize),
+                    onOffsetChanged = onStorySizeChanged,
+                )
+            }
+            row {
+                TextSizeSetting(
+                    title = "Comment text size",
+                    offset = TextPreferences.commentTextSizeOffset(commentStyle.textSize),
+                    onOffsetChanged = onCommentSizeChanged,
                 )
             }
         }

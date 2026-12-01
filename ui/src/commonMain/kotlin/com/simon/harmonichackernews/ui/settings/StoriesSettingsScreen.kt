@@ -148,14 +148,12 @@ fun StoriesSettingsScreen(
                 )
             }
             row {
-                SliderSetting(
+                TextSizeSetting(
                     title = "Text size",
-                    valueLabel = formatOffset(state.textSizeOffset),
-                    value = state.textSizeOffset.toFloat(),
-                    valueRange = state.minTextSizeOffset.toFloat()..
-                        state.maxTextSizeOffset.toFloat(),
-                    steps = state.maxTextSizeOffset - state.minTextSizeOffset - 1,
-                    onValueChange = { onTextSizeOffsetChanged(it.toInt()) },
+                    offset = state.textSizeOffset,
+                    minOffset = state.minTextSizeOffset,
+                    maxOffset = state.maxTextSizeOffset,
+                    onOffsetChanged = onTextSizeOffsetChanged,
                 )
             }
             row {
@@ -356,5 +354,3 @@ private fun BooleanRow(
     enabled = enabled,
     onCheckedChange = { onChanged(setting, it) },
 )
-
-private fun formatOffset(offset: Int): String = if (offset >= 0) "+$offset" else "$offset"
