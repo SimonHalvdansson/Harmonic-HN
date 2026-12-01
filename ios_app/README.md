@@ -82,8 +82,8 @@ does not mean the feature is enabled on iOS. When reviewing iOS capabilities or 
 trace the host configuration through the shared settings and runtime guards.
 
 Local summaries support Apple Intelligence and downloadable Gemma, LFM3, Ministral, Nemotron, and Qwen
-LiteRT-LM models. The local Swift package in `LiteRTLM/` pins Google's official iOS XCFramework and checksum, avoiding the
-multi-platform repository's large binary history. Inference runs on a serial CPU worker on both
+LiteRT-LM models. Xcode resolves Google's LiteRT-LM Swift package at the revision recorded in
+`Package.resolved`. Dependabot checks for Swift package updates monthly. Inference runs on a serial CPU worker on both
 devices and arm64 simulators, with streamed progress and cancellation. Model downloads use an
 app-wide background `URLSession`, reconnect to existing transfers on launch, and install completed
 files even when no scene is open. Retry uses saved OS resume data when available; existing foreground

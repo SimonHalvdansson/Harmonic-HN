@@ -585,12 +585,17 @@
 		};
 		C90000000000000000000001 = {isa = XCConfigurationList; buildConfigurations = (CC0000000000000000000001, CC0000000000000000000002); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
-/* Begin XCLocalSwiftPackageReference section */
+/* Begin XCRemoteSwiftPackageReference section */
 		AC0000000000000000000001 /* LiteRT-LM */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = LiteRTLM;
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google-ai-edge/LiteRT-LM.git";
+			requirement = {
+				kind = versionRange;
+				minimumVersion = 0.20.0;
+				maximumVersion = 2.0.0;
+			};
 		};
-/* End XCLocalSwiftPackageReference section */
+/* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		AC0000000000000000000002 /* LiteRTLM */ = {

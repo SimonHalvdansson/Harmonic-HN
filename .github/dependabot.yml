@@ -29,3 +29,12 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  - package-ecosystem: "swift"
+    directory: "/ios_app"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+      time: "03:00"
+    commit-message:
+      prefix: "chore(swift):"
