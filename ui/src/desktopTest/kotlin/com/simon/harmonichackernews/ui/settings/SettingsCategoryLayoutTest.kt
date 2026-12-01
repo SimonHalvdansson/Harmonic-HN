@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -21,7 +22,7 @@ import com.simon.harmonichackernews.ui.theme.HarmonicThemeCatalog
 import com.simon.harmonichackernews.ui.theme.pageBackground
 import javax.swing.SwingUtilities
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -56,7 +57,28 @@ class SettingsCategoryLayoutTest {
                 }
             } finally { scene.close() }
         }
-        assertContentEquals(render(false), render(true))
+        val eager = render(false)
+        val lazy = render(true)
+        // Clipping the lazy row and painting the eager divider can round an antialiased
+        // edge pixel one color level apart.
+        for (i in eager.indices) {
+            if (eager[i] == lazy[i]) continue
+            for (shift in listOf(0, 8, 16, 24)) {
+                val delta = (eager[i] ushr shift and 255) - (lazy[i] ushr shift and 255)
+                assertTrue(abs(delta) <= 1, "Different row pixels at (${i % 360}, ${i / 360})")
+            }
+        }
+        fun pixel(x: Int, y: Int) = eager[y * 360 + x]
+        val white = Color.White.toArgb()
+        val top = (0 until 300).first { pixel(180, it) == white }
+        val left = (0..180).first { pixel(it, top + 30) == white }
+        // The two 60dp rows curve away from the edge on both sides of the 2dp join.
+        for (y in listOf(top + 59, top + 62)) {
+            assertEquals(pixel(0, y), pixel(left, y))
+            assertEquals(white, pixel(left + 4, y))
+        }
+        assertEquals(pixel(0, top + 60), pixel(180, top + 60))
+        assertEquals(pixel(0, top + 61), pixel(180, top + 61))
     }
 
     @Test

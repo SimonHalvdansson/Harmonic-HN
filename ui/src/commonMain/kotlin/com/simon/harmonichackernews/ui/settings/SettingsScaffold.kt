@@ -484,18 +484,16 @@ internal fun LazyListScope.settingsCategory(
     }
     rows.forEachIndexed { index, row ->
         item(key = row.key ?: "settings-category-$title-$index", contentType = "settings-category-row") {
-            val radius = HarmonicDimens.settings_list_segment_corner_radius
+            val outerRadius = HarmonicDimens.settings_list_segment_corner_radius
+            val innerRadius = HarmonicDimens.settings_list_segment_inner_corner_radius
+            val topRadius = if (index == 0) outerRadius else innerRadius
+            val bottomRadius = if (index == rows.lastIndex) outerRadius else innerRadius
             Column(
                 itemModifier().fillMaxWidth()
                     .padding(horizontal = HarmonicDimens.settings_list_segment_horizontal_margin)
-                    .clip(RoundedCornerShape(
-                        topStart = if (index == 0) radius else 0.dp,
-                        topEnd = if (index == 0) radius else 0.dp,
-                        bottomStart = if (index == rows.lastIndex) radius else 0.dp,
-                        bottomEnd = if (index == rows.lastIndex) radius else 0.dp,
-                    )),
+                    .padding(top = if (index == 0) 0.dp else HarmonicDimens.settings_list_segment_internal_gap)
+                    .clip(RoundedCornerShape(topRadius, topRadius, bottomRadius, bottomRadius)),
             ) {
-                if (index > 0) SettingsDivider()
                 row.content()
             }
         }

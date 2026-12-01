@@ -58,5 +58,6 @@ object HarmonicDimens {
     val settings_list_segment_bottom_margin = 12.dp
     val settings_list_segment_corner_radius = 24.dp
     val settings_list_segment_horizontal_margin = 16.dp
-    val settings_list_segment_internal_gap = 1.dp
+    val settings_list_segment_inner_corner_radius = 4.dp
+    val settings_list_segment_internal_gap = 2.dp
 }

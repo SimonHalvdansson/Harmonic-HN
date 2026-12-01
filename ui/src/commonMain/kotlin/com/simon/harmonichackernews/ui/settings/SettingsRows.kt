@@ -55,7 +55,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.painter.Painter
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -67,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 
@@ -316,11 +323,26 @@ fun SwitchSettingRow(
 
 @Composable
 fun SettingsDivider() {
+    val colors = HarmonicTheme.colors
     Spacer(
         modifier = Modifier
             .fillMaxWidth()
             .height(HarmonicDimens.settings_list_segment_internal_gap)
-            .themeBackground { pageBackground },
+            // Eager groups can contain nested and animated rows. Draw the join above both
+            // neighbors so their backgrounds and pressed states follow the same contour.
+            .zIndex(1f)
+            .drawWithCache {
+                val r = HarmonicDimens.settings_list_segment_inner_corner_radius.toPx()
+                val w = size.width
+                val h = size.height
+                val band = Path().apply { addRect(Rect(0f, -r, w, h + r)) }
+                val rows = Path().apply {
+                    addRoundRect(RoundRect(Rect(0f, -2 * r, w, 0f), CornerRadius(r)))
+                    addRoundRect(RoundRect(Rect(0f, h, w, h + 2 * r), CornerRadius(r)))
+                }
+                val join = Path.combine(PathOperation.Difference, band, rows)
+                onDrawBehind { drawPath(join, colors.pageBackground) }
+            },
     )
 }
 
