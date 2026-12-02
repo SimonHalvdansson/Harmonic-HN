@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
-import com.simon.harmonichackernews.settings.StoriesHeaderPill
 import com.simon.harmonichackernews.settings.UserAvatarOptions
 import com.simon.harmonichackernews.settings.UserAvatarStyle
 import com.simon.harmonichackernews.settings.UserTagColor
@@ -88,14 +87,15 @@ class ConstrainedIdentitySettingsTest {
     @Test
     fun segmentedChoicesWrapWithoutClippingTextOrShrinkingTouchTargets() = SwingUtilities.invokeAndWait {
         for (width in listOf(208, 280, 480)) for (scale in listOf(1f, 1.5f, 2f)) {
-            val selected = mutableStateOf(StoriesHeaderPill.SECONDARY)
+            val choicesByName = listOf("Oldest", "Newest", "Reply count", "Default")
+            val selected = mutableStateOf(choicesByName.first())
             val harness = Harness(width, 1_600, scale, false) {
                 Column {
                     SegmentedSetting(
-                        title = "Header pill",
-                        options = StoriesHeaderPill.entries.map { it to it.label },
+                        title = "Comment sorting",
+                        options = choicesByName.map { it to it },
                         selected = selected.value,
-                        optionWeights = mapOf(StoriesHeaderPill.OFF to .65f, StoriesHeaderPill.SECONDARY to 1.2f),
+                        optionWeights = mapOf("Reply count" to 1.3f),
                         onSelected = { selected.value = it },
                     )
                     SurfaceEffectSelector(com.simon.harmonichackernews.settings.SurfaceEffectMode.Solid) {}
@@ -108,16 +108,16 @@ class ConstrainedIdentitySettingsTest {
                 }
                 assertEquals(7, choices.size)
                 choices.forEach(harness::assertTouchTarget)
-                for (label in StoriesHeaderPill.entries.map { it.label } + listOf("Solid", "Blur", "Glass")) {
+                for (label in choicesByName + listOf("Solid", "Blur", "Glass")) {
                     val layouts = harness.layouts(label)
                     assertTrue(layouts.isNotEmpty(), "$label must provide its text layout")
                     layouts.forEach { assertTextContentFits(it, "$label at $width dp / $scale×") }
                 }
-                StoriesHeaderPill.entries.forEach { pill ->
-                    val option = harness.action(pill.label)
+                choicesByName.forEach { name ->
+                    val option = harness.action(name)
                     assertTrue(option.config[SemanticsActions.OnClick].action!!.invoke())
                     harness.frames()
-                    assertEquals(pill, selected.value)
+                    assertEquals(name, selected.value)
                 }
                 harness.evidence("segmented-$width-${scale}x")
             } finally { harness.close() }

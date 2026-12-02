@@ -10,6 +10,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,20 +36,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.StoryTypeMenuPolicy
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_horizontal_split
-import com.simon.harmonichackernews.resources.ic_layers
 import com.simon.harmonichackernews.resources.ic_more_vert
 import com.simon.harmonichackernews.resources.settings_section_stories_header
 import com.simon.harmonichackernews.settings.AppSettingsRepository
 import com.simon.harmonichackernews.settings.AppearanceBooleanPreference
 import com.simon.harmonichackernews.settings.StoryListSelector
-import com.simon.harmonichackernews.settings.StoriesHeaderPill
 import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.ui.content.SettingsStoryPreviewModel
 import com.simon.harmonichackernews.ui.content.StoryRow
@@ -59,7 +59,6 @@ import com.simon.harmonichackernews.ui.stories.StoryTypeChips
 import com.simon.harmonichackernews.ui.stories.frontpageHeaderBottomSpacing
 import com.simon.harmonichackernews.ui.stories.frontpageHeaderIdleStatusSpacing
 import com.simon.harmonichackernews.ui.stories.frontpageHeaderTopSpacing
-import com.simon.harmonichackernews.ui.stories.storiesHeaderIconColor
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -71,8 +70,6 @@ fun StoriesHeaderSettingsRoute(repository: AppSettingsRepository, onBack: () -> 
         frontpages = StoryTypeMenuPolicy.frontpages(settings.story.additionalFrontpages, settings.story.frontpageOrder),
         onSelectorChanged = repository::setStoryListSelector,
         onCompactHeaderChanged = { repository.setAppearanceBoolean(AppearanceBooleanPreference.COMPACT_HEADER, it) },
-        onHeaderPillChanged = repository::setStoriesHeaderPill,
-        onPillElevationChanged = { repository.setStoryBoolean(com.simon.harmonichackernews.settings.StoryBooleanPreference.HEADER_PILL_ELEVATION, it) },
         onBack = onBack,
     )
 }
@@ -84,8 +81,6 @@ internal fun StoriesHeaderSettingsScreen(
     onSelectorChanged: (StoryListSelector) -> Unit,
     onCompactHeaderChanged: (Boolean) -> Unit,
     onBack: () -> Unit,
-    onHeaderPillChanged: (StoriesHeaderPill) -> Unit = {},
-    onPillElevationChanged: (Boolean) -> Unit = {},
 ) {
     SettingsPage(
         title = stringResource(Res.string.settings_section_stories_header),
@@ -110,22 +105,6 @@ internal fun StoriesHeaderSettingsScreen(
                     checked = settings.compactHeader,
                     onCheckedChange = onCompactHeaderChanged,
                 )
-                SettingsDivider()
-                SegmentedSetting(
-                    title = "Header pill",
-                    options = StoriesHeaderPill.entries.map { it to it.label },
-                    optionWeights = mapOf(StoriesHeaderPill.OFF to .65f, StoriesHeaderPill.SECONDARY to 1.2f),
-                    selected = settings.headerPill,
-                    onSelected = onHeaderPillChanged,
-                )
-                SettingsDivider()
-                SwitchSettingRow(
-                    title = "Pill elevation",
-                    icon = Res.drawable.ic_layers,
-                    enabled = settings.headerPill != StoriesHeaderPill.OFF,
-                    checked = settings.headerPillElevation,
-                    onCheckedChange = onPillElevationChanged,
-                )
             }
         }
     }
@@ -137,21 +116,20 @@ private fun StoriesHeaderPreview(settings: StoryDisplaySettings, frontpages: Lis
     val selectedIndex = frontpages.indexOfFirst { it.name == selectedName }.coerceAtLeast(0)
     val select: (Int) -> Unit = { frontpages.getOrNull(it)?.let { type -> selectedName = type.name } }
     Column {
-        Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+                .testTag("stories-header-preview-top-edge").padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            HorizontalDivider(Modifier.width(28.dp), color = MaterialTheme.colorScheme.outlineVariant)
             Text(
-                "Top of screen",
+                "Status bar",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = 11.sp,
             )
+            HorizontalDivider(Modifier.width(28.dp), color = MaterialTheme.colorScheme.outlineVariant)
         }
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth().testTag("stories-header-preview-top-edge"),
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
         Layout(
             modifier = Modifier.fillMaxWidth().testTag("stories-header-preview"),
             content = {
@@ -159,8 +137,7 @@ private fun StoriesHeaderPreview(settings: StoryDisplaySettings, frontpages: Lis
                 // Its independent menu state cannot dismiss the live preview's dropdown.
                 Box {
                     StoriesHeaderPreviewContent(
-                        settings.copy(listSelector = StoryListSelector.CHIPS, compactHeader = false,
-                            headerPill = StoriesHeaderPill.PRIMARY),
+                        settings.copy(listSelector = StoryListSelector.CHIPS, compactHeader = false),
                         frontpages, selectedIndex, {}, animateChanges = false,
                     )
                 }
@@ -213,11 +190,11 @@ private fun StoriesHeaderPreviewContent(
             selectedTypeIndex = selectedIndex,
             menus = menus,
             onTypeSelected = onSelected,
-            modifier = Modifier.padding(horizontal = com.simon.harmonichackernews.ui.stories.storiesHeaderSideInset(settings)),
+            modifier = Modifier.padding(horizontal = 16.dp),
             moreMenu = { _, _ ->
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Icon(painterResource(Res.drawable.ic_more_vert), null,
-                        tint = storiesHeaderIconColor())
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
         )

@@ -24,7 +24,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,7 +35,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,7 +70,6 @@ import com.simon.harmonichackernews.ui.common.HarmonicTooltip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -90,10 +87,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -110,7 +105,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.settings.StoryListSelector
-import com.simon.harmonichackernews.settings.StoriesHeaderPill
 import com.simon.harmonichackernews.presentation.SavedItemFilter
 import com.simon.harmonichackernews.presentation.StoriesMenuAction
 import com.simon.harmonichackernews.ui.content.HarmonicDropdownMenu
@@ -143,33 +137,6 @@ internal inline fun calculateStoriesHeaderCollapsePx(
 internal val LocalStoriesSearchInHeader = staticCompositionLocalOf { true }
 internal val LocalStoriesMoreMenuInHeader = staticCompositionLocalOf { true }
 internal val LocalStoriesHeaderMenus = staticCompositionLocalOf<StoriesHeaderMenus?> { null }
-private val LocalStoriesHeaderIconColor = staticCompositionLocalOf<Color?> { null }
-
-@Composable
-internal fun storiesHeaderIconColor(): Color =
-    LocalStoriesHeaderIconColor.current ?: MaterialTheme.colorScheme.onSurfaceVariant
-
-@Composable
-internal fun storiesHeaderSideInset(settings: com.simon.harmonichackernews.presentation.StoryDisplaySettings): androidx.compose.ui.unit.Dp {
-    val inset by animateDpAsState(
-        if (settings.headerPill == StoriesHeaderPill.OFF) 16.dp
-        else if (settings.hasBackground || settings.tintCardsFromImages) 12.dp else 8.dp,
-        contentTween(), label = "Header pill outer margin",
-    )
-    return inset
-}
-
-@Composable
-private fun storiesHeaderPillColors(pill: StoriesHeaderPill): Pair<Color, Color> {
-    val colors = MaterialTheme.colorScheme
-    return when (pill) {
-        StoriesHeaderPill.OFF -> colors.surface.copy(alpha = 0f) to colors.onSurface
-        StoriesHeaderPill.PRIMARY -> colors.primary to colors.onPrimary
-        StoriesHeaderPill.SECONDARY -> colors.secondary to colors.onSecondary
-        StoriesHeaderPill.TERTIARY -> colors.tertiary to colors.onTertiary
-    }
-}
-
 internal class StoriesHeaderMenus {
     var typesExpanded by mutableStateOf(false)
     var moreExpanded by mutableStateOf(false)
@@ -251,7 +218,7 @@ internal fun StoriesHeader(
     val startInset = with(density) { controller.presentation.contentInsetStartPx.toDp() }
     val topSpacing = frontpageHeaderTopSpacing(settings.compactHeader)
     var controlsHeight by remember {
-        mutableStateOf(if (settings.headerPill == StoriesHeaderPill.OFF) 56.dp else 68.dp)
+        mutableStateOf(56.dp)
     }
     val reveal = animateFloatAsState(if (revealControls) 1f else 0f, tween(150), label = "Feed controls")
     val background = MaterialTheme.colorScheme.pageBackground
@@ -288,7 +255,7 @@ internal fun StoriesHeader(
                 MainHeader(
                     controller, onTypeSelected, showRefreshMenuItem, showWelcomeHint, onDismissWelcomeHint,
                     modifier = Modifier.padding(
-                        start = startInset + storiesHeaderSideInset(settings), end = storiesHeaderSideInset(settings),
+                        start = startInset + 16.dp, end = 16.dp,
                     ).onSizeChanged { controlsHeight = with(density) { it.height.toDp() } },
                     forceDropdown = revealControls,
                 )
@@ -637,206 +604,149 @@ internal fun FrontpageHeaderControls(
     val searchInHeader = LocalStoriesSearchInHeader.current
     val moreInHeader = LocalStoriesMoreMenuInHeader.current
     val textMeasurer = rememberTextMeasurer()
-    val pillColors = storiesHeaderPillColors(settings.headerPill)
-    // Retain the last opaque hue when switching off; only opacity should fade to zero.
-    var lastPill by remember { mutableStateOf(settings.headerPill.takeUnless { it == StoriesHeaderPill.OFF } ?: StoriesHeaderPill.PRIMARY) }
-    if (settings.headerPill != StoriesHeaderPill.OFF) lastPill = settings.headerPill
-    val opaqueColor by animateColorAsState(storiesHeaderPillColors(lastPill).first, contentTween(), label = "Header pill hue")
-    val pillAlpha by animateFloatAsState(if (settings.headerPill == StoriesHeaderPill.OFF) 0f else 1f,
-        contentTween(), label = "Header pill opacity")
-    val textColor by animateColorAsState(pillColors.second, contentTween(), label = "Header pill text")
-    val iconColor by animateColorAsState(
-        if (settings.headerPill == StoriesHeaderPill.OFF) MaterialTheme.colorScheme.onSurfaceVariant
-        else pillColors.second,
-        contentTween(), label = "Header pill icons",
-    )
-    val pillInset by animateDpAsState(
-        if (settings.headerPill == StoriesHeaderPill.OFF) 0.dp else 12.dp,
-        contentTween(), label = "Header pill padding",
-    )
-    val pillVerticalInset by animateDpAsState(
-        if (settings.headerPill == StoriesHeaderPill.OFF) 0.dp else 6.dp,
-        contentTween(), label = "Header pill vertical padding",
-    )
-    val titleScale by animateFloatAsState(
-        if (settings.headerPill == StoriesHeaderPill.OFF) 1f else .8f,
-        contentTween(), label = "Header pill title size",
-    )
-    val pillElevation by animateDpAsState(
-        if (settings.headerPill != StoriesHeaderPill.OFF && settings.headerPillElevation) 10.dp else 0.dp,
-        contentTween(), label = "Header pill elevation",
-    )
-    Box(
-        modifier.fillMaxWidth().height(56.dp + pillVerticalInset * 2)
-            .testTag("stories-header-controls"),
-    ) {
-        // Fade the opaque surface and its shadow as one layer. Fading only the fill lets
-        // the shadow show through it and creates a dark flash while switching off.
-        Box(
-            Modifier.matchParentSize()
-                // Alpha layers clip to their bounds; reserve room for the shadow while fading.
-                .layout { measurable, constraints ->
-                    val outset = 24.dp.roundToPx()
-                    val surface = measurable.measure(constraints.offset(outset * 2, outset * 2))
-                    layout(surface.width - outset * 2, surface.height - outset * 2) {
-                        surface.place(-outset, -outset)
-                    }
-                }
-                .graphicsLayer { alpha = pillAlpha }
-                .padding(24.dp)
-                .shadow(pillElevation, RoundedCornerShape(50), clip = false)
-                .background(opaqueColor, RoundedCornerShape(50)),
+    val iconColor = MaterialTheme.colorScheme.onSurfaceVariant
+    BoxWithConstraints(modifier.fillMaxWidth().height(56.dp).testTag("stories-header-controls")) {
+        val preferredSize = typography.storiesDropdownSelectedSize
+        val minimumSize = preferredSize * 0.65f
+        val titleWidth = with(density) {
+            textMeasurer.measure(
+                title,
+                TextStyle(
+                    fontFamily = typography.family,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = preferredSize.dp.toSp(),
+                    letterSpacing = 0.sp,
+                ),
+                softWrap = false,
+            ).size.width.toDp().value
+        }
+        // Leave a pixel-rounding margin, and use the same tracking for measuring and drawing.
+        val showRefreshButton = showRefreshMenuItem &&
+            maxWidth.value >= titleWidth + 24f + 32f +
+                (1 + (if (searchInHeader) 1 else 0) + (if (moreInHeader) 1 else 0)) * 48f
+        val sizing = storyHeaderSizing(
+            maxWidth.value - (if (showRefreshButton) 48f else 0f),
+            titleWidth + 1f,
+            minimumSize / preferredSize,
+            searchInHeader = searchInHeader,
+            moreInHeader = moreInHeader,
         )
-        BoxWithConstraints(
-            Modifier.fillMaxSize()
-                // The hidden pill must not clip the dropdown's own rounded ripple.
-                .then(if (pillAlpha > 0f) Modifier.clip(RoundedCornerShape(50)) else Modifier)
-                .padding(horizontal = pillInset, vertical = pillVerticalInset),
-        ) {
-            val preferredSize = typography.storiesDropdownSelectedSize * titleScale
-            val minimumSize = preferredSize * 0.65f
-            val titleWidth = with(density) {
-                textMeasurer.measure(
-                    title,
-                    TextStyle(
-                        fontFamily = typography.family,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = preferredSize.dp.toSp(),
-                        letterSpacing = 0.sp,
-                    ),
-                    softWrap = false,
-                ).size.width.toDp().value
-            }
-            // Leave a pixel-rounding margin, and use the same tracking for measuring and drawing.
-            val showRefreshButton = showRefreshMenuItem &&
-                maxWidth.value >= titleWidth + 24f + 32f +
-                    (1 + (if (searchInHeader) 1 else 0) + (if (moreInHeader) 1 else 0)) * 48f
-            val sizing = storyHeaderSizing(
-                maxWidth.value - (if (showRefreshButton) 48f else 0f),
-                titleWidth + 1f,
-                minimumSize / preferredSize,
-                searchInHeader = searchInHeader,
-                moreInHeader = moreInHeader,
-            )
-            CompositionLocalProvider(LocalStoriesHeaderIconColor provides iconColor) {
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        Row(
-                            modifier = Modifier
-                                // Grow the hit/ripple bounds around the existing text origin.
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                .offset(x = (-4).dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .then(
-                                    if (useDropdown) Modifier.combinedClickable(
-                                        role = androidx.compose.ui.semantics.Role.Button,
-                                        onClickLabel = "Choose story list",
-                                        onClick = { menus.typesExpanded = true },
-                                        onLongClick = null,
-                                    ) else Modifier,
-                                )
-                                .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AnimatedContent(
-                                targetState = title to selectedTypeIndex,
-                                contentKey = { it.first },
-                                modifier = Modifier.weight(1f, fill = false),
-                                contentAlignment = Alignment.CenterStart,
-                                transitionSpec = {
-                                    val direction = when {
-                                        targetState.second > initialState.second -> 1
-                                        targetState.second < initialState.second -> -1
-                                        else -> 0
-                                    }
-                                    val travel = with(density) { 8.dp.roundToPx() } * direction
-                                    val enter = fadeIn(tween(120, delayMillis = 310, easing = LinearEasing)) +
-                                        slideInVertically(
-                                            tween(120, delayMillis = 310, easing = FastOutSlowInEasing),
-                                            initialOffsetY = { travel },
-                                        )
-                                    val exit = fadeOut(tween(90, easing = LinearEasing)) +
-                                        slideOutVertically(
-                                            tween(90, easing = FastOutSlowInEasing),
-                                            targetOffsetY = { -travel },
-                                        )
-                                    (enter togetherWith exit)
-                                        .using(SizeTransform(clip = false) { _, _ ->
-                                            tween(220, delayMillis = 90, easing = FastOutSlowInEasing)
-                                        })
-                                },
-                                label = "story section title",
-                            ) { (visibleTitle, _) ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = visibleTitle,
-                                        color = textColor,
-                                        fontFamily = typography.family,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = with(density) {
-                                            (preferredSize * sizing.textScale).dp.toSp()
-                                        },
-                                        letterSpacing = 0.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false).semantics { heading() },
-                                    )
-                                    Spacer(Modifier.width(sizing.arrowGap.dp))
-                                }
-                            }
-                            AnimatedVisibility(
-                                visible = useDropdown,
-                                enter = fadeIn(tween(160, easing = LinearEasing)),
-                                exit = fadeOut(tween(160, easing = LinearEasing)),
-                            ) {
-                                Icon(
-                                    painterResource(Res.drawable.ic_keyboard_arrow_down),
-                                    contentDescription = "Choose story list",
-                                    modifier = Modifier.size(24.dp),
-                                    tint = iconColor,
-                                )
-                            }
-                        }
-                        StoryTypeDropdownMenu(
-                            expanded = useDropdown && menus.typesExpanded,
-                            onDismiss = { menus.typesExpanded = false },
-                            types = typeLabels.map(StoryType::fromLabel),
-                            selectedType = typeLabels.getOrNull(selectedTypeIndex)?.let(StoryType::fromLabel),
-                            fontFamily = typography.family,
-                            fontSize = typography.storiesDropdownItemSize.sp,
-                            onSelected = { type ->
-                                menus.typesExpanded = false
-                                onTypeSelected(typeLabels.indexOf(type.label))
-                            },
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier
+                        // Grow the hit/ripple bounds around the existing text origin.
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .offset(x = (-4).dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .then(
+                            if (useDropdown) Modifier.combinedClickable(
+                                role = androidx.compose.ui.semantics.Role.Button,
+                                onClickLabel = "Choose story list",
+                                onClick = { menus.typesExpanded = true },
+                                onLongClick = null,
+                            ) else Modifier,
                         )
-                    }
-                    if (searchInHeader && !sizing.searchInMenu) HarmonicTooltip("Search") {
-                        IconButton(
-                            onClick = onSearch,
-                        ) {
-                            Icon(
-                                painterResource(Res.drawable.ic_search),
-                                "Search",
-                                tint = iconColor,
+                        .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AnimatedContent(
+                        targetState = title to selectedTypeIndex,
+                        contentKey = { it.first },
+                        modifier = Modifier.weight(1f, fill = false),
+                        contentAlignment = Alignment.CenterStart,
+                        transitionSpec = {
+                            val direction = when {
+                                targetState.second > initialState.second -> 1
+                                targetState.second < initialState.second -> -1
+                                else -> 0
+                            }
+                            val travel = with(density) { 8.dp.roundToPx() } * direction
+                            val enter = fadeIn(tween(120, delayMillis = 310, easing = LinearEasing)) +
+                                slideInVertically(
+                                    tween(120, delayMillis = 310, easing = FastOutSlowInEasing),
+                                    initialOffsetY = { travel },
+                                )
+                            val exit = fadeOut(tween(90, easing = LinearEasing)) +
+                                slideOutVertically(
+                                    tween(90, easing = FastOutSlowInEasing),
+                                    targetOffsetY = { -travel },
+                                )
+                            (enter togetherWith exit)
+                                .using(SizeTransform(clip = false) { _, _ ->
+                                    tween(220, delayMillis = 90, easing = FastOutSlowInEasing)
+                                })
+                        },
+                        label = "story section title",
+                    ) { (visibleTitle, _) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = visibleTitle,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontFamily = typography.family,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = with(density) {
+                                    (preferredSize * sizing.textScale).dp.toSp()
+                                },
+                                letterSpacing = 0.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                             )
+                            Spacer(Modifier.width(sizing.arrowGap.dp))
                         }
                     }
                     AnimatedVisibility(
-                        visible = showRefreshButton,
-                        enter = expandHorizontally(tween(200), expandFrom = Alignment.End) + fadeIn(tween(150)),
-                        exit = shrinkHorizontally(tween(200), shrinkTowards = Alignment.End) + fadeOut(tween(100)),
+                        visible = useDropdown,
+                        enter = fadeIn(tween(160, easing = LinearEasing)),
+                        exit = fadeOut(tween(160, easing = LinearEasing)),
                     ) {
-                        HarmonicTooltip("Refresh") {
-                            IconButton(onClick = onRefresh, enabled = !refreshing) {
-                                Icon(painterResource(Res.drawable.ic_refresh), "Refresh",
-                                    tint = iconColor)
-                            }
-                        }
-                    }
-                    if (moreInHeader) {
-                        moreMenu(showRefreshMenuItem && !showRefreshButton, searchInHeader && sizing.searchInMenu)
+                        Icon(
+                            painterResource(Res.drawable.ic_keyboard_arrow_down),
+                            contentDescription = "Choose story list",
+                            modifier = Modifier.size(24.dp),
+                            tint = iconColor,
+                        )
                     }
                 }
+                StoryTypeDropdownMenu(
+                    expanded = useDropdown && menus.typesExpanded,
+                    onDismiss = { menus.typesExpanded = false },
+                    types = typeLabels.map(StoryType::fromLabel),
+                    selectedType = typeLabels.getOrNull(selectedTypeIndex)?.let(StoryType::fromLabel),
+                    fontFamily = typography.family,
+                    fontSize = typography.storiesDropdownItemSize.sp,
+                    onSelected = { type ->
+                        menus.typesExpanded = false
+                        onTypeSelected(typeLabels.indexOf(type.label))
+                    },
+                )
+            }
+            if (searchInHeader && !sizing.searchInMenu) HarmonicTooltip("Search") {
+                IconButton(
+                    onClick = onSearch,
+                ) {
+                    Icon(
+                        painterResource(Res.drawable.ic_search),
+                        "Search",
+                        tint = iconColor,
+                    )
+                }
+            }
+            AnimatedVisibility(
+                visible = showRefreshButton,
+                enter = expandHorizontally(tween(200), expandFrom = Alignment.End) + fadeIn(tween(150)),
+                exit = shrinkHorizontally(tween(200), shrinkTowards = Alignment.End) + fadeOut(tween(100)),
+            ) {
+                HarmonicTooltip("Refresh") {
+                    IconButton(onClick = onRefresh, enabled = !refreshing) {
+                        Icon(painterResource(Res.drawable.ic_refresh), "Refresh",
+                            tint = iconColor)
+                    }
+                }
+            }
+            if (moreInHeader) {
+                moreMenu(showRefreshMenuItem && !showRefreshButton, searchInHeader && sizing.searchInMenu)
             }
         }
     }
@@ -873,7 +783,7 @@ internal fun StoriesMoreMenuControl(
                 Icon(
                     painterResource(Res.drawable.ic_more_vert),
                     "More options",
-                    tint = storiesHeaderIconColor(),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

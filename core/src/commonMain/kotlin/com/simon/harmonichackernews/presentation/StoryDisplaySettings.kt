@@ -4,7 +4,6 @@ import com.simon.harmonichackernews.settings.StoryReadBehavior
 import com.simon.harmonichackernews.settings.DisplayStyle
 import com.simon.harmonichackernews.settings.StoryPreferences
 import com.simon.harmonichackernews.settings.StoryListSelector
-import com.simon.harmonichackernews.settings.StoriesHeaderPill
 import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.settings.TextPreferences
 
@@ -33,8 +32,6 @@ data class StoryDisplaySettings(
     val font: String,
     val commentTextSize: Float,
     val listSelector: StoryListSelector = StoryListSelector.DROPDOWN,
-    val headerPill: StoriesHeaderPill = StoriesHeaderPill.OFF,
-    val headerPillElevation: Boolean = true,
     val markScrolledPostsRead: Boolean = false,
     val showDividers: Boolean = false,
     val spacing: Int = com.simon.harmonichackernews.settings.RowSpacingPreferences.DEFAULT,
@@ -75,8 +72,6 @@ data class StoryDisplaySettings(
             showIndex = preferences.showIndex,
             compactHeader = preferences.compactHeader,
             listSelector = preferences.listSelector,
-            headerPill = preferences.headerPill,
-            headerPillElevation = preferences.headerPillElevation,
             categoryTagLocation = preferences.categoryTagLocation,
             commentsButtonOnLeft = preferences.commentsButtonOnLeft,
             showDividers = preferences.showDividers,

@@ -237,7 +237,6 @@ class SettingsTransfer(private val store: KeyValueStore, private val scheduleSto
             put(UserPreferenceKeys.COMMENT_INDICATOR_THICKNESS, choice(CommentIndicatorThickness.entries.map { it.storedValue }))
             put(UserPreferenceKeys.EXTRA_SIDE_PADDING, choice(ExtraSidePadding.entries.map { it.storedValue }))
             put(UserPreferenceKeys.STORY_LIST_SELECTOR, choice(StoryListSelector.entries.map { it.storedValue }))
-            put(UserPreferenceKeys.STORIES_HEADER_PILL, choice(StoriesHeaderPill.entries.map { it.storedValue }))
             put(UserPreferenceKeys.OPEN_POST_ACTION, choice(OpenPostAction.entries.map { it.name }))
             put(UserPreferenceKeys.SCROLL_PAST_ACTION, choice(ScrollPastAction.entries.map { it.name }))
             put(UserPreferenceKeys.CATEGORY_TAG_LOCATION, choice(CategoryTagLocation.entries.map { it.storedValue }))

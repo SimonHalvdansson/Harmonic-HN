@@ -27,7 +27,6 @@ import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.app.DesktopHarmonicAppBootstrap
 import com.simon.harmonichackernews.categorization.ArticleCategories
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
-import com.simon.harmonichackernews.settings.StoriesHeaderPill
 import com.simon.harmonichackernews.ui.stories.FrontpageHeaderControls
 import com.simon.harmonichackernews.ui.stories.StoriesHeaderMenus
 import com.simon.harmonichackernews.ui.stories.StoryTypeChips
@@ -103,7 +102,7 @@ class ConstrainedFrontpageCategoryTest {
     fun longStoryHeaderNamesKeepAccessibleLabelsAndFortyEightDpControls() = SwingUtilities.invokeAndWait {
         val bootstrap = DesktopHarmonicAppBootstrap.inMemory("ConstrainedHeader")
         try {
-            val settings = StoryDisplaySettings.from(bootstrap.app.userSettings.story).copy(headerPill = StoriesHeaderPill.PRIMARY)
+            val settings = StoryDisplaySettings.from(bootstrap.app.userSettings.story)
             val title = "A very long frontpage name with many words and a complete accessible label"
             for (width in listOf(208, 320, 600)) for (scale in listOf(1f, 2f)) {
                 var moreClicks = 0

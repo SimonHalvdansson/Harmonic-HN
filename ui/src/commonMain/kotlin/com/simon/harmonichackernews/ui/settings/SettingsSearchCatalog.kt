@@ -128,9 +128,7 @@ internal fun settingsSearchCatalog(
         "Brightness" to "lightness tone darker lighter")
     group(SettingsSection.StoriesHeader, "Layout",
         "Frontpage selector" to "tabs dropdown frontpages navigation",
-        "Compact header" to "spacing above title below controls",
-        "Header pill" to "rounded surface color primary secondary tertiary toolbar",
-        "Pill elevation" to "header shadow raised depth")
+        "Compact header" to "spacing above title below controls")
 
     if (capabilities.articleCategories) group(SettingsSection.Stories, "Layout",
         "Category tag location" to "article categorization labels title metadata domain tags placement")

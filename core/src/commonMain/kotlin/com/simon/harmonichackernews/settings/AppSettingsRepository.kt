@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.shareIn
 /** Typed story toggles accepted by [StoredSettingsMutator]. */
 enum class StoryBooleanPreference(internal val storageKey: String) {
     SHOW_DIVIDERS(UserPreferenceKeys.STORY_DIVIDERS),
-    HEADER_PILL_ELEVATION(UserPreferenceKeys.STORIES_HEADER_PILL_ELEVATION),
     BORDERLESS_LARGE_IMAGE(UserPreferenceKeys.STORY_PREVIEW_IMAGE_BORDERLESS),
     TINT_CARD_USING_PREVIEW(UserPreferenceKeys.TINT_CARD_USING_PREVIEW),
     COMPACT_VIEW(UserPreferenceKeys.COMPACT_VIEW),
@@ -267,7 +266,6 @@ class AppSettingsRepository(
 
     fun setStoryListSelector(value: StoryListSelector) = mutator.setStoryListSelector(value)
 
-    fun setStoriesHeaderPill(value: StoriesHeaderPill) = mutator.setStoriesHeaderPill(value)
 
     fun setColorScheme(value: String) = mutator.setColorScheme(value)
     fun setColorStyle(value: ColorSchemeStyle) = mutator.setColorStyle(value)

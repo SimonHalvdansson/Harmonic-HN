@@ -4,27 +4,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import com.simon.harmonichackernews.StoryTypeMenuPolicy
 import com.simon.harmonichackernews.app.DesktopHarmonicAppBootstrap
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.settings.StoryListSelector
-import com.simon.harmonichackernews.settings.StoriesHeaderPill
 import com.simon.harmonichackernews.ui.HarmonicUiDependencies
 import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.HarmonicThemeCatalog
 import javax.swing.SwingUtilities
-import java.io.File
-import org.jetbrains.skia.EncodedImageFormat
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
@@ -32,7 +24,6 @@ import kotlin.test.assertEquals
 class StoriesHeaderPreviewTest {
     @Test
     fun selectorAndCompactnessAnimateBelowAFixedScreenEdge() = SwingUtilities.invokeAndWait {
-        val evidence = System.getenv("HARMONIC_HEADER_EVIDENCE_DIR")?.let { File(it).apply { mkdirs() } }
         for (width in listOf(320, 640)) for (dark in listOf(false, true)) {
             val bootstrap = DesktopHarmonicAppBootstrap.inMemory("StoriesHeaderPreviewTest")
             val settings = mutableStateOf(StoryDisplaySettings.from(bootstrap.app.userSettings.story))
@@ -45,7 +36,6 @@ class StoriesHeaderPreviewTest {
                             settings.value, StoryTypeMenuPolicy.baseFrontpages,
                             onSelectorChanged = { settings.value = settings.value.copy(listSelector = it) },
                             onCompactHeaderChanged = { settings.value = settings.value.copy(compactHeader = it) },
-                            onHeaderPillChanged = { settings.value = settings.value.copy(headerPill = it) },
                             onBack = {},
                         )
                     }
@@ -57,18 +47,6 @@ class StoriesHeaderPreviewTest {
             fun taggedBounds(tag: String) = allNodes().single {
                 it.config.getOrNull(SemanticsProperties.TestTag) == tag
             }.boundsInRoot
-            fun titleLayout(): TextLayoutResult {
-                val content = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }.single {
-                    it.config.getOrNull(SemanticsProperties.TestTag) == "stories-header-preview-content"
-                }
-                val title = nodes(content).single {
-                    it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Top Stories" } == true &&
-                        it.config.getOrNull(SemanticsActions.GetTextLayoutResult) != null
-                }
-                return mutableListOf<TextLayoutResult>().also {
-                    title.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(it)
-                }.single()
-            }
             var frameBounds: Rect? = null
             var previousHeight: Float? = null
             var storyId: Int? = null
@@ -156,91 +134,8 @@ class StoriesHeaderPreviewTest {
                 assertTrue(chips.height > compactChips.height + 15)
                 val returnedDropdown = preview(StoryListSelector.DROPDOWN, false)
                 assertEquals(dropdown.height, returnedDropdown.height, 1f)
-                var barePixel = androidx.compose.ui.graphics.Color.Unspecified
-                var bareTitleSize = 0f
-                for (pill in StoriesHeaderPill.entries) {
-                    settings.value = settings.value.copy(headerPill = pill)
-                    repeat(45) { scene.render(time.also { time += 16_666_667L }).close() }
-                    val controls = nodes(allNodes().single {
-                        it.config.getOrNull(SemanticsProperties.TestTag) == "stories-header-preview-content"
-                    }).single { it.config.getOrNull(SemanticsProperties.TestTag) == "stories-header-controls" }.boundsInRoot
-                    val title = titleLayout()
-                    assertEquals(if (pill == StoriesHeaderPill.OFF) 56f else 68f, controls.height, 1f,
-                        "The pill adds 6dp above and below the existing controls")
-                    if (pill == StoriesHeaderPill.OFF) bareTitleSize = title.layoutInput.style.fontSize.value
-                    else {
-                        assertTrue(title.layoutInput.style.fontSize.value < bareTitleSize,
-                            "The pill title must be smaller than the bare header title")
-                        if (width == 640) assertEquals(bareTitleSize * .8f, title.layoutInput.style.fontSize.value, .05f,
-                            "Wide pill headers reduce only the title by twenty percent")
-                    }
-                    scene.render(time.also { time += 16_666_667L }).use { image ->
-                        if (pill == StoriesHeaderPill.OFF) barePixel = image.toComposeImageBitmap().toPixelMap()[controls.center.x.toInt(), controls.top.toInt() + 2]
-                        else {
-                            val cardInset = if (settings.value.hasBackground || settings.value.tintCardsFromImages) 12f else 8f
-                            assertEquals(cardInset, controls.left, 1f, "Pill must align with the story card margin")
-                            assertEquals(width - cardInset, controls.right, 1f)
-                            val scheme = HarmonicThemeCatalog.scheme("dynamic", dark).colorScheme
-                            val expected = when (pill) {
-                                StoriesHeaderPill.PRIMARY -> scheme.primary
-                                StoriesHeaderPill.SECONDARY -> scheme.secondary
-                                else -> scheme.tertiary
-                            }
-                            val actual = image.toComposeImageBitmap().toPixelMap()[controls.center.x.toInt(), controls.top.toInt() + 2]
-                            assertEquals(expected.red, actual.red, .01f)
-                            assertEquals(expected.green, actual.green, .01f)
-                            assertEquals(expected.blue, actual.blue, .01f)
-                        }
-                        if (evidence != null) image.encodeToData(EncodedImageFormat.PNG)!!.use {
-                            File(evidence, "stories-header-${pill.storedValue}-$width-${if (dark) "dark" else "light"}.png")
-                                .writeBytes(it.bytes)
-                        }
-                    }
-                }
-                val scheme = HarmonicThemeCatalog.scheme("dynamic", dark).colorScheme
-                settings.value = settings.value.copy(headerPill = StoriesHeaderPill.OFF)
-                val margins = mutableListOf<Float>()
-                val shadowLuminances = mutableListOf<Float>()
-                repeat(30) {
-                    scene.render(time.also { time += 16_666_667L }).use { image ->
-                        val bounds = nodes(allNodes().single {
-                            it.config.getOrNull(SemanticsProperties.TestTag) == "stories-header-preview-content"
-                        }).single { it.config.getOrNull(SemanticsProperties.TestTag) == "stories-header-controls" }.boundsInRoot
-                        margins += bounds.left
-                        shadowLuminances += image.toComposeImageBitmap().toPixelMap()[bounds.center.x.toInt(), bounds.bottom.toInt() + 2].luminance()
-                        assertEquals(frameBounds!!.height, taggedBounds("stories-header-preview").height, 1f,
-                            "The preview frame must stay fixed while the pill switches off")
-                        val actual = image.toComposeImageBitmap().toPixelMap()[bounds.center.x.toInt(), bounds.top.toInt() + 2]
-                        for ((value, ends) in listOf(actual.red to (barePixel.red to scheme.tertiary.red),
-                            actual.green to (barePixel.green to scheme.tertiary.green), actual.blue to (barePixel.blue to scheme.tertiary.blue))) {
-                            assertTrue(value >= minOf(ends.first, ends.second) - .015f && value <= maxOf(ends.first, ends.second) + .015f,
-                                "Fading out must not darken below either endpoint")
-                        }
-                    }
-                }
-                val cardInset = if (settings.value.hasBackground || settings.value.tintCardsFromImages) 12f else 8f
-                assertTrue(margins.filter { it > cardInset && it < 16f }.distinct().size >= 3,
-                    "Switching off must animate the outer margin instead of jumping to 16dp")
-                assertEquals(16f, margins.last(), 1f)
-                if (!dark) {
-                    val shadow = shadowLuminances.first()
-                    val background = shadowLuminances.last()
-                    assertTrue(shadowLuminances.count { it > shadow + .005f && it < background - .005f } >= 3,
-                        "The shadow outside the pill must fade gradually without being clipped by its alpha layer")
-                }
-                settings.value = settings.value.copy(headerPill = StoriesHeaderPill.PRIMARY)
-                margins.clear()
-                repeat(30) {
-                    scene.render(time.also { time += 16_666_667L }).close()
-                    val controls = nodes(allNodes().single {
-                        it.config.getOrNull(SemanticsProperties.TestTag) == "stories-header-preview-content"
-                    }).single { it.config.getOrNull(SemanticsProperties.TestTag) == "stories-header-controls" }.boundsInRoot
-                    margins += controls.left
-                    assertEquals(frameBounds!!.height, taggedBounds("stories-header-preview").height, 1f)
-                }
-                assertTrue(margins.filter { it > cardInset && it < 16f }.distinct().size >= 3,
-                    "Switching on must animate the outer margin too")
-                assertEquals(cardInset, margins.last(), 1f)
+                val marker = taggedBounds("stories-header-preview-top-edge")
+                assertTrue(marker.width < width && kotlin.math.abs(marker.center.x - width / 2f) < 1f)
             } finally {
                 scene.close()
                 bootstrap.close()
