@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
@@ -38,10 +39,12 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.TextUnit
 import com.simon.harmonichackernews.network.toNetworkUrlOrNull
 
@@ -317,7 +320,9 @@ internal fun summaryMarkdownListItems(markdown: String): List<SummaryMarkdownLis
     val lines = markdown.stripMarkdownHtmlComments().trim().lines().filter(String::isNotBlank)
     if (lines.isEmpty()) return null
     return lines.mapIndexed { index, sourceLine ->
-        val line = sourceLine.trimStart().trimEnd()
+        // Nested lists use paragraph indents so wrapped child items keep their hierarchy.
+        if (sourceLine.first().isWhitespace()) return null
+        val line = sourceLine.trimEnd()
         val bulletItem = line.markdownBulletItemContent()
         val numberedItem = line.markdownNumberedItemContent()
         val incompleteBullet = index == lines.lastIndex && line in INCOMPLETE_BULLET_MARKERS
@@ -381,6 +386,13 @@ internal fun summaryMarkdownAnnotatedString(
     val lines = compactSummaryMarkdownListSpacing(
         markdown.stripMarkdownHtmlComments().trim().lines(),
     )
+    var activeIndent: TextIndent? = null
+    fun setListIndent(indent: TextIndent?) {
+        if (indent == activeIndent) return
+        if (activeIndent != null) pop()
+        if (indent != null) pushStyle(ParagraphStyle(textIndent = indent))
+        activeIndent = indent
+    }
     var emittedLine = false
     var inFencedCodeBlock = false
     lines.forEach { sourceLine ->
@@ -393,15 +405,25 @@ internal fun summaryMarkdownAnnotatedString(
         if (emittedLine) append('\n')
         emittedLine = true
         if (inFencedCodeBlock) {
+            setListIndent(null)
             withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(line) }
             return@forEach
         }
         val bulletItem = trimmedStart.markdownBulletItemContent()
         val numberedItem = trimmedStart.markdownNumberedItemContent()
+        // Adjacent items share a paragraph style. A separate Compose paragraph per bullet
+        // would introduce an extra visual line at every Markdown newline.
+        val listIndent = if ((bulletItem != null || numberedItem != null) && trimmedStart.length < line.length) {
+            val columns = line.takeWhile(Char::isWhitespace).fold(0) { width, char -> width + if (char == '\t') 4 else 1 }
+            val indent = columns.coerceAtMost(12).toFloat() * .65f
+            val markerWidth = numberedItem?.first?.length?.times(.6f)?.plus(.6f) ?: 1f
+            TextIndent(indent.em, (indent + markerWidth).em)
+        } else null
+        setListIndent(listIndent)
         when {
             bulletItem != null -> {
                 val task = bulletItem.markdownTaskItemContent()
-                append(task?.first ?: "• ")
+                append(task?.first ?: if (listIndent != null) "◦ " else "• ")
                 appendSummaryMarkdownInline(
                     task?.second ?: bulletItem,
                     linkColor,
@@ -451,6 +473,7 @@ internal fun summaryMarkdownAnnotatedString(
             )
         }
     }
+    setListIndent(null)
 }.let { parsed ->
     val links = parsed.getLinkAnnotations(0, parsed.length)
     if (links.isEmpty()) return@let parsed

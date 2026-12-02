@@ -284,17 +284,29 @@ internal fun RichLinkPreview(story: StoryListItemSnapshot) {
     var expanded by rememberSaveable(info.url) { mutableStateOf(false) }
     var truncated by remember(info.url, info.description) { mutableStateOf(false) }
     Column {
-        PreviewHeader(
-            text = info.title,
-            icon = info.type.linkPreviewIcon(),
-            logoUrl = info.imageUrl.takeUnless { isRelease },
-        )
-        PreviewBody(
-            text = info.subtitle.orEmpty(),
-            bold = true,
-            topPadding = 5.dp,
-            bottomPadding = 0.dp,
-        )
+        if (isRelease) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(info.type.linkPreviewIcon()), null, Modifier.size(22.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(info.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp,
+                    lineHeight = 22.sp, fontWeight = FontWeight.Bold, fontFamily = LocalPreviewFontFamily.current)
+            }
+            PreviewBody(info.subtitle.orEmpty(), topPadding = 4.dp, bottomPadding = 0.dp)
+            val metadata = remember(info.details) { releaseMetadata(info.details) }
+            if (metadata.isNotEmpty()) {
+                Text(
+                    metadata,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = LocalPreviewFontFamily.current,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                )
+            }
+        } else {
+            PreviewHeader(text = info.title, icon = info.type.linkPreviewIcon(), logoUrl = info.imageUrl)
+            PreviewBody(info.subtitle.orEmpty(), bold = true, topPadding = 5.dp, bottomPadding = 0.dp)
+        }
         if (isRelease && description.isNotBlank()) {
             ReleaseMarkdownContent(
                 markdown = description,
@@ -328,9 +340,23 @@ internal fun RichLinkPreview(story: StoryListItemSnapshot) {
                 topPadding = 4.dp,
             )
         }
-        RichPreviewDetailsColumns(info.details) { detail -> RichPreviewDetail(detail, info.type) }
+        if (!isRelease) {
+            RichPreviewDetailsColumns(info.details) { detail -> RichPreviewDetail(detail, info.type) }
+        }
     }
 }
+
+internal fun releaseMetadata(details: List<LinkPreviewDetail>): String = details.mapNotNull { detail ->
+    when (detail.label) {
+        "Author" -> detail.value.takeUnless { it.endsWith("[bot]") }?.let { "@$it" }
+        "Published" -> detail.value
+        "Kind" -> detail.value.takeUnless { it == "Release" }
+        "Assets" -> detail.value.toIntOrNull()?.takeIf { it > 0 }?.let {
+            if (it == 1) "1 asset" else "$it assets"
+        }
+        else -> detail.displayText ?: detail.value
+    }
+}.joinToString(" · ")
 
 private fun LinkPreviewType.hasMarkdownDescription(): Boolean = when (this) {
     LinkPreviewType.GITHUB_ISSUE,

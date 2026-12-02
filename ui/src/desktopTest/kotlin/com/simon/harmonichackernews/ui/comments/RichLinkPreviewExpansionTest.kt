@@ -118,6 +118,62 @@ class RichLinkPreviewExpansionTest {
         } finally { scene.close(); app.close() }
     }
 
+    @Test
+    fun releaseControlsAndBodyMoveTogetherInBothDirections() = SwingUtilities.invokeAndWait {
+        val platform = CommentsPreviewPlatform(TextStyle.Default, {}, {}, {}, { it })
+        val notes = (1..24).joinToString("\n") { "Change $it" }
+        val scene = ImageComposeScene(400, 1200) {
+            MaterialTheme {
+                CommentsPreviewPlatformProvider(platform) {
+                    ReleaseMarkdownContent(notes, "https://github.com/example/repo/releases/tag/v1")
+                }
+            }
+        }
+        var time = 0L
+        fun frame() = scene.render(time.also { time += 16_666_667L }).close()
+        fun labels(text: String) = nodes(scene).filter {
+            it.config.getOrNull(SemanticsProperties.Text)?.any { value -> value.text == text } == true
+        }
+        fun tap(node: SemanticsNode) {
+            val point = node.boundsInRoot.center
+            scene.sendPointerEvent(PointerEventType.Press, point, timeMillis = time / 1_000_000, type = PointerType.Touch)
+            scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time / 1_000_000 + 1, type = PointerType.Touch)
+        }
+        fun bodyTop() = nodes(scene).single {
+            it.config.getOrNull(SemanticsProperties.TestTag) == "release-notes-body"
+        }.positionInRoot.y
+        try {
+            // Parsing runs on Dispatchers.Default, independently of the virtual frame clock.
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (labels("Show more").isEmpty() && System.nanoTime() < deadline) {
+                frame()
+                Thread.sleep(5)
+            }
+            val collapsed = labels("Show more").single()
+            val bottomAtRest = collapsed.positionInRoot.y
+            val bodyAtRest = bodyTop()
+            tap(collapsed)
+            val positions = mutableListOf<Pair<Float, Float>>()
+            repeat(60) {
+                frame()
+                Thread.sleep(2)
+                labels("Show less").lastOrNull()?.let { positions += bodyTop() to it.positionInRoot.y }
+            }
+            val (bodyExpanded, bottomExpanded) = positions.last()
+            assertTrue(positions.map { it.first }.distinct().count { it > bodyAtRest && it < bodyExpanded } >= 3)
+            assertTrue(positions.map { it.second }.distinct().count { it > bottomAtRest && it < bottomExpanded } >= 3)
+            tap(labels("Show less").first())
+            positions.clear()
+            repeat(35) {
+                frame()
+                labels("Show more").singleOrNull()?.let { positions += bodyTop() to it.positionInRoot.y }
+            }
+            assertTrue(positions.map { it.first }.distinct().count { it > bodyAtRest && it < bodyExpanded } >= 3)
+            assertTrue(positions.map { it.second }.distinct().count { it > bottomAtRest && it < bottomExpanded } >= 3)
+            assertEquals(bottomAtRest, positions.last().second, 1f)
+        } finally { scene.close() }
+    }
+
     private fun nodes(scene: ImageComposeScene): List<SemanticsNode> {
         fun walk(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::walk)
         return scene.semanticsOwners.flatMap { walk(it.unmergedRootSemanticsNode) }

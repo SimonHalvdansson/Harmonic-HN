@@ -7,7 +7,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -180,6 +193,11 @@ internal fun releaseMarkdownPreview(
                             RELEASE_PREVIEW_CHARACTERS_PER_LINE,
                     )
                     if (estimatedLines > remainingLines) {
+                        if (preview.isEmpty() && keptLines.all(String::isBlank)) {
+                            // A release may open with a single paragraph longer than the entire budget.
+                            val prefix = line.take(remainingLines * RELEASE_PREVIEW_CHARACTERS_PER_LINE)
+                            keptLines += prefix.substringBeforeLast(' ', prefix).trimEnd()
+                        }
                         truncated = true
                         textTruncated = true
                         break
@@ -216,43 +234,102 @@ private val RELEASE_IMAGE = Regex(
 @Composable
 internal fun ReleaseMarkdownContent(markdown: String, pageUrl: String, modifier: Modifier = Modifier) {
     var expanded by rememberSaveable(pageUrl, markdown) { mutableStateOf(false) }
-    var truncated by remember(markdown, pageUrl) { mutableStateOf(false) }
-    var blocks by remember(markdown, pageUrl) { mutableStateOf(emptyList<ReleaseMarkdownBlock>()) }
-    LaunchedEffect(markdown, pageUrl, expanded) {
-        val preview = withContext(Dispatchers.Default) { releaseMarkdownPreview(markdown, pageUrl) }
-        truncated = preview.truncated
-        blocks = if (expanded) withContext(Dispatchers.Default) { releaseMarkdownBlocks(markdown, pageUrl) }
-            else preview.blocks
+    var preview by remember(markdown, pageUrl) { mutableStateOf<ReleaseMarkdownPreview?>(null) }
+    var full by remember(markdown, pageUrl) { mutableStateOf<List<ReleaseMarkdownBlock>?>(null) }
+    LaunchedEffect(markdown, pageUrl) {
+        preview = withContext(Dispatchers.Default) { releaseMarkdownPreview(markdown, pageUrl) }
     }
-    val platform = LocalCommentsPreviewPlatform.current
-    Column(modifier.animateContentSize()) {
-        if (expanded && truncated) {
-            PreviewExpansionButton(true, { expanded = false }, Modifier.align(Alignment.End))
+    val excerpt = preview ?: return
+    LaunchedEffect(expanded, excerpt) {
+        if (expanded && full == null) {
+            full = if (excerpt.truncated) withContext(Dispatchers.Default) {
+                releaseMarkdownBlocks(markdown, pageUrl)
+            } else excerpt.blocks
         }
-        blocks.forEach { block ->
-            when (block) {
-                is ReleaseMarkdownBlock.Text -> SummaryMarkdownText(
-                    markdown = block.markdown,
-                    baseUrl = pageUrl,
-                    onOpenLink = platform.openLink,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    linkColor = MaterialTheme.colorScheme.primary,
-                    fontFamily = LocalPreviewFontFamily.current,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                )
-                is ReleaseMarkdownBlock.Image -> AsyncImage(
-                    model = block.url,
-                    contentDescription = block.alt.ifBlank { "Release image" },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                        .clickable { platform.openCustomTab(block.link ?: block.url) },
-                    contentScale = ContentScale.FillWidth,
-                )
+    }
+
+    var textOverflows by remember(excerpt) { mutableStateOf(false) }
+    val transition = updateTransition(expanded && full != null, label = "Release notes")
+    val progress by transition.animateFloat(
+        transitionSpec = { tween(320) }, label = "Release notes height",
+    ) { if (it) 1f else 0f }
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+    Column(modifier) {
+        transition.AnimatedVisibility(
+            visible = { it },
+            modifier = Modifier.align(Alignment.End),
+            enter = expandVertically(tween(320), expandFrom = Alignment.Top) + fadeIn(tween(220)),
+            exit = shrinkVertically(tween(320), shrinkTowards = Alignment.Top) + fadeOut(tween(180)),
+        ) {
+            PreviewExpansionButton(true, { expanded = false }, Modifier)
+        }
+        // Measure the excerpt at this width and font scale. Keep the full notes placed
+        // throughout collapse so the bottom control follows the visible text in both directions.
+        Layout(
+            modifier = Modifier.fillMaxWidth().clipToBounds().testTag("release-notes-body"),
+            content = {
+                Column {
+                    ReleaseBlocks(
+                        excerpt.blocks, pageUrl,
+                        maxLines = if (excerpt.blocks.size == 1) 8 else Int.MAX_VALUE,
+                        onOverflowChanged = { textOverflows = it },
+                    )
+                }
+                if (transition.currentState || transition.targetState || transition.isRunning) {
+                    full?.let { Column { ReleaseBlocks(it, pageUrl) } }
+                }
+            },
+        ) { measurables, constraints ->
+            val collapsed = measurables.first().measure(constraints)
+            val complete = measurables.getOrNull(1)?.measure(constraints)
+            // A changelog can span dozens of screens. Reveal the first screen at the
+            // same pace as a short note, then finish the remaining offscreen distance.
+            val distance = (complete?.height ?: collapsed.height) - collapsed.height
+            val firstScreen = minOf(distance, windowHeight)
+            val tailProgress = ((progress - .75f) * 4f).coerceAtLeast(0f)
+            val height = collapsed.height + firstScreen * progress +
+                (distance - firstScreen) * tailProgress * tailProgress
+            layout(constraints.maxWidth, height.roundToInt()) {
+                (if (progress > 0f) complete ?: collapsed else collapsed).placeRelative(0, 0)
             }
         }
-        if (truncated) {
+        if (excerpt.truncated || textOverflows) {
             PreviewExpansionButton(expanded, { expanded = !expanded }, Modifier.align(Alignment.End))
+        }
+    }
+}
+
+@Composable
+private fun ReleaseBlocks(
+    blocks: List<ReleaseMarkdownBlock>,
+    pageUrl: String,
+    maxLines: Int = Int.MAX_VALUE,
+    onOverflowChanged: ((Boolean) -> Unit)? = null,
+) {
+    val platform = LocalCommentsPreviewPlatform.current
+    blocks.forEach { block ->
+        when (block) {
+            is ReleaseMarkdownBlock.Text -> SummaryMarkdownText(
+                markdown = block.markdown,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+                onOverflowChanged = onOverflowChanged,
+                baseUrl = pageUrl,
+                onOpenLink = platform.openLink,
+                modifier = Modifier.padding(vertical = 4.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                linkColor = MaterialTheme.colorScheme.primary,
+                fontFamily = LocalPreviewFontFamily.current,
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
+            )
+            is ReleaseMarkdownBlock.Image -> AsyncImage(
+                model = block.url,
+                contentDescription = block.alt.ifBlank { "Release image" },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    .clickable { platform.openCustomTab(block.link ?: block.url) },
+                contentScale = ContentScale.FillWidth,
+            )
         }
     }
 }

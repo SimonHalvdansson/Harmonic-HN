@@ -173,8 +173,8 @@ internal object GitHubLinkPreview {
                     name,
                     listOfNotNull(
                         "GitHub release",
-                        repoLabel,
-                        tag.takeUnless { it == name },
+                        "${target.owner}/${target.repository}",
+                        tag.takeUnless { it.removePrefix("v") == name.removePrefix("v") },
                     ).joinToString(" · "),
                     body,
                     githubReleaseImage(body, url),
@@ -294,7 +294,7 @@ internal object GitHubLinkPreview {
             LinkPreviewType.GITHUB_DISCUSSION,
             -> "$repoLabel · #${target.identifier}"
             LinkPreviewType.GITHUB_FILE -> "$repoLabel · ${target.ref}"
-            LinkPreviewType.GITHUB_RELEASE -> "GitHub release · $repoLabel"
+            LinkPreviewType.GITHUB_RELEASE -> "GitHub release · $repository"
             else -> repoLabel
         }
         val description = document.selectFirst("meta[property=og:description], meta[name=description]")?.attr("content")

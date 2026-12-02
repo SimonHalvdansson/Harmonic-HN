@@ -12,6 +12,20 @@ import kotlin.test.assertTrue
 
 class SummaryMarkdownTest {
     @Test
+    fun indentsWrappedChildItemsInStandaloneAndMixedReleaseLists() {
+        val list = "* **general**\n  - child with [notes](/notes)\n  - sibling\n* **compiler**"
+        for (markdown in listOf(list, "Introduction\n\n$list")) {
+            assertEquals(null, summaryMarkdownListItems(markdown))
+            val rendered = summaryMarkdownAnnotatedString(markdown, baseUrl = "https://github.com/example/repo")
+            val child = rendered.paragraphStyles.single()
+            assertEquals("◦ child with notes\n◦ sibling", rendered.text.substring(child.start, child.end).trimEnd())
+            val indent = requireNotNull(child.item.textIndent)
+            assertTrue(indent.restLine.value > indent.firstLine.value && indent.firstLine.value > 0f)
+            assertEquals("https://github.com/notes", (rendered.getLinkAnnotations(0, rendered.length).single().item as LinkAnnotation.Url).url)
+        }
+    }
+
+    @Test
     fun plainTextRunsPreserveEveryInlineSyntaxBoundaryAndAnnotationOffset() {
         val prefix = "Ordinary prose with Unicode å and \uD83D\uDE00 repeated. ".repeat(32)
         val suffix = " followed by another plain sentence \uD83D\uDE01."

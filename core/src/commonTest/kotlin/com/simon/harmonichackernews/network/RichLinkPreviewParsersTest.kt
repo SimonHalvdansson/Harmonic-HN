@@ -73,7 +73,7 @@ class RichLinkPreviewParsersTest {
                 )
                 LinkPreviewType.GITHUB_RELEASE -> {
                     assertEquals("Version 1", result.title)
-                    assertEquals("GitHub release · octo / project · v1.0", result.subtitle)
+                    assertEquals("GitHub release · octo/project · v1.0", result.subtitle)
                     assertEquals("https://images.example/release.png", result.imageUrl)
                 }
                 LinkPreviewType.GITHUB_DISCUSSION -> assertEquals(
@@ -83,6 +83,17 @@ class RichLinkPreviewParsersTest {
                 else -> Unit
             }
         }
+    }
+
+    @Test
+    fun versionOnlyReleaseTitlesDoNotRepeatTheTag() {
+        val url = "https://github.com/tinygo-org/tinygo/releases/tag/v0.45.0"
+        val result = GitHubLinkPreview.parseGitHub(
+            LinkPreviewType.GITHUB_RELEASE,
+            """{"name":"0.45.0","tag_name":"v0.45.0"}""",
+            requireNotNull(GitHubLinkPreview.githubTarget(url)), url,
+        )
+        assertEquals("GitHub release · tinygo-org/tinygo", result.subtitle)
     }
 
     @Test
@@ -133,7 +144,7 @@ class RichLinkPreviewParsersTest {
         )
 
         assertEquals("Audacity-4.0.0", result.title)
-        assertEquals("GitHub release · audacity / audacity", result.subtitle)
+        assertEquals("GitHub release · audacity/audacity", result.subtitle)
         assertEquals("https://images.example/audacity.png", result.imageUrl)
         assertEquals("Release", result.details.first().value)
     }

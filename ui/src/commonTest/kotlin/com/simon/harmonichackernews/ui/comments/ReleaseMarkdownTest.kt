@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.comments
 
+import com.simon.harmonichackernews.data.LinkPreviewDetail
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -7,6 +8,23 @@ import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 
 class ReleaseMarkdownTest {
+    @Test
+    fun longOpeningParagraphStillHasAReadableExcerpt() {
+        val preview = releaseMarkdownPreview("Release notes with plenty of detail. ".repeat(100), pageUrl)
+        assertTrue(preview.truncated)
+        assertTrue((preview.blocks.first() as ReleaseMarkdownBlock.Text).markdown.startsWith("Release notes"))
+    }
+
+    @Test
+    fun releaseBylineWorksWithBothCachedAndPartialDetails() {
+        val date = LinkPreviewDetail("Published", "2026-12-01")
+        assertEquals("2026-12-01 · 9 assets", releaseMetadata(listOf(date, LinkPreviewDetail("Kind", "Release"),
+            LinkPreviewDetail("Assets", "9"), LinkPreviewDetail("Author", "github-actions[bot]"))))
+        assertEquals("@octo · Pre-release · 1 asset", releaseMetadata(listOf(LinkPreviewDetail("Author", "octo"),
+            LinkPreviewDetail("Kind", "Pre-release"), LinkPreviewDetail("Assets", "1"))))
+        assertEquals("", releaseMetadata(listOf(LinkPreviewDetail("Kind", "Release"), LinkPreviewDetail("Assets", "0"))))
+    }
+
     @Test
     fun expansionIsAvailableOnlyWhenThePreviewActuallyOmitsContent() {
         val short = releaseMarkdownPreview("A short release note.", pageUrl)
