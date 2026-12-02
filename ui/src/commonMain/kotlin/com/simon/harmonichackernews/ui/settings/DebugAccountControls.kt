@@ -21,7 +21,6 @@ import com.simon.harmonichackernews.ui.common.Button
 import com.simon.harmonichackernews.ui.common.OutlinedButton
 import com.simon.harmonichackernews.ui.common.TextButton
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
-import com.simon.harmonichackernews.ui.theme.cardBackground
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -39,7 +38,7 @@ internal fun DebugAccountControls(identity: DebugAccountIdentity, onOpenAccount:
             focus.clearFocus()
         } catch (_: Exception) { error = "Could not update the debug account. Try again." }
     }
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.cardBackground).settingsSearchTarget("Account preview").padding(20.dp),
+    Column(Modifier.fillMaxWidth().background(itemBackgroundColor()).settingsSearchTarget("Account preview").padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Account preview", fontFamily = AppUiFontFamily, color = MaterialTheme.colorScheme.onSurface)
         Text("View public activity and test Account settings as another user. Your real Hacker News login stays unchanged.",

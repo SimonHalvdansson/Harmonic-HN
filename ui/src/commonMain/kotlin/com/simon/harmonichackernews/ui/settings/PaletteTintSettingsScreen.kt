@@ -5,6 +5,7 @@ import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -257,7 +258,10 @@ fun PaletteTintSettingsScreen(
             item {
                 SettingsCategory("Adjust") {
                     Column(
-                        Modifier.background(itemBackgroundColor()).padding(horizontal = 24.dp),
+                        Modifier.background(itemBackgroundColor()).padding(
+                            horizontal = HarmonicDimens.compose_settings_row_horizontal_padding, vertical = 16.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         PaletteAdjustment(
                             label = "Tint strength",
@@ -376,7 +380,7 @@ private fun PaletteAdjustment(
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().settingsSearchTarget(label).padding(top = 8.dp, bottom = 4.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().settingsSearchTarget(label)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = label,

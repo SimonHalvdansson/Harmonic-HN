@@ -186,7 +186,7 @@ fun FiltersTagsSettingsScreen(
             SettingsCategory("Confirm older usernames (${state.legacyTags.size})") {
                 Text(
                     "These usernames were saved in lowercase. Confirm the spelling shown on Hacker News to apply each tag to that account only.",
-                    modifier = Modifier.fillMaxWidth().themeBackground { cardBackground }
+                    modifier = Modifier.fillMaxWidth().themeBackground { settingsCardBackground }
                         .padding(horizontal = 24.dp, vertical = 12.dp),
                     fontFamily = AppUiFontFamily, fontSize = 14.sp, lineHeight = 18.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

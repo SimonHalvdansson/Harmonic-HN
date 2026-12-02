@@ -215,7 +215,7 @@ fun SettingRow(
             .defaultMinSize(
                 minHeight = HarmonicDimens.compose_settings_row_min_height,
             )
-            .themeBackground { backgroundColor ?: cardBackground }
+            .themeBackground { backgroundColor ?: settingsCardBackground }
             .settingsSearchTarget(title)
             .alpha(if (enabled) 1f else 0.38f)
             .then(
@@ -376,7 +376,7 @@ fun <T> SegmentedSetting(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .themeBackground { containerColor ?: cardBackground }
+            .themeBackground { containerColor ?: settingsCardBackground }
             .settingsSearchTarget(title)
             .alpha(if (enabled) 1f else 0.38f)
             .padding(contentPadding),
@@ -567,12 +567,12 @@ fun SliderSetting(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .themeBackground { cardBackground }
+            .themeBackground { settingsCardBackground }
             .settingsSearchTarget(title)
             .alpha(if (enabled) 1f else 0.38f)
             .padding(
                 horizontal = HarmonicDimens.compose_settings_row_horizontal_padding,
-                vertical = HarmonicDimens.compose_settings_inline_control_padding,
+                vertical = 16.dp,
             ),
     ) {
         Row(

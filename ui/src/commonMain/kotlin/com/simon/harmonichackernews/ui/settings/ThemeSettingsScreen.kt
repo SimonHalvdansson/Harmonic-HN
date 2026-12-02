@@ -281,7 +281,7 @@ private fun ColorSchemePicker(
     val colors = HarmonicTheme.colors
     ColorSchemeGrid(
         selected, enabled, dynamicColorAvailable, dark, style, tag, resolveScheme, onSelected,
-        modifier = Modifier.themeBackground { cardBackground },
+        modifier = Modifier.themeBackground { settingsCardBackground },
     )
     Box(Modifier.testTag("$tag style")) {
         SegmentedSetting(

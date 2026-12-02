@@ -41,7 +41,7 @@ internal fun NighttimeRangeSetting(
     // A new opening starts a fresh draft even if the closing animation is still running.
     var editSession by rememberSaveable { mutableIntStateOf(0) }
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, tween(240), label = "Timed range caret")
-    Column(Modifier.fillMaxWidth().themeBackground { cardBackground }) {
+    Column(Modifier.fillMaxWidth().themeBackground { settingsCardBackground }) {
         SettingRow(
             title = "Timed range",
             summary = ThemeSelectionPolicy.formatSchedule(schedule, is24Hour),

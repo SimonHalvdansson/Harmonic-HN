@@ -319,7 +319,7 @@ fun AccountSettingsScreen(
             }
             item(key = "recent-activity") {
                 SettingsCategory("Recent activity") {
-                    Row(Modifier.fillMaxWidth().themeBackground { cardBackground }.settingsSearchTarget("Recent activity")
+                    Row(Modifier.fillMaxWidth().themeBackground { settingsCardBackground }.settingsSearchTarget("Recent activity")
                         .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             val colors = harmonicFilterButtonColors()
@@ -348,7 +348,7 @@ fun AccountSettingsScreen(
                                 .using(SizeTransform(clip = true) { _, _ -> tween(260) })
                         },
                         contentAlignment = Alignment.TopStart,
-                        modifier = Modifier.fillMaxWidth().themeBackground { cardBackground }.testTag("account-activity-content"),
+                        modifier = Modifier.fillMaxWidth().themeBackground { settingsCardBackground }.testTag("account-activity-content"),
                         label = "account activity filter",
                     ) { content ->
                         Column(Modifier.fillMaxWidth()) {
@@ -391,7 +391,7 @@ fun AccountSettingsScreen(
                         icon = Res.drawable.ic_notifications_off, onClick = { dialog = "muted" })
                     if (onOpenSystemSettings != null) {
                         SettingsDivider()
-                        Column(Modifier.fillMaxWidth().themeBackground { cardBackground }.padding(16.dp)) {
+                        Column(Modifier.fillMaxWidth().themeBackground { settingsCardBackground }.padding(16.dp)) {
                             if (!deliveryAllowed) {
                                 Text("System notifications are disabled. Your activity will still appear here.", color = MaterialTheme.colorScheme.error,
                                     fontFamily = AppUiFontFamily, fontSize = 14.sp)
@@ -406,7 +406,7 @@ fun AccountSettingsScreen(
                         }
                     }
                     if (!state.backgroundSupported) Text("Background alerts are not available on this platform yet. Check now and your activity history still work.",
-                        Modifier.fillMaxWidth().themeBackground { cardBackground }.padding(20.dp),
+                        Modifier.fillMaxWidth().themeBackground { settingsCardBackground }.padding(20.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = AppUiFontFamily, fontSize = 13.sp)
                 }
             }
@@ -474,7 +474,7 @@ private data class AccountActivityContent(
 private fun AccountActivityRow(entry: AccountActivityEntry, muted: Boolean, now: Long, avatarOptions: UserAvatarOptions, onOpen: () -> Unit, onMute: (Boolean) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     val reply = entry.reply
-    Row(Modifier.fillMaxWidth().testTag("account-activity-${reply.id}").themeBackground { cardBackground }.clickable(onClick = onOpen).padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp),
+    Row(Modifier.fillMaxWidth().testTag("account-activity-${reply.id}").themeBackground { settingsCardBackground }.clickable(onClick = onOpen).padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         UserAvatar(reply.by, Modifier.size(28.dp).testTag("account-avatar-${reply.id}"), avatarOptions)
         Column(Modifier.weight(1f)) {

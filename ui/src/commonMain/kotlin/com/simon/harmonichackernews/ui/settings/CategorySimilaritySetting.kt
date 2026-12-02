@@ -39,7 +39,7 @@ internal fun CategorySimilaritySetting(value: Float, onValueChange: (Float) -> U
     val curve = CategoryCoverageReference.curve
     val primary = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.outlineVariant
-    val surface = HarmonicTheme.colors.cardBackground
+    val surface = HarmonicTheme.colors.settingsCardBackground
     val state = remember {
         // Whole-point keyboard/accessibility steps, with no ticks in the custom track.
         SliderState(value, steps = ((ArticleCategories.MAX_CUTOFF - ArticleCategories.MIN_CUTOFF) * 100).roundToInt() - 1,
@@ -47,7 +47,7 @@ internal fun CategorySimilaritySetting(value: Float, onValueChange: (Float) -> U
             .apply { shouldAutoSnap = false }
     }
     state.value = value
-    Column(Modifier.fillMaxWidth().themeBackground { cardBackground }.settingsSearchTarget("Similarity cutoff")
+    Column(Modifier.fillMaxWidth().themeBackground { settingsCardBackground }.settingsSearchTarget("Similarity cutoff")
         .padding(horizontal = 24.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Similarity cutoff", Modifier.weight(1f), fontFamily = AppUiFontFamily, fontSize = 16.sp)

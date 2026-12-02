@@ -60,6 +60,8 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import com.simon.harmonichackernews.ui.theme.HarmonicColors
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -107,8 +109,11 @@ val LocalSettingsListState = staticCompositionLocalOf<LazyListState?> { null }
 internal fun rememberSettingsListState(): LazyListState =
     LocalSettingsListState.current ?: rememberLazyListState()
 
+internal val HarmonicColors.settingsCardBackground: Color
+    get() = if (surface.luminance() > onSurface.luminance()) surfaceContainerLowest else surfaceContainerHigh
+
 @Composable
-internal fun itemBackgroundColor(): Color = HarmonicTheme.colors.cardBackground
+internal fun itemBackgroundColor(): Color = HarmonicTheme.colors.settingsCardBackground
 
 @Composable
 private fun SettingsTopAppBar(
@@ -261,9 +266,9 @@ private fun SettingsNavigationRow(
             .drawBehind {
                 drawRect(when {
                     useDarkSelection -> colors.secondaryContainer.copy(alpha = 0.45f)
-                        .compositeOver(colors.cardBackground)
+                        .compositeOver(colors.settingsCardBackground)
                     selected -> colors.surfaceContainerHigh
-                    else -> colors.cardBackground
+                    else -> colors.settingsCardBackground
                 })
             }
             .clickable(role = Role.Button, onClick = onClick)

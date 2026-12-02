@@ -23,7 +23,7 @@ internal fun ArticleEmbeddingProviderSettings(
 ) {
     val model = native.model
     SettingsCategory("Model", titleTopPadding = 8.dp) {
-        Column(Modifier.fillMaxWidth().themeBackground { cardBackground }) {
+        Column(Modifier.fillMaxWidth().themeBackground { settingsCardBackground }) {
             if (model != null) SegmentedSetting(
                 options = listOf(true to "System", false to "EmbeddingGemma 2"),
                 selected = preferSystem, disabledOptions = if (fallbackAvailable) emptySet() else setOf(false), onSelected = onPreferSystem)
