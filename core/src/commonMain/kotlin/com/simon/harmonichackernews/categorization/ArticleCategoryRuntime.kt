@@ -34,12 +34,12 @@ data class ArticleCategoryRuntimeState(
     val trainingVersion: Int = 0,
     val native: NativeEmbeddingProgress = NativeEmbeddingProgress(checked = true),
 ) {
-    fun scoringKey(preferences: ArticleCategoryPreferences): Any =
+    fun scoringKey(preferences: ArticleCategoryPreferences): Any {
         if (preferences.preferSystemEmbeddings && native.model != null) {
-            Triple(native.readyForMatching, native.spaceKey, !native.incomplete)
-        } else {
-            Pair(trainingVersion, preferences.maxInputTokens)
+            return Triple(native.readyForMatching, native.spaceKey, !native.incomplete)
         }
+        return Pair(trainingVersion, preferences.maxInputTokens)
+    }
 }
 
 /** One serialized native engine and a bounded embedding cache shared by feed and training. */
@@ -122,6 +122,15 @@ class ArticleCategoryRuntime(
     private var cacheInputTokens: Int? = null
     private val retries = MutableStateFlow(0)
     private data class Resources(val foreground: Boolean = true, val paused: Boolean = false)
+    private data class NativeLifecycleKey(
+        val enabled: Boolean,
+        val preferSystem: Boolean,
+        val foreground: Boolean,
+        val paused: Boolean,
+        val trainingRevision: Long,
+        val checked: Boolean,
+        val modelSignature: String?,
+    )
     private val resources = MutableStateFlow(Resources())
     fun retry() {
         resources.update { it.copy(paused = !memoryAvailable()) }
@@ -174,11 +183,18 @@ class ArticleCategoryRuntime(
                         training!!.revision,
                         provider.state.map { it.checked to it.model?.signature }.distinctUntilChanged(),
                     ) { preferences, resource, configuration, model ->
-                        Pair(Triple(preferences, resource, configuration), model)
-                    }.distinctUntilChanged().collect { (lifecycle, model) ->
-                        val (preferences, resource, _) = lifecycle
-                        val active = preferences.first && resource.foreground && !resource.paused
-                        if (!model.first) return@collect
+                        NativeLifecycleKey(
+                            enabled = preferences.first,
+                            preferSystem = preferences.second,
+                            foreground = resource.foreground,
+                            paused = resource.paused,
+                            trainingRevision = configuration,
+                            checked = model.first,
+                            modelSignature = model.second,
+                        )
+                    }.distinctUntilChanged().collect { key ->
+                        val active = key.enabled && key.foreground && !key.paused
+                        if (!key.checked) return@collect
                         if (usingNative) {
                             provider.trainingChanged()
                             lock.withLock {
@@ -199,8 +215,8 @@ class ArticleCategoryRuntime(
             }
         }
         val service = models
-        if (!supported || service == null) {
-            publish(ArticleCategoryStatus.UNAVAILABLE)
+        if (engine == null || service == null || !service.isIncluded) {
+            if (native == null) publish(ArticleCategoryStatus.UNAVAILABLE)
             return
         }
         job = scope.launch {

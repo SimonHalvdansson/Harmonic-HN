@@ -4,13 +4,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simon.harmonichackernews.categorization.ArticleCategoryPreferences
 import com.simon.harmonichackernews.categorization.ArticleCategoryRuntime
 import com.simon.harmonichackernews.categorization.ArticleCategoryRuntimeState
 import com.simon.harmonichackernews.categorization.ArticleCategoryStatus
+import com.simon.harmonichackernews.categorization.NativeEmbeddingProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -39,13 +43,25 @@ internal fun rememberArticleCategoryPresentation(
         val result by results.collectAsStateWithLifecycle(initialValue = runtime.cachedResult(storyId, title, url))
         val currentCachedDescription by rememberUpdatedState(cachedDescription)
         val scoringKey = runtimeState.scoringKey(preferences)
-        LaunchedEffect(runtimeState.status, preferences.preferSystemEmbeddings, scoringKey, description, requestDelayMillis) {
+        var failedNativeRevision by remember(runtimeState.status, preferences.preferSystemEmbeddings, scoringKey, description) {
+            mutableStateOf<Int?>(null)
+        }
+        var retryAttempt by remember { mutableIntStateOf(0) }
+        LaunchedEffect(result == null, native.paused, native.revision, failedNativeRevision) {
+            if (shouldRetryNativeStoryScoring(result == null, preferences, native, failedNativeRevision)) {
+                failedNativeRevision = null
+                retryAttempt++
+            }
+        }
+        LaunchedEffect(runtimeState.status, preferences.preferSystemEmbeddings, scoringKey, retryAttempt, description, requestDelayMillis) {
             if (runtimeState.status == ArticleCategoryStatus.READY) {
                 if (requestDelayMillis > 0 && runtime.cachedScores(storyId, title, url) == null) delay(requestDelayMillis)
                 val cached = try { currentCachedDescription?.invoke() }
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { null }
+                val attemptRevision = runtime.state.value.native.revision
                 runtime.scoresForStory(storyId, title, url, cached ?: description)
+                failedNativeRevision = if (runtime.cachedResult(storyId, title, url) == null) attemptRevision else null
             }
         }
         remember(result, preferences) {
@@ -56,3 +72,16 @@ internal fun rememberArticleCategoryPresentation(
         }
     }
 }
+
+internal fun shouldRetryNativeStoryScoring(
+    uncached: Boolean,
+    preferences: ArticleCategoryPreferences,
+    native: NativeEmbeddingProgress,
+    failedNativeRevision: Int?,
+): Boolean =
+    uncached &&
+        preferences.preferSystemEmbeddings &&
+        native.model != null &&
+        !native.paused &&
+        failedNativeRevision != null &&
+        native.revision != failedNativeRevision
