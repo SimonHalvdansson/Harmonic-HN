@@ -43,7 +43,7 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 baseline-profile = { id = "androidx.baselineprofile", version.ref = "benchmark" }
 
 [libraries]
-guava-android = "com.google.guava:guava:33.5.0-android"
+guava-android = "com.google.guava:guava:33.8.0-android"
 kuri = { module = "org.dexpace:kuri", version.ref = "kuri" }
 androidx-datastore-preferences-core = "androidx.datastore:datastore-preferences-core:1.3.0"
 androidx-datastore-preferences = "androidx.datastore:datastore-preferences:1.3.0"
