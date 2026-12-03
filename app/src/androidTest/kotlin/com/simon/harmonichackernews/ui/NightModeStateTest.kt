@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simon.harmonichackernews.MainActivity
@@ -13,6 +14,9 @@ import com.simon.harmonichackernews.data.Story
 import com.simon.harmonichackernews.data.presentationSnapshot
 import com.simon.harmonichackernews.data.toSnapshot
 import com.simon.harmonichackernews.presentation.StoryListItemSnapshot
+import com.simon.harmonichackernews.settings.AndroidKeyValueStore
+import com.simon.harmonichackernews.settings.ThemePreferences
+import com.simon.harmonichackernews.settings.UserPreferenceKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Rule
@@ -22,6 +26,36 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NightModeStateTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun systemBarIconsFollowLiveThemeChangesInTheSameActivity() {
+        compose.waitForIdle()
+        val activity = compose.activity
+        val store = AndroidKeyValueStore.defaults(activity)
+        val keys = setOf(
+            ThemePreferences.FOLLOW_SYSTEM_KEY,
+            ThemePreferences.MANUAL_DARK_KEY,
+            UserPreferenceKeys.SPECIAL_NIGHTTIME,
+        )
+        val original = store.snapshotValues().filterKeys { it in keys }
+        try {
+            for (dark in listOf(false, true, false)) {
+                store.update {
+                    putBoolean(ThemePreferences.FOLLOW_SYSTEM_KEY, false)
+                    putBoolean(ThemePreferences.MANUAL_DARK_KEY, dark)
+                    putBoolean(UserPreferenceKeys.SPECIAL_NIGHTTIME, false)
+                }
+                compose.waitUntil(timeoutMillis = 10_000) {
+                    compose.runOnUiThread {
+                        val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                        bars.isAppearanceLightStatusBars == !dark && bars.isAppearanceLightNavigationBars == !dark
+                    }
+                }
+            }
+        } finally {
+            store.restoreValues(original) { it in keys }
+        }
+    }
 
     @Test
     fun systemNightModeRetainsActivityAndTheOpenPreviewPage() {

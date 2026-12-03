@@ -827,8 +827,12 @@ class AndroidCommentsCoordinator(
 
     fun onConfigurationChanged(newConfig: Configuration) {
         webViewController?.updateErrorPageTheme()
-        syncCommentsStatusBarProtection()
         if (isActive) refreshPresentationCapabilities()
+    }
+
+    internal fun onWindowThemeApplied(statusBarColor: Int) {
+        statusBars.updateHostColor(statusBarColor)
+        if (hostActive) syncCommentsStatusBarProtection()
     }
 
     fun updatePaneLayout(showUpButton: Boolean, extraPaddingPx: Int) {

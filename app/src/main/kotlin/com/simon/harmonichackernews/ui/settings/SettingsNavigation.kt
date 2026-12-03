@@ -34,6 +34,7 @@ fun SettingsShell(
     backHandlerEnabled: Boolean,
     onSectionChanged: (SettingsSection) -> Unit,
     onThemeChanged: () -> Unit,
+    onPalettePreviewChanged: (Boolean?) -> Unit,
     modifier: Modifier = Modifier,
     focusHideComments: Boolean = false,
 ) {
@@ -127,6 +128,7 @@ fun SettingsShell(
                 SettingsSection.PaletteTint -> AndroidPaletteTintSettingsScreen(
                     showNavigation = true,
                     onBack = onBack,
+                    onPreviewChanged = onPalettePreviewChanged,
                 )
                 SettingsSection.Account -> AndroidAccountSettingsScreen(
                     showNavigation = singlePane,

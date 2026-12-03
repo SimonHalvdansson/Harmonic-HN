@@ -85,6 +85,7 @@ import com.simon.harmonichackernews.ui.ProvideHarmonicUiDependencies
 import com.simon.harmonichackernews.harmonicAppComposition
 import com.simon.harmonichackernews.navigation.MainDestination
 import com.simon.harmonichackernews.settings.AppLaunchDialog
+import com.simon.harmonichackernews.settings.ThemeSelection
 import com.simon.harmonichackernews.utils.AndroidActivityTheme
 import com.simon.harmonichackernews.widget.refreshStoryWidgets
 import java.util.concurrent.CancellationException
@@ -131,6 +132,15 @@ object AndroidMainNavigationHost {
                 val settings by dependencies.settings.updates.collectAsStateWithLifecycle(
                     initialValue = remember(dependencies) { dependencies.settings.snapshot() },
                 )
+                var previewDark by remember { mutableStateOf<Boolean?>(null) }
+                val windowTheme = previewDark?.let { dark ->
+                    val schemes = settings.appearance.colorSchemes
+                    ThemeSelection.forScheme(schemes.forMode(dark), dark, schemes.styleForMode(dark))
+                } ?: themeSelection
+                LaunchedEffect(windowTheme, LocalConfiguration.current, settings.general.transparentStatusBar) {
+                    AndroidActivityTheme.setupTheme(activity, windowTheme)
+                    controller.onWindowThemeApplied(activity.window.statusBarColor)
+                }
                 ProvideHarmonicUiDependencies(dependencies) {
                     HarmonicTheme(
                         selection = themeSelection,
@@ -148,6 +158,7 @@ object AndroidMainNavigationHost {
                                     activity = activity,
                                     controller = controller,
                                     commentsSwipeBackEnabled = settings.comments.swipeBack,
+                                    onPalettePreviewChanged = { previewDark = it },
                                 )
                             }
                             com.simon.harmonichackernews.ui.AndroidLocalNetworkPermissionHost(
@@ -196,6 +207,7 @@ private fun MainNavigation(
     activity: MainActivity,
     controller: AndroidMainNavigationController,
     commentsSwipeBackEnabled: Boolean,
+    onPalettePreviewChanged: (Boolean?) -> Unit,
 ) {
     val navigationSnapshot by controller.navigationState.state.collectAsStateWithLifecycle()
     val backCompletion = LocalPredictiveBackCompletion.current
@@ -587,8 +599,8 @@ private fun MainNavigation(
                     backHandlerEnabled = navigationSnapshot.currentDestination ==
                         MainDestination.SETTINGS && settingsRequest?.serial == request.serial,
                     onSectionChanged = controller::updateSettingsSection,
+                    onPalettePreviewChanged = onPalettePreviewChanged,
                     onThemeChanged = {
-                        AndroidActivityTheme.setupTheme(activity)
                         appearance.refreshSelection()
                         refreshStoryWidgets(activity, reloadStories = false)
                     },

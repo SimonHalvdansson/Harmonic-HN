@@ -35,8 +35,10 @@ object AndroidActivityTheme {
      * [source 2](https://cs.android.com/android/platform/superproject/+/master:frameworks/base/core/res/remote_color_resources_res/values/colors.xml;l=67)
      */
     private val defaultDarkScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
-    fun setupTheme(activity: ComponentActivity) {
-        val selection = activity.harmonicAppComposition.appearance.selection()
+    fun setupTheme(
+        activity: ComponentActivity,
+        selection: ThemeSelection = activity.harmonicAppComposition.appearance.selection(),
+    ) {
         activity.setTheme(themeResource(selection))
 
         val window = activity.getWindow()

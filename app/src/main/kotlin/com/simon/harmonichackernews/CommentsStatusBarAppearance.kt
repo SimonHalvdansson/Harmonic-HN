@@ -8,7 +8,7 @@ import com.simon.harmonichackernews.utils.AndroidStatusBarProtection
 
 /** Owns the comments pane's system-bar colors and restores the host window on disposal. */
 internal class CommentsStatusBarAppearance(private val activity: Activity) {
-    private var originalColor: Int? = null
+    private var hostColor: Int? = null
     var paneColor: Int = Color.TRANSPARENT
         private set
     var headerColor: Int = Color.TRANSPARENT
@@ -17,7 +17,7 @@ internal class CommentsStatusBarAppearance(private val activity: Activity) {
     private var appliedProtection: Pair<Boolean, Int>? = null
 
     fun capture() {
-        originalColor = activity.window.statusBarColor
+        hostColor = activity.window.statusBarColor
         refreshPaneColor()
         headerColor = paneColor
         appliedProtection = null
@@ -25,6 +25,11 @@ internal class CommentsStatusBarAppearance(private val activity: Activity) {
 
     fun refreshPaneColor() {
         paneColor = AndroidStatusBarProtection.getPaneBackgroundColor(activity)
+    }
+
+    fun updateHostColor(color: Int) {
+        // A retained pane may close after the host has switched themes.
+        if (hostColor != null) hostColor = color
     }
 
     fun update(root: ProtectionLayout, sheetExpanded: Boolean, adaptive: Boolean, transparent: Boolean) {
@@ -45,8 +50,8 @@ internal class CommentsStatusBarAppearance(private val activity: Activity) {
     }
 
     fun restore() {
-        originalColor?.let { activity.window.statusBarColor = it }
-        originalColor = null
+        hostColor?.let { activity.window.statusBarColor = it }
+        hostColor = null
         appliedProtection = null
     }
 }

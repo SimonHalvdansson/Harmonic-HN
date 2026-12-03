@@ -152,9 +152,8 @@ open class MainActivity : BaseActivity() {
     protected override fun onResume() {
         super.onResume()
         if (!::navigationController.isInitialized) return
-        // Reconcile retained UI with the current system mode after returning from the background,
-        // even if a configuration-change refresh was missed. Apply native colors before Compose.
-        refreshTheme()
+        // Re-evaluate system mode and the nighttime schedule after time spent in the background.
+        harmonicAppComposition.appearance.refreshSelection()
         navigationController.onResume()
     }
 
@@ -203,13 +202,8 @@ open class MainActivity : BaseActivity() {
     public override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!::navigationController.isInitialized) return
-        refreshTheme()
-        navigationController.onConfigurationChanged(newConfig)
-    }
-
-    private fun refreshTheme() {
-        AndroidActivityTheme.setupTheme(this)
         harmonicAppComposition.appearance.refreshSelection()
+        navigationController.onConfigurationChanged(newConfig)
     }
 
     private companion object {
