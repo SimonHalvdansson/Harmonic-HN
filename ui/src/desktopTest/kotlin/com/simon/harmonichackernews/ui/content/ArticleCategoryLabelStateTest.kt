@@ -64,7 +64,7 @@ class ArticleCategoryLabelStateTest {
             nativeCache = InMemoryArticleEmbeddingCache(),
         )
         val lifecycleOwner = TestLifecycleOwner()
-        var preferences by mutableStateOf(settings.snapshot())
+        val preferences = settings.snapshot()
         var showRateLimitedStory by mutableStateOf(false)
         var story1Labels = emptyList<String>()
         var story2Labels = emptyList<String>()
@@ -100,13 +100,12 @@ class ArticleCategoryLabelStateTest {
                 if (showRateLimitedStory) {
                     val story2 = rememberArticleCategoryPresentation(
                         storyId = 2,
-                        title = "AI rate limited",
+                        title = "Space rate limited",
                         url = null,
                         description = null,
                         preferences = preferences,
                         runtime = runtime,
                         runtimeState = runtimeState,
-                        requestDelayMillis = 0,
                     )
                     story2Labels = story2.labels
                 }
@@ -128,23 +127,34 @@ class ArticleCategoryLabelStateTest {
             assertEquals(1, story1DescriptionReads)
 
             showRateLimitedStory = true
-            frames(4)
+            frames(20) // Includes the feed's scoring delay.
             assertTrue(story2Labels.isEmpty())
             assertTrue(runtime.state.value.native.paused)
+            fun waitingStoryAttempts() = engine.calls.count { it == "Space rate limited" }
+            assertEquals(1, waitingStoryAttempts())
 
             val callsWhilePaused = engine.calls.size
-            frames(6)
+            frames(20)
             assertEquals(callsWhilePaused, engine.calls.size, "Paused runtime must not loop retries")
 
-            // Simulate another story succeeding later and clearing native.paused while still incomplete.
-            engine.quota = Int.MAX_VALUE
+            // Another story advances preparation but uses all available quota before the row retries.
+            engine.quota = 2
             scope.launch { runtime.scoresForStory(3, "AI other story", null, null) }
-            frames(6)
+            frames(20)
+            assertEquals(3, runtime.state.value.native.completed)
+            assertEquals(2, waitingStoryAttempts())
+            assertTrue(runtime.state.value.native.paused)
+            assertTrue(story2Labels.isEmpty())
 
-            assertEquals(4, runtime.state.value.native.completed)
+            engine.quota = Int.MAX_VALUE
+            scope.launch { runtime.scoresForStory(4, "Space other story", null, null) }
+            frames(20)
+
+            assertEquals(5, runtime.state.value.native.completed)
             assertTrue(runtime.state.value.native.incomplete)
             assertFalse(runtime.state.value.native.paused)
-            assertEquals(listOf("AI"), story2Labels)
+            assertEquals(3, waitingStoryAttempts())
+            assertEquals(listOf("Space"), story2Labels)
             assertEquals(1, story1DescriptionReads, "Scored story effect must not restart on prepareOne() progress")
             assertTrue(story1History.dropWhile { it.isEmpty() }.all { it == listOf("AI") })
         } finally {
