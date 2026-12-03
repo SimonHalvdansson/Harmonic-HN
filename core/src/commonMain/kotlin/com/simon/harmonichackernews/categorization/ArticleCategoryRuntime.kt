@@ -33,7 +33,14 @@ data class ArticleCategoryRuntimeState(
     val error: String? = null,
     val trainingVersion: Int = 0,
     val native: NativeEmbeddingProgress = NativeEmbeddingProgress(checked = true),
-)
+) {
+    fun scoringKey(preferences: ArticleCategoryPreferences): Any =
+        if (preferences.preferSystemEmbeddings && native.model != null) {
+            Triple(native.readyForMatching, native.spaceKey, !native.incomplete)
+        } else {
+            Pair(trainingVersion, preferences.maxInputTokens)
+        }
+}
 
 /** One serialized native engine and a bounded embedding cache shared by feed and training. */
 class ArticleCategoryRuntime(
@@ -68,10 +75,13 @@ class ArticleCategoryRuntime(
         val maxInputTokens: Int,
         val scores: List<ArticleCategoryScore>,
         val space: String? = null,
+        val completeSpace: Boolean = true,
     ) {
         fun matches(trainingRevision: Long?, maxInputTokens: Int, space: String? = null) =
             this.trainingRevision == trainingRevision && this.maxInputTokens == maxInputTokens && this.space == space
-        fun covers(input: String, hasDescription: Boolean) = this.input == input || (this.hasDescription && !hasDescription)
+        fun covers(input: String, hasDescription: Boolean, completeSpace: Boolean = true) =
+            (this.input == input || (this.hasDescription && !hasDescription)) &&
+                (this.completeSpace || !completeSpace)
         fun result() = ArticleCategoryResult(scores,
             if (hasDescription) ArticleCategoryInputSource.PREVIEW_TEXT else ArticleCategoryInputSource.TITLE_ONLY)
     }
@@ -90,12 +100,15 @@ class ArticleCategoryRuntime(
 
     fun observeResult(storyId: Int, title: String, url: String?): Flow<ArticleCategoryResult?> =
         combine(storyScores, training?.revision ?: flowOf<Long?>(null), settings.updates) { entries, configuration, preferences ->
-            entries[StoryKey(storyId, title, url.orEmpty())]?.takeIf { it.matches(configuration, preferences.maxInputTokens, nativeSpaceKey()) }?.result()
+            entries[StoryKey(storyId, title, url.orEmpty())]?.takeIf {
+                it.matches(configuration, preferences.maxInputTokens, nativeSpaceKey(preferences.preferSystemEmbeddings))
+            }?.result()
         }.distinctUntilChanged()
 
     private fun cachedStory(storyId: Int, title: String, url: String?): StoryScores? =
         storyScores.value[StoryKey(storyId, title, url.orEmpty())]?.takeIf { it.matches(training?.revision?.value, settings.snapshot().maxInputTokens, nativeSpaceKey()) }
-    private fun nativeSpaceKey(): String? = if (usingNative) native?.state?.value?.spaceKey else null
+    private fun nativeSpaceKey(preferSystemEmbeddings: Boolean = settings.snapshot().preferSystemEmbeddings): String? =
+        if (preferSystemEmbeddings && native?.state?.value?.model != null) native.state.value.spaceKey else null
     private val mutableState = MutableStateFlow(ArticleCategoryRuntimeState(native = NativeEmbeddingProgress(checked = native == null)))
     val state = mutableState.asStateFlow()
     val supported: Boolean get() = usingNative || (engine != null && models?.isIncluded == true)
@@ -136,13 +149,17 @@ class ArticleCategoryRuntime(
             nativeJob = scope.launch {
                 try {
                     launch {
-                        var previousRevision = -1
-                        var previousModel: String? = null
+                        var previousSpace: String? = null
                         provider.state.collect { progress ->
-                            if (previousRevision != progress.revision || previousModel != progress.model?.signature) {
-                                if (settings.snapshot().preferSystemEmbeddings) storyScores.value = emptyMap()
-                                previousRevision = progress.revision
-                                previousModel = progress.model?.signature
+                            val currentSpace = progress.spaceKey
+                            if (previousSpace != currentSpace) {
+                                if (settings.snapshot().preferSystemEmbeddings) {
+                                    storyScores.update { entries ->
+                                        if (currentSpace == null) emptyMap()
+                                        else entries.filterValues { it.space == currentSpace }
+                                    }
+                                }
+                                previousSpace = currentSpace
                             }
                             mutableState.update { it.copy(native = progress, trainingVersion = it.trainingVersion + 1) }
                         }
@@ -151,10 +168,16 @@ class ArticleCategoryRuntime(
                         combine(resources.map { it.foreground }.distinctUntilChanged(), retries) { foreground, _ -> foreground }
                             .collect { foreground -> if (foreground) lock.withLock { provider.refresh() } }
                     }
-                    combine(settings.updates, resources, training!!.revision,
-                        provider.state.map { it.checked to it.model?.signature }.distinctUntilChanged()) { preferences, resource, configuration, model ->
-                        Triple(preferences.enabled && resource.foreground && !resource.paused, configuration, model)
-                    }.collect { (active, _, model) ->
+                    combine(
+                        settings.updates.map { it.enabled to it.preferSystemEmbeddings }.distinctUntilChanged(),
+                        resources,
+                        training!!.revision,
+                        provider.state.map { it.checked to it.model?.signature }.distinctUntilChanged(),
+                    ) { preferences, resource, configuration, model ->
+                        Pair(Triple(preferences, resource, configuration), model)
+                    }.distinctUntilChanged().collect { (lifecycle, model) ->
+                        val (preferences, resource, _) = lifecycle
+                        val active = preferences.first && resource.foreground && !resource.paused
                         if (!model.first) return@collect
                         if (usingNative) {
                             provider.trainingChanged()
@@ -259,18 +282,21 @@ class ArticleCategoryRuntime(
             if (!progress.readyForMatching) return emptyList()
             val input = ArticleCategories.input(title, description)
             val hasDescription = input != ArticleCategories.input(title, null)
-            if (storyId != null) cachedStory(storyId, title, url)?.takeIf { it.covers(input, hasDescription) }?.let { return it.scores }
+            if (storyId != null) cachedStory(storyId, title, url)?.takeIf { it.covers(input, hasDescription, !progress.incomplete) }?.let { return it.scores }
             val configuration = training?.revision?.value
+            if (configuration != null && progress.trainingRevision != configuration) return emptyList()
             return try {
                 val scores = provider.scores(title, description) { usingNative && settings.snapshot().enabled && resources.value.foreground && !resources.value.paused }
                 val current = provider.state.value
                 if (!current.readyForMatching || progress.model != current.model ||
                     (progress.model?.supportsPartialCategoryMatching != true && progress.revision != current.revision) ||
+                    (configuration != null && current.trainingRevision != configuration) ||
                     !usingNative || configuration != training?.revision?.value ||
                     !settings.snapshot().enabled || !resources.value.foreground || resources.value.paused) return emptyList()
                 if (storyId != null) {
-                    val entry = StoryScores(input, hasDescription, configuration, settings.snapshot().maxInputTokens, scores, current.spaceKey)
-                    storyScores.update { old -> LinkedHashMap(old).apply {
+                    val maxInputTokens = settings.snapshot().maxInputTokens
+                    val entry = StoryScores(input, hasDescription, configuration, maxInputTokens, scores, current.spaceKey, completeSpace = !current.incomplete)
+                    storyScores.update { old -> LinkedHashMap(old.filterValues { it.matches(configuration, maxInputTokens, current.spaceKey) }).apply {
                         val key = StoryKey(storyId, title, url.orEmpty())
                         remove(key)
                         put(key, entry)

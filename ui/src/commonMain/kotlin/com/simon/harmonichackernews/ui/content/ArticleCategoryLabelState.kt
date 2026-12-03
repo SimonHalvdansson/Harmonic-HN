@@ -38,7 +38,8 @@ internal fun rememberArticleCategoryPresentation(
         val results = remember(runtime, storyId, title, url) { runtime.observeResult(storyId, title, url) }
         val result by results.collectAsStateWithLifecycle(initialValue = runtime.cachedResult(storyId, title, url))
         val currentCachedDescription by rememberUpdatedState(cachedDescription)
-        LaunchedEffect(runtimeState, description, requestDelayMillis) {
+        val scoringKey = runtimeState.scoringKey(preferences)
+        LaunchedEffect(runtimeState.status, preferences.preferSystemEmbeddings, scoringKey, description, requestDelayMillis) {
             if (runtimeState.status == ArticleCategoryStatus.READY) {
                 if (requestDelayMillis > 0 && runtime.cachedScores(storyId, title, url) == null) delay(requestDelayMillis)
                 val cached = try { currentCachedDescription?.invoke() }

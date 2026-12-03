@@ -17,11 +17,12 @@ data class NativeEmbeddingProgress(
     val preparing: Boolean = false,
     val error: String? = null,
     val revision: Int = 0,
+    val trainingRevision: Long = 0L,
 ) {
     val incomplete: Boolean get() = model != null && completed < total
     val readyForMatching: Boolean get() = model != null && total > 0 && !preparing &&
         (completed == total || model.supportsPartialCategoryMatching)
-    internal val spaceKey: String? get() = model?.let { "${it.signature}:${it.dimensions}:$revision" }
+    internal val spaceKey: String? get() = model?.let { "${it.signature}:${it.dimensions}:${it.tokenLimit}:$trainingRevision" }
 }
 
 /** Foreground-only, serialized inference. Every successful vector is durable before the next call. */
@@ -74,6 +75,7 @@ class NativeArticleCategories(
 
     /** Round robin across categories, then across headline and preview views. */
     private suspend fun rebuild() {
+        val trainingRevision = training.revision.value
         val groups = training.categories.map { training.examples(it.id) }
         val ordered = buildList {
             repeat(groups.maxOfOrNull { it.size } ?: 0) { index ->
@@ -91,7 +93,7 @@ class NativeArticleCategories(
         pending = missing
         updateSpace()
         mutableState.value = state.value.copy(completed = ordered.size - pending.size, total = ordered.size,
-            revision = state.value.revision + 1)
+            revision = state.value.revision + 1, trainingRevision = trainingRevision)
     }
 
     /** Selection changes retain the cached native space for an immediate switch back. */
