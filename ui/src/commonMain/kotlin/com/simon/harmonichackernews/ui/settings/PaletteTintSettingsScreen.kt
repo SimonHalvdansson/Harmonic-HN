@@ -85,26 +85,31 @@ private val PalettePreviewSamples = listOf(
         index = "1.", title = "How machines learn to see", previewText = "",
         points = 28, domain = "mit.edu", domainWithoutTopLevel = "mit",
         age = "2h", commentCount = 42, previewImageFallback = Res.drawable.palette1,
+        faviconFallback = Res.drawable.mit_favicon, tintFaviconFallback = false,
     ),
     StoryRowModel(
         index = "2.", title = "How New York’s skyline was built", previewText = "",
         points = 96, domain = "nyc.gov", domainWithoutTopLevel = "nyc",
         age = "4h", commentCount = 28, previewImageFallback = Res.drawable.palette2,
+        faviconFallback = Res.drawable.nyc_favicon, tintFaviconFallback = false,
     ),
     StoryRowModel(
         index = "3.", title = "Mapping buildings with 3D scans", previewText = "",
         points = 73, domain = "ieee.org", domainWithoutTopLevel = "ieee",
         age = "3h", commentCount = 16, previewImageFallback = Res.drawable.palette3,
+        faviconFallback = Res.drawable.ieee_favicon, tintFaviconFallback = false,
     ),
     StoryRowModel(
         index = "4.", title = "Rendering impossible architecture", previewText = "",
         points = 54, domain = "blender.org", domainWithoutTopLevel = "blender",
         age = "5h", commentCount = 37, previewImageFallback = Res.drawable.palette4,
+        faviconFallback = Res.drawable.blender_favicon, tintFaviconFallback = false,
     ),
     StoryRowModel(
         index = "5.", title = "Photographing a rocket launch at night", previewText = "",
         points = 85, domain = "nasa.gov", domainWithoutTopLevel = "nasa",
         age = "1h", commentCount = 61, previewImageFallback = Res.drawable.palette5,
+        faviconFallback = Res.drawable.nasa_favicon, tintFaviconFallback = false,
     ),
 )
 
