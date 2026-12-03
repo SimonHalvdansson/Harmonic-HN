@@ -111,6 +111,8 @@ import com.simon.harmonichackernews.ui.content.rememberContentTypography
 import com.simon.harmonichackernews.ui.content.toStoryRowStyle
 import com.simon.harmonichackernews.network.StoryPreviewResourceState
 import com.simon.harmonichackernews.ui.common.LazyContentList
+import com.simon.harmonichackernews.ui.common.currentSharedHazeState
+import com.simon.harmonichackernews.ui.common.sharedHazeSource
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -368,6 +370,11 @@ internal fun StoriesList(
                     key = { story -> story.id },
                     contentType = { story -> if (story.isComment) "comment" else "story" },
                     modifier = Modifier
+                        .then(
+                            if (searchMode) Modifier.sharedHazeSource(currentSharedHazeState())
+                                .background(MaterialTheme.colorScheme.pageBackground)
+                            else Modifier,
+                        )
                         .nestedScroll(peekScroll)
                         .statusBarScrollToTop(
                             enabled = searchMode == controller.searching && !controller.isStoryPreviewShowing(),

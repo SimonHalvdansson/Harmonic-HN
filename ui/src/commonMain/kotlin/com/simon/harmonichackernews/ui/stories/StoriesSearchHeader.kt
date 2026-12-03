@@ -10,27 +10,38 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.simon.harmonichackernews.StorySearchSource
+import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
+import com.simon.harmonichackernews.ui.common.HazeGlassAppearance
+import com.simon.harmonichackernews.ui.common.currentSharedHazeState
+import com.simon.harmonichackernews.ui.common.sharedHazeBackground
 import com.simon.harmonichackernews.ui.content.HarmonicDropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.simon.harmonichackernews.ui.content.HarmonicSelectableMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_arrow_back
+import com.simon.harmonichackernews.resources.ic_check
 import com.simon.harmonichackernews.resources.ic_close
 import com.simon.harmonichackernews.presentation.StorySearchOption
 import kotlinx.coroutines.delay
@@ -221,38 +233,75 @@ private fun SearchOptionChip(
     onSelected: (Int) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
-        FilterChip(
-            selected = false,
-            onClick = { expanded = true },
-            // A hover shadow bleeds through the transparent chip around its animated label.
-            // Keep the chip flat; Material's hover state layer still provides feedback.
-            elevation = FilterChipDefaults.filterChipElevation(hoveredElevation = 0.dp),
-            label = {
-                // Resize the label inside the chip so its border follows every frame. Resizing
-                // an outer box instead clips a fully sized chip at the old trailing edge.
-                AnimatedContent(
-                    targetState = label,
-                    transitionSpec = {
-                        (fadeIn(tween(60, delayMillis = 140)) togetherWith fadeOut(tween(35)))
-                            .using(SizeTransform(clip = false) { initialSize, targetSize ->
-                                // Let a long outgoing label disappear before the surface contracts;
-                                // reveal the incoming label only once its complete width is ready.
-                                if (targetSize.width < initialSize.width) {
-                                    tween(105, delayMillis = 35)
-                                } else {
-                                    tween(140)
-                                }
-                            })
-                    },
-                    contentAlignment = Alignment.CenterStart,
-                    label = "search filter label",
-                ) { visibleLabel ->
-                    Text(visibleLabel, maxLines = 1, softWrap = false)
-                }
-            },
-            border = BorderStroke(1.dp, iconColor),
-        )
+    // Keep the outgoing menu's checkmark in place while the chip adopts its new label.
+    var checkedLabelAtOpen by remember { mutableStateOf(label) }
+    val colors = MaterialTheme.colorScheme
+    val selected = label != labels.firstOrNull()
+    val glass = LocalHazeGlassEnabled.current
+    val shape = RoundedCornerShape(12.dp)
+    val tint = if (expanded || selected) {
+        colors.secondaryContainer.copy(alpha = 0.84f)
+    } else {
+        colors.surfaceContainerLow.copy(alpha = 0.56f)
+    }
+    val border = when {
+        expanded -> BorderStroke(1.dp, colors.primary.copy(alpha = 0.55f))
+        glass -> null
+        else -> BorderStroke(1.dp, colors.outlineVariant)
+    }
+    Box(Modifier.minimumInteractiveComponentSize()) {
+        // Reserve the touch target outside the glass so the material follows the visible chip.
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+            FilterChip(
+                selected = selected,
+                onClick = {
+                    checkedLabelAtOpen = label
+                    expanded = true
+                },
+                shape = shape,
+                modifier = Modifier
+                    .sharedHazeBackground(
+                        currentSharedHazeState(), tint, shape,
+                        glassAppearance = HazeGlassAppearance.Subtle,
+                    )
+                    .then(
+                        if (glass) Modifier.graphiteGlass(shape, colors.surface.luminance() < 0.5f, expanded || selected)
+                        else Modifier,
+                    )
+                    .heightIn(min = FilterChipDefaults.Height + 4.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = Color.Transparent,
+                    labelColor = if (expanded) colors.onSecondaryContainer else iconColor,
+                    selectedContainerColor = Color.Transparent,
+                    selectedLabelColor = colors.onSecondaryContainer,
+                ),
+                elevation = FilterChipDefaults.filterChipElevation(hoveredElevation = 0.dp),
+                label = {
+                    // Resize the label inside the chip so its border follows every frame. Resizing
+                    // an outer box instead clips a fully sized chip at the old trailing edge.
+                    AnimatedContent(
+                        targetState = label,
+                        transitionSpec = {
+                            (fadeIn(tween(60, delayMillis = 140)) togetherWith fadeOut(tween(35)))
+                                .using(SizeTransform(clip = false) { initialSize, targetSize ->
+                                    // Let a long outgoing label disappear before the surface contracts;
+                                    // reveal the incoming label only once its complete width is ready.
+                                    if (targetSize.width < initialSize.width) {
+                                        tween(105, delayMillis = 35)
+                                    } else {
+                                        tween(140)
+                                    }
+                                })
+                        },
+                        contentAlignment = Alignment.CenterStart,
+                        label = "search filter label",
+                    ) { visibleLabel ->
+                        Text(visibleLabel, maxLines = 1, softWrap = false)
+                    }
+                },
+                border = border,
+            )
+        }
         HarmonicDropdownMenu(
             expanded = expanded,
             onDismiss = { expanded = false },
@@ -260,7 +309,8 @@ private fun SearchOptionChip(
             containerColor = menuColor,
         ) {
             labels.forEachIndexed { index, option ->
-                DropdownMenuItem(
+                HarmonicSelectableMenuItem(
+                    selected = option == checkedLabelAtOpen,
                     text = {
                         Text(
                             text = option,
@@ -273,10 +323,19 @@ private fun SearchOptionChip(
                         expanded = false
                         onSelected(index)
                     },
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    trailingIcon = { RadioButton(selected = option == label, onClick = null) },
+                    leadingIcon = { Spacer(Modifier.size(18.dp)) },
+                    selectedLeadingIcon = {
+                        Icon(painterResource(Res.drawable.ic_check), null, Modifier.size(18.dp), tint = colors.primary)
+                    },
                 )
             }
         }
     }
+}
+
+private fun Modifier.graphiteGlass(shape: RoundedCornerShape, dark: Boolean, active: Boolean): Modifier {
+    val tintAlpha = if (dark) 0.10f else 0.085f
+    val tint = Color(0xFF8793A1).copy(alpha = if (active) tintAlpha * 0.55f else tintAlpha)
+    val edge = if (dark) Color(0xFFC7CFD7).copy(alpha = 0.42f) else Color(0xFF485360).copy(alpha = 0.43f)
+    return background(tint).border(1.dp, edge, shape)
 }

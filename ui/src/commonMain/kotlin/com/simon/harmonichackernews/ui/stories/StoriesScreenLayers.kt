@@ -2,6 +2,8 @@
 
 package com.simon.harmonichackernews.ui.stories
 
+import com.simon.harmonichackernews.ui.common.HazeHost
+
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -107,7 +109,8 @@ fun StoriesRoot(
                             24.dp.toPx() * (1f - standardSearchProgress)
                         }
                     },
-                content = searchLayer,
+                // Search controls sample their own results, including during the frontpage crossfade.
+                content = { HazeHost(content = searchLayer) },
             )
         }
         overlay()
