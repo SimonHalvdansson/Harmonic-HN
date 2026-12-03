@@ -244,6 +244,85 @@ class NativeArticleCategoriesTest {
         assertEquals(1, repository.exampleSimilarities(custom).size)
     }
 
+    @Test fun partialPreparationProgressKeepsExistingStoryScoresStableAndUpgradesOnCompletion() = runTest {
+        val engine = Engine(supportsPartialCategoryMatching = true).apply { quota = 1 }
+        val repository = training().apply { loadDefaults() }
+        val settings = ArticleCategorySettings(InMemoryKeyValueStore(), emptyFlow(), { repository.categories })
+        settings.setEnabled(true)
+        val runtime = ArticleCategoryRuntime(settings, null, null, backgroundScope,
+            training = repository, nativeEngine = engine, nativeCache = InMemoryArticleEmbeddingCache())
+        runtime.start(); runCurrent()
+        assertEquals(1, runtime.state.value.native.completed)
+        assertTrue(runtime.state.value.native.incomplete)
+        assertTrue(runtime.state.value.native.readyForMatching)
+
+        engine.quota = Int.MAX_VALUE
+        val observed = mutableListOf<ArticleCategoryResult?>()
+        backgroundScope.launch { runtime.observeResult(101, "Opened comment story", null).collect { observed += it } }
+        runCurrent()
+        assertEquals(listOf<ArticleCategoryResult?>(null), observed)
+
+        assertTrue(runtime.scoresForStory(101, "Opened comment story", null, null).isNotEmpty())
+        runCurrent()
+        assertEquals(2, runtime.state.value.native.completed)
+        assertNotNull(runtime.cachedResult(101, "Opened comment story", null))
+        assertEquals(2, observed.size)
+        assertNotNull(observed[1])
+
+        val keyWhileIncomplete = runtime.state.value.scoringKey(settings.snapshot())
+        runtime.scoresForStory(102, "Background list story", null, null); runCurrent()
+        assertEquals(3, runtime.state.value.native.completed)
+        assertEquals(keyWhileIncomplete, runtime.state.value.scoringKey(settings.snapshot()))
+        assertNotNull(runtime.cachedResult(101, "Opened comment story", null))
+        assertTrue(observed.drop(1).none { it == null })
+
+        val callsBeforeRepeat = engine.inputs.size
+        assertTrue(runtime.scoresForStory(101, "Opened comment story", null, null).isNotEmpty())
+        assertEquals(callsBeforeRepeat, engine.inputs.size)
+
+        runtime.scoresForStory(103, "Another list story", null, null); runCurrent()
+        assertEquals(4, runtime.state.value.native.completed)
+        assertFalse(runtime.state.value.native.incomplete)
+        assertNotEquals(keyWhileIncomplete, runtime.state.value.scoringKey(settings.snapshot()))
+        assertNotNull(runtime.cachedResult(101, "Opened comment story", null))
+        assertTrue(observed.drop(1).none { it == null })
+
+        val callsBeforeUpgrade = engine.inputs.size
+        assertTrue(runtime.scoresForStory(101, "Opened comment story", null, null).isNotEmpty())
+        runCurrent()
+        assertEquals(callsBeforeUpgrade, engine.inputs.size)
+        assertNotNull(runtime.cachedResult(101, "Opened comment story", null))
+        assertTrue(observed.drop(1).none { it == null })
+    }
+
+    @Test fun foregroundResumePreservesNativeScoresWhileTrainingEditAndModelChangeInvalidateThem() = runTest {
+        val engine = Engine(supportsPartialCategoryMatching = true)
+        val repository = training().apply { loadDefaults() }
+        val settings = ArticleCategorySettings(InMemoryKeyValueStore(), emptyFlow(), { repository.categories })
+        settings.setEnabled(true)
+        val runtime = ArticleCategoryRuntime(settings, null, null, backgroundScope,
+            training = repository, nativeEngine = engine, nativeCache = InMemoryArticleEmbeddingCache())
+        runtime.start(); runCurrent()
+        val initialScores = runtime.scoresForStory(101, "Opened comment story", null, null)
+        assertTrue(initialScores.isNotEmpty())
+        assertEquals(initialScores, runtime.cachedScores(101, "Opened comment story", null))
+
+        runtime.setForeground(false); runCurrent()
+        runtime.setForeground(true); runCurrent()
+        assertEquals(initialScores, runtime.cachedScores(101, "Opened comment story", null))
+
+        repository.removeExample("ai", 2)
+        assertNull(runtime.cachedScores(101, "Opened comment story", null))
+        runCurrent()
+        assertTrue(runtime.scoresForStory(101, "Opened comment story", null, null).isNotEmpty())
+        assertNotNull(runtime.cachedScores(101, "Opened comment story", null))
+
+        engine.signature = "revision-2"
+        runtime.setForeground(false); runCurrent()
+        runtime.setForeground(true); runCurrent()
+        assertNull(runtime.cachedScores(101, "Opened comment story", null))
+    }
+
     private fun training() = ArticleCategoryTraining(InMemoryKeyValueStore(), { FloatArray(768) }).apply { setDefaultLoader { seed() } }
     private fun seed(): ByteArray {
         val stories = listOf("AI first", "AI second", "Space first", "Space second").mapIndexed { i, title -> ArticleTrainingStory(i + 1, title) }
