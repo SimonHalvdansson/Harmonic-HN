@@ -515,7 +515,7 @@ internal fun StoriesList(
                                     // New or changed rows still need the current time during a long session.
                                     Clock.System.now().toEpochMilliseconds(),
                                 ).copy(categoryLabels = categories.labels,
-                                    categoryIds = categories.inspection?.labelScores?.map { it.categoryId }.orEmpty(),
+                                    categoryIds = categories.categoryIds,
                                     authorName = story.by.orEmpty(),
                                     authorTag = authorTag,
                                     authorTagColor = authorColor)

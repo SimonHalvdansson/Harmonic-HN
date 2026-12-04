@@ -147,7 +147,9 @@ data class StoryRowModel(
     val authorName: String = "",
     val authorTag: String = "",
     val authorTagColor: com.simon.harmonichackernews.settings.UserTagColor = com.simon.harmonichackernews.settings.UserTagColor.Theme,
-)
+) {
+    val displayedCategoryIds: List<String> get() = categoryInspection?.categoryIds ?: categoryIds
+}
 
 @Immutable
 data class StoryRowStyle(
@@ -594,7 +596,7 @@ fun StoryRow(
                                             CategoryLabelText(label, categoryColors,
                                                 categoryModifier.animateStoryRowTextSize(placementAnimation, storyCategoryFontSize(style.textSize).value)
                                                     .graphicsLayer { alpha = storyCategoryAlpha(dimAlpha) },
-                                                model.categoryIds.getOrNull(index), storyCategoryFontSize(style.textSize))
+                                                model.displayedCategoryIds.getOrNull(index), storyCategoryFontSize(style.textSize))
                                         }
                                     }
                                 }
@@ -937,7 +939,7 @@ private fun StoryMainContent(
                         style = storyRowTextStyle,
                     )
                     if (!categoriesWithMetadata(model, style)) StoryCategoryLabels(model.categoryLabels, storyCategoryAlpha(dimAlpha), tintedSurface, animate = animateContentChanges,
-                        inspection = model.categoryInspection.takeIf { inspectCategories }, categoryIds = model.categoryIds,
+                        inspection = model.categoryInspection.takeIf { inspectCategories }, categoryIds = model.displayedCategoryIds,
                         placementAnimation = placementAnimation, fontSize = storyCategoryFontSize(style.textSize))
                 }
                 StoryVisibility(

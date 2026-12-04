@@ -216,6 +216,35 @@ class CategoryInspectorTest {
     }
 
     @Test
+    fun inspectedSubmissionsUseTheSameCategoryIconsAsFeedRows() = SwingUtilities.invokeAndWait {
+        val inspection = sampleCategoryInspection()
+        val base = SettingsStoryPreviewModel.copy(categoryLabels = inspection.labels)
+        val row = mutableStateOf(base)
+        val bootstrap = com.simon.harmonichackernews.app.DesktopHarmonicAppBootstrap.inMemory("CategoryIconTest")
+        val settings = com.simon.harmonichackernews.presentation.StoryDisplaySettings.from(bootstrap.app.userSettings.story)
+        try {
+            for (location in com.simon.harmonichackernews.settings.CategoryTagLocation.entries) {
+                val style = settings.copy(categoryTagLocation = location)
+                    .toStoryRowStyle(StoryRowStyleContext(base.points, base.commentCount, false))
+                val scene = ImageComposeScene(360, 200, Density(1f)) {
+                    MaterialTheme { StoryRow(row.value, style, animateChanges = false, listItem = true) }
+                }
+                var time = 0L
+                fun render(model: StoryRowModel): ByteArray {
+                    row.value = model
+                    repeat(5) { scene.render(time.also { time += 16_666_667L }).close() }
+                    return scene.render(time).use { image -> image.encodeToData()!!.use { it.bytes } }
+                }
+                try {
+                    val expected = render(base.copy(categoryIds = inspection.categoryIds))
+                    assertTrue(expected.contentEquals(render(base.copy(categoryInspection = inspection))), location.name)
+                    assertTrue(!expected.contentEquals(render(base)), "The generic icon must differ at $location")
+                } finally { scene.close() }
+            }
+        } finally { bootstrap.close() }
+    }
+
+    @Test
     fun storiesKeepCategoryLabelsCompactAndTapsBelongToTheStory() = SwingUtilities.invokeAndWait {
         var storyClicks = 0
         val sample = sampleCategoryInspection()

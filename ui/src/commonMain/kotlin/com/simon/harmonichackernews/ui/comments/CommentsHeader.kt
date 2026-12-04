@@ -412,7 +412,8 @@ fun CommentsHeader(
                                                 com.simon.harmonichackernews.ui.content.StoryCategoryLabels(
                                                     if (settings.showHeaderCategories) categories.labels else emptyList(), 1f,
                                                     tintedSurface = visibleHeaderBackground.takeIf { settings.tintHeader },
-                                                    topSpacing = 3.dp, bottomSpacing = 4.dp, inspection = categories.inspection)
+                                                    topSpacing = 3.dp, bottomSpacing = 4.dp, inspection = categories.inspection,
+                                                    categoryIds = categories.categoryIds)
                                             }
                                         }
                                         val linkInfo: @Composable () -> Unit = {

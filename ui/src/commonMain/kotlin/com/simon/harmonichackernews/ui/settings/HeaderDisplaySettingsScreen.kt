@@ -229,11 +229,13 @@ fun HeaderDisplaySettingsRoute(
                 HeaderPreviewSample.TEXT_POST, HeaderPreviewSample.LINK_PREVIEW -> "software"
                 else -> "science"
             }
-            val labels = if (showArticleCategories) categoryPreferences.previewTags()
-                .sortedByDescending { it.id == preferredTag }.take(minOf(2, categoryPreferences.maxLabels)).map { it.name }
+            val tags = if (showArticleCategories) categoryPreferences.previewTags()
+                .sortedByDescending { it.id == preferredTag }.take(minOf(2, categoryPreferences.maxLabels))
             else emptyList()
             CompositionLocalProvider(
-                LocalCommentStoryCategories provides ArticleCategoryLabelPresentation(labels),
+                LocalCommentStoryCategories provides ArticleCategoryLabelPresentation(
+                    labels = tags.map { it.name }, categoryIds = tags.map { it.id },
+                ),
                 LocalAnimatePostBackground provides true,
             ) {
                 HeaderDisplayPreview(displaySettings, settings.general.bookmarksEnabled, onBack, sample,

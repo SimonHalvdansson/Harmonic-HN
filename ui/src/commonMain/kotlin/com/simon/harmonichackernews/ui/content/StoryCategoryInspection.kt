@@ -16,6 +16,7 @@ data class StoryCategoryInspection(
     // Result and preferences are snapshots. Resolve once instead of filtering and sorting for
     // every chip; copying the inspection with newer scores/settings rebuilds both projections.
     val labelScores = ArticleCategories.labelScores(result.scores, preferences)
+    val categoryIds = labelScores.map { it.categoryId }
     val labels = labelScores.mapNotNull { score ->
         preferences.categories.firstOrNull { it.id == score.categoryId }?.let(preferences::name)
     }
@@ -24,6 +25,7 @@ data class StoryCategoryInspection(
 internal data class ArticleCategoryLabelPresentation(
     val labels: List<String> = emptyList(),
     val inspection: StoryCategoryInspection? = null,
+    val categoryIds: List<String> = inspection?.categoryIds.orEmpty(),
 ) {
     companion object { val Empty = ArticleCategoryLabelPresentation() }
 }

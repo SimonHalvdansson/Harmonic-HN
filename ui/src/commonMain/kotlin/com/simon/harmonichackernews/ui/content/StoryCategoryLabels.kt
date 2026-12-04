@@ -77,7 +77,7 @@ internal fun StoryCategoryLabels(
     topSpacing: Dp = 2.dp,
     bottomSpacing: Dp = 4.dp,
     inspection: StoryCategoryInspection? = null,
-    categoryIds: List<String> = inspection?.labelScores?.map { it.categoryId }.orEmpty(),
+    categoryIds: List<String> = inspection?.categoryIds.orEmpty(),
     placementAnimation: StoryRowPlacementAnimation? = null,
     fontSize: TextUnit = 11.sp,
 ) {
@@ -108,14 +108,14 @@ internal fun StoryCategoryLabels(
                     } else StoryRowMovingContent(placementAnimation, "category-$label") {
                         CategoryLabelText(label, colors,
                             modifier = Modifier.animateStoryRowTextSize(placementAnimation, fontSize.value),
-                            categoryId = categoryIds.getOrNull(index), fontSize = fontSize)
+                            categoryId = visible.categoryIds.getOrNull(index), fontSize = fontSize)
                     }
                 }
             }
         }
     }
     if (animate) AnimatedContent(
-        targetState = CategoryLabelContent(labels, inspection),
+        targetState = CategoryLabelContent(labels, categoryIds, inspection),
         contentKey = { it.labels },
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopStart,
@@ -125,7 +125,7 @@ internal fun StoryCategoryLabels(
         },
         label = "story categories",
     ) { content(it) }
-    else content(CategoryLabelContent(labels, inspection))
+    else content(CategoryLabelContent(labels, categoryIds, inspection))
     inspector?.let { source ->
         CategoryInspectorDialog(source,
             onSourceReadyToCover = { sourceCovered = true },
@@ -134,7 +134,7 @@ internal fun StoryCategoryLabels(
     }
 }
 
-private data class CategoryLabelContent(val labels: List<String>, val inspection: StoryCategoryInspection?)
+private data class CategoryLabelContent(val labels: List<String>, val categoryIds: List<String>, val inspection: StoryCategoryInspection?)
 
 @Composable
 internal fun storyCategoryColors(tintedSurface: (() -> Color)?): StoryCategoryColors {

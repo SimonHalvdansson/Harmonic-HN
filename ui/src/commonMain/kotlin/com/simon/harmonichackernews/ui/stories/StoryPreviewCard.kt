@@ -249,7 +249,7 @@ fun StoryPreviewCard(
             tintedSurface = if (settings.tintCardsFromImages) ({ cardColor }) else null,
             topSpacing = 6.dp,
             bottomSpacing = 0.dp,
-            categoryIds = categories.inspection?.labelScores?.map { it.categoryId }.orEmpty(),
+            categoryIds = categories.categoryIds,
             fontSize = storyCategoryFontSize(settings.storyTextSize),
         )
     }
@@ -395,7 +395,7 @@ fun StoryPreviewCard(
                                 val colors = storyCategoryColors(if (settings.tintCardsFromImages) ({ cardColor }) else null)
                                 categories.labels.forEachIndexed { index, label ->
                                     CategoryLabelText(label, colors, fontSize = storyCategoryFontSize(settings.storyTextSize),
-                                        categoryId = categories.inspection?.labelScores?.getOrNull(index)?.categoryId)
+                                        categoryId = categories.categoryIds.getOrNull(index))
                                 }
                             }
                         }
