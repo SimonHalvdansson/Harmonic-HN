@@ -139,6 +139,7 @@ class StoredSettingsMutatorTest {
         mutator.setUserAvatarsEnabled(true)
         mutator.setGlassPreset(GlassSurface.Comments, GlassPreset.Prism)
         mutator.setPostBackgroundStyle(PostBackgroundStyle.RepeatImage)
+        mutator.setHeaderBackgroundStyle(PostBackgroundStyle.RepeatImage)
         mutator.applyWelcomePreset(WelcomePreset.Glass)
         val repository = AppSettingsRepository(store, kotlinx.coroutines.flow.emptyFlow())
         val glass = repository.snapshot()
@@ -148,6 +149,7 @@ class StoredSettingsMutatorTest {
             assertEquals(surface.defaultPreset, glass.surfaceEffects.glass.preset(surface))
         }
         assertEquals(PostBackgroundStyle.Gradient, glass.story.backgroundStyle)
+        assertEquals(PostBackgroundStyle.Gradient, glass.comments.headerTint.backgroundStyle)
         mutator.applyWelcomePreset(WelcomePreset.Simple)
         assertEquals(WelcomePreset.Simple, WelcomePreset.current(repository.snapshot()))
         assertEquals(PostBackgroundStyle.Solid, settings.story.backgroundStyle)

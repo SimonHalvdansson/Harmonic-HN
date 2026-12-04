@@ -23,31 +23,31 @@ class StoredSettingsMutator(
     }
 
     fun setPostBackgroundStyle(style: PostBackgroundStyle) {
-        store.update {
-            writePostBackgroundStyle(style)
-            if (style == PostBackgroundStyle.Gradient) {
-                putBoolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, true)
-                ensureTintedCardStyle()
-            }
-        }
+        store.update { writePostBackgroundStyle(style) }
     }
 
     private fun KeyValueStore.Editor.writePostBackgroundStyle(style: PostBackgroundStyle) {
         putBoolean(UserPreferenceKeys.GRADIENT_POSTS, style == PostBackgroundStyle.Gradient)
         putBoolean(UserPreferenceKeys.REPEAT_STORY_IMAGE, style == PostBackgroundStyle.RepeatImage)
+        if (style == PostBackgroundStyle.Gradient) {
+            putBoolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, true)
+            ensureTintedCardStyle()
+        }
     }
 
     fun setHeaderBackgroundStyle(style: PostBackgroundStyle) {
+        store.update { writeHeaderBackgroundStyle(style) }
+    }
+
+    private fun KeyValueStore.Editor.writeHeaderBackgroundStyle(style: PostBackgroundStyle) {
         val tint = when (style) {
             PostBackgroundStyle.Gradient -> CommentsHeaderTint.GRADIENT
             PostBackgroundStyle.RepeatImage -> CommentsHeaderTint.REPEAT_IMAGE
             PostBackgroundStyle.Solid -> CommentsHeaderTint.IMAGE
         }
-        store.update {
-            // Off and Theme already produce solid backgrounds. Preserve their source on a repeated selection.
-            if (style != PostBackgroundStyle.Solid || storedHeaderBackgroundStyle() != PostBackgroundStyle.Solid) {
-                writeHeaderTint(tint)
-            }
+        // Off and Theme already produce solid backgrounds. Preserve their source on a repeated selection.
+        if (style != PostBackgroundStyle.Solid || storedHeaderBackgroundStyle() != PostBackgroundStyle.Solid) {
+            writeHeaderTint(tint)
         }
     }
 
@@ -347,7 +347,15 @@ class StoredSettingsMutator(
     }
 
     fun setSurfaceEffectMode(value: SurfaceEffectMode) {
-        store.update { writeSurfaceEffectMode(value) }
+        store.update {
+            writeSurfaceEffectMode(value)
+            val background = when (value) {
+                SurfaceEffectMode.Solid -> PostBackgroundStyle.Solid
+                SurfaceEffectMode.Frosted, SurfaceEffectMode.Glass -> PostBackgroundStyle.Gradient
+            }
+            writePostBackgroundStyle(background)
+            writeHeaderBackgroundStyle(background)
+        }
     }
 
     private fun KeyValueStore.Editor.writeSurfaceEffectMode(value: SurfaceEffectMode) {
@@ -399,7 +407,7 @@ class StoredSettingsMutator(
             writeSurfaceEffectMode(preset.surfaceMode)
             writePostBackgroundStyle(if (preset == WelcomePreset.Glass) PostBackgroundStyle.Gradient else PostBackgroundStyle.Solid)
             if (preset == WelcomePreset.Glass) {
-                if (storedHeaderBackgroundStyle() == PostBackgroundStyle.RepeatImage) writeHeaderTint(CommentsHeaderTint.IMAGE)
+                writeHeaderBackgroundStyle(PostBackgroundStyle.Gradient)
                 GlassSurface.entries.forEach { remove(it.presetKey) }
             }
             putString(UserPreferenceKeys.STORY_DISPLAY_STYLE, preset.displayStyle.storedValue)

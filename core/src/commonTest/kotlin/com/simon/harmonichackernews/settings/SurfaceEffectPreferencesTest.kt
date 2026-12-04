@@ -35,11 +35,13 @@ class SurfaceEffectPreferencesTest {
         }
     }
 
-    @Test fun selectingAMaterialAppliesAcrossSurfacesAndRetainsTintAndPresetChoices() {
-        repository.setPostBackgroundStyle(PostBackgroundStyle.Gradient)
-        repository.setCommentsHeaderTint(CommentsHeaderTint.GRADIENT)
+    @Test fun selectingAMaterialSetsBothBackgroundsAndRetainsSurfacePresets() {
         for (surface in GlassSurface.entries) repository.setGlassPresetAndEnable(surface, GlassPreset.Clear)
         for (mode in listOf(SurfaceEffectMode.Solid, SurfaceEffectMode.Frosted, SurfaceEffectMode.Glass)) {
+            repository.setPostBackgroundStyle(PostBackgroundStyle.RepeatImage)
+            repository.setHeaderBackgroundStyle(PostBackgroundStyle.RepeatImage)
+            repository.setStoryBoolean(StoryBooleanPreference.TINT_CARD_USING_PREVIEW, false)
+            repository.setStoryString(StoryStringPreference.DISPLAY_STYLE, DisplayStyle.FLAT.storedValue)
             repository.setSurfaceEffectMode(mode)
             val settings = repository.snapshot()
             for (surface in GlassSurface.entries) {
@@ -49,8 +51,11 @@ class SurfaceEffectPreferencesTest {
             }
             assertEquals(mode == SurfaceEffectMode.Glass, settings.story.glassPosts)
             assertEquals(mode == SurfaceEffectMode.Glass, settings.comments.glassHeader)
-            assertEquals(PostBackgroundStyle.Gradient, settings.story.backgroundStyle)
-            assertEquals(CommentsHeaderTint.GRADIENT, settings.comments.headerTint)
+            val background = if (mode == SurfaceEffectMode.Solid) PostBackgroundStyle.Solid else PostBackgroundStyle.Gradient
+            assertEquals(background, settings.story.backgroundStyle)
+            assertEquals(background, settings.comments.headerTint.backgroundStyle)
+            assertEquals(mode != SurfaceEffectMode.Solid, settings.story.tintCardsFromImages)
+            assertEquals(if (mode == SurfaceEffectMode.Solid) DisplayStyle.FLAT else DisplayStyle.STANDARD, settings.story.displayStyle)
         }
     }
 

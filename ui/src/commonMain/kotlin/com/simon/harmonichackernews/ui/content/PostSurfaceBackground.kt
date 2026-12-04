@@ -34,8 +34,10 @@ import kotlin.random.Random
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -52,12 +54,15 @@ import coil3.request.ImageRequest
 import com.simon.harmonichackernews.ui.common.presetGlass
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.rememberStoryTintColor
 import dev.chrisbanes.haze.HazeInput
 import org.jetbrains.compose.resources.painterResource
 
 // Settings keep a single background layer alive while its gradient and artwork blend in or out.
 internal val LocalAnimatePostBackground = staticCompositionLocalOf { false }
+
+private val lightBlurredImageFilter = ColorFilter.tint(Color.White.copy(alpha = 0.4f), BlendMode.SrcOver)
 
 // A stationary, single-pixel grain breaks up quantization steps after the low-opacity blur.
 private val repeatImageGrain by lazy {
@@ -210,8 +215,13 @@ internal fun PostSurfaceBackground(
         } else Modifier
         Box(layer.then(extendTop).then(grain).then(optics).then(paint)) {
             if (painter != null && (repeatImage || (imageAlpha?.value ?: 0f) > 0f)) {
-                Image(painter, null, Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha?.value ?: imageTarget }
-                    .blur(24.dp), contentScale = ContentScale.Crop)
+                Image(
+                    painter = painter,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha?.value ?: imageTarget }.blur(24.dp),
+                    contentScale = ContentScale.Crop,
+                    colorFilter = if (HarmonicTheme.isDark) null else lightBlurredImageFilter,
+                )
             }
         }
     }
