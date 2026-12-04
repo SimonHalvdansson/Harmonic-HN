@@ -339,7 +339,7 @@ class CommentsHeaderMotionTest {
         }
         val controller = CommentsScreenController.create(
             shouldSmoothScroll = { true }, story = story, initialThreadCached = true,
-            showWebsite = false, initialScrollRestorationPending = true, accountUser = null,
+            openedFromCachedStories = true, showWebsite = false, initialScrollRestorationPending = true, accountUser = null,
             savedItemState = object : SavedItemStateReader {
                 override fun isBookmarked(itemId: Int) = false
                 override fun isFavorited(itemId: Int) = false
@@ -385,6 +385,19 @@ class CommentsHeaderMotionTest {
                     val rowTop = compose.onAllNodesWithTag("comment-row")[0].fetchSemanticsNode().boundsInRoot.top
                     assertEquals("Rows must follow the preview on every frame", headerBottom, rowTop, 1f)
                 }
+            }
+
+            fun firstRowTop() = compose.onAllNodesWithTag("comment-row")[0].fetchSemanticsNode().boundsInRoot.top
+            for (fallback in listOf(true, false)) {
+                val start = firstRowTop()
+                compose.runOnUiThread { controller.updateContent(expandedState.copy(showingCachedFallback = fallback)) }
+                val positions = (1..30).map {
+                    compose.mainClock.advanceTimeByFrame()
+                    firstRowTop()
+                }
+                val end = positions.last()
+                assertTrue("The cached badge must reserve and release space", if (fallback) end > start else end < start)
+                assertTrue("Rows must move with the badge", positions.any { it > minOf(start, end) && it < maxOf(start, end) })
             }
 
             val collapsedComments = comments.map { item ->

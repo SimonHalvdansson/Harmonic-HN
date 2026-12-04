@@ -38,12 +38,15 @@ data class CommentsPerformanceTrace(
     val end: (name: String, cookie: Int) -> Unit = { _, _ -> },
 )
 
+/** Whether the visible thread still depends on disk and if the live request has failed. */
+enum class CommentThreadCacheStatus { NONE, PROVISIONAL, FALLBACK }
+
 data class CommentsPresenterState(
     val thread: PortableCommentThreadState = PortableCommentThreadState(),
     val savedItemRevision: Long = 0L,
     val lastLoadedMillis: Long = 0L,
     val loaded: Boolean = false,
-    val showingCached: Boolean = false,
+    val cacheStatus: CommentThreadCacheStatus = CommentThreadCacheStatus.NONE,
     val refreshing: Boolean = false,
     val failure: StoryLoadFailure? = null,
     val usingOfficialApiFallback: Boolean = false,
@@ -57,7 +60,9 @@ data class CommentsPresenterState(
     val downvotedCommentIds: Set<Int> = emptySet(),
     val loadingOfficialBranches: Boolean = false,
     val failedOfficialBranches: Int = 0,
-)
+) {
+    val showingCached: Boolean get() = cacheStatus != CommentThreadCacheStatus.NONE
+}
 
 sealed interface CommentsAction {
     data class ResetThread(
@@ -209,7 +214,7 @@ class CommentsPresenter(
             thread = thread.state.value,
             lastLoadedMillis = sessionState.lastLoaded,
             loaded = sessionState.commentsLoaded,
-            showingCached = sessionState.showingCached,
+            cacheStatus = sessionState.cacheStatus,
             refreshing = sessionState.refreshInProgress,
             failure = when {
                 !sessionState.loadingFailed -> null
@@ -255,7 +260,7 @@ class CommentsPresenter(
                 retryOfficialBranches = null
                 threadLoadSession.invalidate()
                 thread.reset(action.story, action.header, action.sorting)
-                publish(showingCached = false, loadingOfficialBranches = false, failedOfficialBranches = 0)
+                publish(cacheStatus = CommentThreadCacheStatus.NONE, loadingOfficialBranches = false, failedOfficialBranches = 0)
             }
             is CommentsAction.SetSorting -> thread.setSorting(action.sorting)
             is CommentsAction.ToggleExpanded -> thread.toggleExpanded(action.commentId)
@@ -718,7 +723,7 @@ class CommentsPresenter(
                             broadcastStoryUpdate = true,
                         )
                     } else {
-                        publish(loaded = true, refreshing = false, failure = null, showingCached = false)
+                        publish(loaded = true, refreshing = false, failure = null, cacheStatus = CommentThreadCacheStatus.NONE)
                         mutableEffects.emit(
                             CommentsPresenterEffect.ThreadApplied(
                                 requestId = requestId,
@@ -747,6 +752,7 @@ class CommentsPresenter(
                     publish(
                         loaded = true,
                         refreshing = false,
+                        cacheStatus = if (state.value.showingCached) CommentThreadCacheStatus.FALLBACK else CommentThreadCacheStatus.NONE,
                         failure = if (state.value.showingCached && !action.userInitiated && result.noInternet) {
                             null
                         } else {
@@ -828,7 +834,7 @@ class CommentsPresenter(
             }
         }
         publish(loaded = true, refreshing = if (loadingMore) state.value.refreshing else false, failure = null,
-            showingCached = false, loadingOfficialBranches = loadingMore,
+            cacheStatus = CommentThreadCacheStatus.NONE, loadingOfficialBranches = loadingMore,
             failedOfficialBranches = retry?.count ?: 0)
         if (loadingMore && (hadComments || action.restoreScrollFromCache)) return
         mutableEffects.emit(
@@ -954,7 +960,11 @@ class CommentsPresenter(
         }
         publish(
             loaded = true,
-            showingCached = fromCache,
+            cacheStatus = when {
+                !fromCache -> CommentThreadCacheStatus.NONE
+                state.value.cacheStatus == CommentThreadCacheStatus.FALLBACK -> CommentThreadCacheStatus.FALLBACK
+                else -> CommentThreadCacheStatus.PROVISIONAL
+            },
             refreshing = if (networkCompleted) false else state.value.refreshing,
             failure = null,
         )
@@ -1007,7 +1017,7 @@ class CommentsPresenter(
         savedItemRevision: Long = state.value.savedItemRevision,
         lastLoadedMillis: Long = state.value.lastLoadedMillis,
         loaded: Boolean = state.value.loaded,
-        showingCached: Boolean = state.value.showingCached,
+        cacheStatus: CommentThreadCacheStatus = state.value.cacheStatus,
         refreshing: Boolean = state.value.refreshing,
         failure: StoryLoadFailure? = state.value.failure,
         usingOfficialApiFallback: Boolean = state.value.usingOfficialApiFallback,
@@ -1024,7 +1034,7 @@ class CommentsPresenter(
     ) {
         sessionState.lastLoaded = lastLoadedMillis
         sessionState.commentsLoaded = loaded
-        sessionState.showingCached = showingCached
+        sessionState.cacheStatus = cacheStatus
         sessionState.refreshInProgress = refreshing
         sessionState.loadingFailed = failure != null
         sessionState.loadingFailedServerError = failure == StoryLoadFailure.NOT_FOUND
@@ -1036,7 +1046,7 @@ class CommentsPresenter(
             savedItemRevision = savedItemRevision,
             lastLoadedMillis = lastLoadedMillis,
             loaded = loaded,
-            showingCached = showingCached,
+            cacheStatus = cacheStatus,
             refreshing = refreshing,
             failure = failure,
             usingOfficialApiFallback = usingOfficialApiFallback,

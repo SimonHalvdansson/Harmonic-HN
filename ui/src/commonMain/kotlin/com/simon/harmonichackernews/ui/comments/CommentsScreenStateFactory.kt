@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.comments
 
+import com.simon.harmonichackernews.presentation.CommentThreadCacheStatus
 import com.simon.harmonichackernews.presentation.CommentsState
 import com.simon.harmonichackernews.presentation.StoryLoadFailure
 import com.simon.harmonichackernews.debug.DebugCachedPostFixture
@@ -46,7 +47,7 @@ object CommentsScreenStateFactory {
                 markNewComments = feature.debugMarkAllCommentsNew || settings.displaySettings.markNewComments,
             ),
             commentsLoaded = state.loaded || debugSampleLoaded,
-            showingCached = state.showingCached,
+            showingCachedFallback = state.cacheStatus == CommentThreadCacheStatus.FALLBACK,
             initialThreadCached = feature.initialThreadCached,
             commentsRefreshInProgress = state.refreshing && !debugSampleLoaded,
             loadingFailed = state.failure != null && !debugSampleLoaded,

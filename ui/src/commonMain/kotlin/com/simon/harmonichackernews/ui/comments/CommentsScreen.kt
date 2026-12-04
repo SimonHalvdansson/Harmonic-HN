@@ -17,6 +17,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -270,7 +272,7 @@ fun CommentsScreen(
     val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val navigationVisible = settings.showNavigationBar && visibleComments.size > 1
     val showCachedBadge = controller.openedFromCachedStories &&
-        controller.showingCached && !controller.commentsRefreshInProgress
+        controller.showingCachedFallback
     val bottomPadding = navigationBottom + if (navigationVisible) 88.dp else 16.dp
     val contentInsetStart = with(density) { controller.contentInsetLeftPx.toDp() }
     val contentInsetEnd = with(density) { controller.contentInsetRightPx.toDp() }
@@ -469,7 +471,11 @@ fun CommentsScreen(
                     ) {
                         AlgoliaFallbackNotice()
                     }
-                    if (showCachedBadge) {
+                    AnimatedVisibility(
+                        visible = showCachedBadge,
+                        enter = fadeIn(contentTween()) + expandVertically(contentTween(), expandFrom = Alignment.Top),
+                        exit = fadeOut(contentTween()) + shrinkVertically(contentTween(), shrinkTowards = Alignment.Top),
+                    ) {
                         val badgeColors = MaterialTheme.colorScheme
                         val badgeBackground = if (HarmonicTheme.isDark) {
                             badgeColors.surfaceContainerHigh
