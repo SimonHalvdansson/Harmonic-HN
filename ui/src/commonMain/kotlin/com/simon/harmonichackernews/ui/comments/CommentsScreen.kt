@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.comments
 
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.ui.common.usesGlass
 import com.simon.harmonichackernews.settings.CommentTranslationMode
 import com.simon.harmonichackernews.settings.UserTagsSnapshot
 
@@ -97,7 +99,6 @@ import com.simon.harmonichackernews.ui.content.contentTween
 import com.simon.harmonichackernews.ui.content.toCommentRowStyle
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
-import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.ui.common.HazeGlassAppearance
 import com.simon.harmonichackernews.ui.common.sharedHazeBackground
 import dev.chrisbanes.haze.HazeSourceSelection
@@ -923,7 +924,7 @@ internal fun CommentNavigationButtons(
     Box {
         Row(
             modifier = Modifier
-                .shadow(if (LocalHazeGlassEnabled.current) 2.dp else 6.dp, shape, clip = false)
+                .shadow(if (usesGlass(GlassSurface.FloatingButtons)) 2.dp else 6.dp, shape, clip = false)
                 .sharedHazeBackground(
                     glassAppearance = HazeGlassAppearance.FloatingButton,
                     hazeState = hazeState,

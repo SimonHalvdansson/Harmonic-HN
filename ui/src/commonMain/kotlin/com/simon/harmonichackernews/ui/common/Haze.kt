@@ -31,8 +31,9 @@ import dev.chrisbanes.haze.rememberHazeState
 /** Provides the shared backdrop source used by floating translucent controls. */
 private val LocalSharedHazeState = compositionLocalOf<HazeState?> { null }
 
-/** Whether the selected appearance uses glass, supplied by the observable settings environment. */
-internal val LocalHazeGlassEnabled = compositionLocalOf { false }
+@Composable
+internal fun usesGlass(surface: GlassSurface): Boolean =
+    LocalHazePreferences.current?.modeFor(surface) == SurfaceEffectMode.Glass
 
 /** Null preserves standalone previews that do not provide an appearance environment. */
 internal val LocalHazePreferences = compositionLocalOf<SurfaceEffectPreferences?> { null }
@@ -112,7 +113,11 @@ internal fun Modifier.sharedHazeBackground(
     sourceSelection: HazeSourceSelection = HazeSourceSelection.Behind,
 ): Modifier {
     val preferences = LocalHazePreferences.current ?: SurfaceEffectPreferences()
-    val surface = if (glassAppearance == HazeGlassAppearance.Dialog) GlassSurface.Dialogs else GlassSurface.Buttons
+    val surface = when (glassAppearance) {
+        HazeGlassAppearance.Dialog -> GlassSurface.Dialogs
+        HazeGlassAppearance.FloatingButton -> GlassSurface.FloatingButtons
+        HazeGlassAppearance.Subtle -> GlassSurface.Buttons
+    }
     val mode = preferences.modeFor(surface)
     return clip(shape).then(if (mode == SurfaceEffectMode.Solid) {
         Modifier.background(surfaceColor.copy(alpha = 1f))

@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.simon.harmonichackernews.ui.common.HazeHost
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
-import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
 import com.simon.harmonichackernews.ui.common.PredictiveBackDialog
@@ -143,7 +142,6 @@ class DialogSurfaceRegressionTest {
             HarmonicTheme(palette.colorScheme, palette.dark) {
                 CompositionLocalProvider(
                     LocalHazePreferences provides SurfaceEffectPreferences(mode = mode),
-                    LocalHazeGlassEnabled provides (mode == SurfaceEffectMode.Glass),
                 ) {
                     HazeHost {
                         Box(Modifier.size(100.dp).background(Color.White).testTag("scene")) {

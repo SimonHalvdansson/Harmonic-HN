@@ -75,7 +75,8 @@ internal fun settingsSearchCatalog(
     group(SettingsSection.SurfaceEffect, "", "Base effect" to "solid blur glass material")
     group(SettingsSection.SurfaceEffect, "Glass presets",
         "Dialogs" to "modal frosted glass",
-        "Buttons" to "points comments pills category tags chips",
+        "Floating button" to "floating action buttons navigation scroll to top reset FAB",
+        "Button" to "buttons points comments pills category tags filter chips",
         "Posts" to "glass story cards",
         "Post header" to "glass rounded header",
         "Comments" to "glass replies",

@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.widget
 
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.ui.common.usesGlass
 import com.simon.harmonichackernews.ui.theme.onFloatingContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.Crossfade
@@ -51,7 +53,6 @@ import com.simon.harmonichackernews.ui.content.SettingsStoryPreviewModel
 import com.simon.harmonichackernews.ui.stories.StoryTypeDropdownMenu
 import com.simon.harmonichackernews.ui.settings.*
 import com.simon.harmonichackernews.ui.common.HazeGlassAppearance
-import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import com.simon.harmonichackernews.ui.common.sharedHazeBackground
 import com.simon.harmonichackernews.ui.common.sharedHazeSource
@@ -88,7 +89,7 @@ fun WidgetConfigScreen(
         val preview: @Composable () -> Unit = {
             // The launcher cannot render Haze. Keep all sample-widget content under the same
             // restriction, independently of the screen's glass-styled confirmation button.
-            CompositionLocalProvider(LocalHazeGlassEnabled provides false,
+            CompositionLocalProvider(
                 LocalHazePreferences provides SurfaceEffectPreferences(mode = SurfaceEffectMode.Solid)) {
                 WidgetConfigurationPreview(configuration, paletteTintConfigKey, fontFamily)
             }
@@ -185,7 +186,7 @@ fun WidgetConfigScreen(
         ExtendedFloatingActionButton(
             onClick = { onConfirm(configuration) },
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)
-                .shadow(if (LocalHazeGlassEnabled.current) 2.dp else 6.dp, buttonShape, clip = false)
+                .shadow(if (usesGlass(GlassSurface.FloatingButtons)) 2.dp else 6.dp, buttonShape, clip = false)
                 .sharedHazeBackground(
                     hazeState = hazeState,
                     surfaceColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),

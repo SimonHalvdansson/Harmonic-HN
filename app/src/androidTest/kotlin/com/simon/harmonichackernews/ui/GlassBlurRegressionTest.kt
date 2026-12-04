@@ -45,7 +45,6 @@ import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
 import com.simon.harmonichackernews.ui.common.HazeGlassAppearance
 import com.simon.harmonichackernews.ui.common.HazeHost
-import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import com.simon.harmonichackernews.ui.common.currentSharedHazeState
 import com.simon.harmonichackernews.ui.common.sharedHazeBackground
@@ -136,7 +135,6 @@ class GlassBlurRegressionTest {
             val palette = HarmonicThemeCatalog.resolve("dark", true)
             HarmonicTheme(palette.colorScheme, palette.dark) {
                 CompositionLocalProvider(
-                    LocalHazeGlassEnabled provides glass.value,
                     LocalHazePreferences provides SurfaceEffectPreferences(
                         mode = SurfaceEffectMode.Solid,
                         glass = GlassPreferences(
@@ -179,7 +177,6 @@ class GlassBlurRegressionTest {
                     mode = SurfaceEffectMode.Glass,
                     glass = GlassPreferences(presets = mapOf(GlassSurface.Buttons to GlassPreset.Prism)),
                 ),
-                LocalHazeGlassEnabled provides true,
             ) {
                 HazeHost {
                     val haze = currentSharedHazeState()
@@ -231,6 +228,7 @@ class GlassBlurRegressionTest {
                         mode = SurfaceEffectMode.Glass,
                         glass = GlassPreferences(presets = mapOf(
                             GlassSurface.Buttons to GlassPreset.Frost,
+                            GlassSurface.FloatingButtons to GlassPreset.Frost,
                             GlassSurface.Dialogs to GlassPreset.Frost,
                         )),
                     )) {

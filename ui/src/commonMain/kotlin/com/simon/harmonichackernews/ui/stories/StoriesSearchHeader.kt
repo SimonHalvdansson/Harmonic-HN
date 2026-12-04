@@ -2,6 +2,8 @@
 
 package com.simon.harmonichackernews.ui.stories
 
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.ui.common.usesGlass
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -24,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.simon.harmonichackernews.StorySearchSource
-import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.ui.common.HazeGlassAppearance
 import com.simon.harmonichackernews.ui.common.currentSharedHazeState
 import com.simon.harmonichackernews.ui.common.sharedHazeBackground
@@ -237,7 +238,7 @@ private fun SearchOptionChip(
     var checkedLabelAtOpen by remember { mutableStateOf(label) }
     val colors = MaterialTheme.colorScheme
     val selected = label != labels.firstOrNull()
-    val glass = LocalHazeGlassEnabled.current
+    val glass = usesGlass(GlassSurface.Buttons)
     val shape = RoundedCornerShape(12.dp)
     val tint = if (expanded || selected) {
         colors.secondaryContainer.copy(alpha = 0.84f)

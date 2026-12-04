@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.settings
 
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.ui.common.usesGlass
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -28,7 +30,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.simon.harmonichackernews.resources.*
 import com.simon.harmonichackernews.ui.common.HazeGlassAppearance
-import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.ui.common.sharedHazeBackground
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import com.simon.harmonichackernews.ui.theme.onFloatingContainer
@@ -53,7 +54,7 @@ internal fun BoxScope.SettingsResetButton(
             .padding(16.dp)
             .widthIn(min = 140.dp)
             .onSizeChanged { onHeightChanged(with(density) { it.height.toDp() }) }
-            .shadow(if (LocalHazeGlassEnabled.current) 2.dp else 6.dp, resetButtonShape, clip = false)
+            .shadow(if (usesGlass(GlassSurface.FloatingButtons)) 2.dp else 6.dp, resetButtonShape, clip = false)
             .sharedHazeBackground(
                 glassAppearance = HazeGlassAppearance.FloatingButton,
                 hazeState = hazeState,

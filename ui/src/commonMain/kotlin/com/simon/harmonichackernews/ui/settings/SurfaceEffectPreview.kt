@@ -57,7 +57,6 @@ import com.simon.harmonichackernews.settings.forPureBlackDarkMode
 import com.simon.harmonichackernews.ui.comments.CommentNavigationButtons
 import com.simon.harmonichackernews.ui.common.GlassPopupBackground
 import com.simon.harmonichackernews.ui.common.HazeHost
-import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import com.simon.harmonichackernews.ui.common.currentSharedHazeState
 import com.simon.harmonichackernews.ui.common.sharedHazeDialogBackground
@@ -153,7 +152,6 @@ internal fun SurfaceSample(
     val effects = preview.effects
     CompositionLocalProvider(
         LocalHazePreferences provides effects,
-        LocalHazeGlassEnabled provides (effects.modeFor(GlassSurface.Buttons) == SurfaceEffectMode.Glass),
     ) {
         HazeHost {
             Box(
@@ -180,8 +178,9 @@ internal fun SurfaceSample(
                         onHeaderColorChanged = {}, onButtonsOverflowChanged = {},
                         contentWindowInsets = WindowInsets(0), includeStatusBarSpacer = false,
                     )
-                    GlassSurface.Comments, GlassSurface.Buttons -> {
-                        val withButtons = surface == GlassSurface.Buttons
+                    GlassSurface.Buttons -> InlineButtonSample(preview)
+                    GlassSurface.Comments, GlassSurface.FloatingButtons -> {
+                        val withButtons = surface == GlassSurface.FloatingButtons
                         Column(
                             Modifier.fillMaxWidth().sharedHazeSource(currentSharedHazeState())
                                 .padding(bottom = if (withButtons) 30.dp else 0.dp),
@@ -222,6 +221,23 @@ internal fun SurfaceSample(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun InlineButtonSample(preview: SurfacePreviewState) {
+    val story = SkylinePreviewStory
+    val backdrop = currentSharedHazeState()
+    val typography = rememberContentTypography(preview.story.font)
+    Box(Modifier.size(width = 180.dp, height = 96.dp).clip(RoundedCornerShape(12.dp))) {
+        Image(painterResource(requireNotNull(story.previewImageFallback)), null,
+            Modifier.matchParentSize().sharedHazeSource(backdrop), contentScale = ContentScale.Crop)
+        Row(Modifier.align(Alignment.BottomEnd).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            StoryMetricPill(Res.drawable.ic_arrow_drop_up, story.points.toString(), "${story.points} points",
+                typography, 1f, backdrop, iconSize = 24.dp, iconSlotWidth = 14.dp, startPadding = 2.dp)
+            StoryMetricPill(Res.drawable.ic_comment, story.commentCount.toString(), "${story.commentCount} comments",
+                typography, 1f, backdrop, iconSize = 14.dp)
         }
     }
 }

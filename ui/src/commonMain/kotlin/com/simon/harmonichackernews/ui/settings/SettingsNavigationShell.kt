@@ -65,7 +65,7 @@ internal fun rememberSettingsBackdrop(section: SettingsSection): HazeState? {
         section == SettingsSection.SurfaceEffect
     // Haze records this source only while a visible effect requests it.
     val needsBackdrop = dialogs != SurfaceEffectMode.Solid || menus == SurfaceEffectMode.Glass ||
-        (floatingReset && effects?.modeFor(GlassSurface.Buttons) != SurfaceEffectMode.Solid)
+        (floatingReset && effects?.modeFor(GlassSurface.FloatingButtons) != SurfaceEffectMode.Solid)
     return if (needsBackdrop) rememberHazeState() else null
 }
 

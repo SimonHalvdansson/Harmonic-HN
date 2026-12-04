@@ -11,7 +11,7 @@ class SettingsStorageKeysTest {
         val store = InMemoryKeyValueStore()
         val buttons = CommentsHeaderButton.entries.filter { it.configurable }
         buttons.forEach { store.putBoolean("pref_comments_header_button_${it.name.lowercase()}", false) }
-        GlassSurface.entries.forEach { store.putString("pref_glass_${it.name.lowercase()}_preset", "Clear") }
+        GlassSurface.entries.forEach { store.putString("${it.enabledKey}_preset", "Clear") }
 
         val settings = StoredUserSettings(store, emptyFlow())
         assertEquals(buttons.associateWith { false }, settings.comments.headerButtons.overrides)
@@ -24,13 +24,13 @@ class SettingsStorageKeysTest {
             assertEquals(true, store.getBoolean("pref_comments_header_button_${it.name.lowercase()}", false))
         }
         GlassSurface.entries.forEach {
-            assertEquals("Prism", store.getString("pref_glass_${it.name.lowercase()}_preset"))
+            assertEquals("Prism", store.getString("${it.enabledKey}_preset"))
         }
 
         mutator.resetCommentsHeaderButtons()
         mutator.resetSurfaceEffects()
         buttons.forEach { assertFalse(store.contains("pref_comments_header_button_${it.name.lowercase()}")) }
-        GlassSurface.entries.forEach { assertFalse(store.contains("pref_glass_${it.name.lowercase()}_preset")) }
+        GlassSurface.entries.forEach { assertFalse(store.contains("${it.enabledKey}_preset")) }
         assertEquals(emptyMap(), settings.comments.headerButtons.overrides)
         assertEquals(emptyMap(), settings.appearance.glass.presets)
         assertEquals(emptyMap(), settings.appearance.glass.enabled)

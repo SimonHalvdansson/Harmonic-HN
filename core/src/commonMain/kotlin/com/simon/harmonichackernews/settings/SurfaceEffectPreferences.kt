@@ -39,14 +39,15 @@ enum class GlassPreset {
 
 enum class GlassSurface(val label: String, internal val enabledKey: String, val defaultPreset: GlassPreset) {
     Dialogs("Dialogs", "pref_glass_dialogs", GlassPreset.Frost),
-    Buttons("Buttons", "pref_glass_buttons", GlassPreset.Prism),
+    FloatingButtons("Floating button", "pref_glass_floating_buttons", GlassPreset.Prism),
+    Buttons("Button", "pref_glass_buttons", GlassPreset.Satin),
     Posts("Posts", UserPreferenceKeys.GLASS_POSTS, GlassPreset.Satin),
     Header("Post header", UserPreferenceKeys.GLASS_HEADER, GlassPreset.Prism),
     Comments("Comments", "pref_glass_comments", GlassPreset.Milk),
     Menus("Menus", "pref_glass_menus", GlassPreset.Frost);
 
-    internal val presetKey = "pref_glass_${name.lowercase()}_preset"
-    internal val followsAppearance get() = this == Dialogs || this == Buttons
+    internal val presetKey = "${enabledKey}_preset"
+    internal val followsAppearance get() = this == Dialogs || this == FloatingButtons || this == Buttons
 }
 
 data class GlassPreferences(

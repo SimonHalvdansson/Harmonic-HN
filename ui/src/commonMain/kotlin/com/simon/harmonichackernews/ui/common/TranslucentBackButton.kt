@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.common
 
+import com.simon.harmonichackernews.settings.GlassSurface
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,7 +60,7 @@ fun TranslucentBackButton(
     val shape = CircleShape
     val hazeState = currentSharedHazeState()
     val surfaceColor = colors.surfaceContainerHigh.copy(alpha = 0.5f)
-    val glassEnabled = LocalHazeGlassEnabled.current
+    val glassEnabled = usesGlass(GlassSurface.FloatingButtons)
     val backdropSelection = remember { HazeSourceSelection.Behind.where { it.zIndex <= 0f } }
 
     val immediateTooltipState = rememberTooltipState()
@@ -120,6 +121,7 @@ fun TranslucentBackButton(
                         modifier = Modifier
                             .sharedHazeBackground(
                                 hazeState, surfaceColor, shape,
+                                glassAppearance = HazeGlassAppearance.FloatingButton,
                                 sourceSelection = backdropSelection,
                             )
                             .then(

@@ -75,7 +75,6 @@ import com.simon.harmonichackernews.settings.WelcomePreset
 import com.simon.harmonichackernews.settings.forPureBlackDarkMode
 import com.simon.harmonichackernews.ui.common.HarmonicFilterButton
 import com.simon.harmonichackernews.ui.common.HarmonicFilterButtonColors
-import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import com.simon.harmonichackernews.ui.content.CommentRow
 import com.simon.harmonichackernews.ui.content.CommentRowModel
@@ -311,7 +310,7 @@ private fun WelcomePreviewRow(
                     ), pureBlack)
                 }
                 Box(if (candidate == selected) Modifier else Modifier.clearAndSetSemantics {}) {
-                    CompositionLocalProvider(LocalHazePreferences provides effects, LocalHazeGlassEnabled provides glass) {
+                    CompositionLocalProvider(LocalHazePreferences provides effects) {
                         content(candidate)
                     }
                 }

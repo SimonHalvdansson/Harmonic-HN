@@ -86,5 +86,5 @@ class SettingsKeyAllocationBenchmark {
     // Frozen pre-change getter bodies; no other work differs between the paired read loops.
     private fun legacyHeaderKey(button: CommentsHeaderButton) =
         "pref_comments_header_button_${button.name.lowercase()}"
-    private fun uncachedPresetKey(surface: GlassSurface) = "pref_glass_${surface.name.lowercase()}_preset"
+    private fun uncachedPresetKey(surface: GlassSurface) = "${surface.enabledKey}_preset"
 }

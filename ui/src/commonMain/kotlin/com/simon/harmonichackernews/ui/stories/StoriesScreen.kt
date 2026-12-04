@@ -6,6 +6,8 @@ package com.simon.harmonichackernews.ui.stories
 
 
 
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.ui.common.usesGlass
 import com.simon.harmonichackernews.ui.theme.onFloatingContainer
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.ui.theme.pageBackground
@@ -63,7 +65,6 @@ import com.simon.harmonichackernews.ui.common.ModalControlScrim
 import com.simon.harmonichackernews.ui.common.currentSharedHazeState
 import com.simon.harmonichackernews.ui.common.HazeGlassAppearance
 import com.simon.harmonichackernews.ui.common.sharedHazeBackground
-import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.ui.common.sharedHazeSource
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
@@ -339,7 +340,7 @@ fun BoxScope.StoryTapToUpdateButton(
                     }
                 },
                 modifier = Modifier.widthIn(min = 189.dp)
-                    .shadow(if (LocalHazeGlassEnabled.current) 2.dp else 6.dp, shape, clip = false)
+                    .shadow(if (usesGlass(GlassSurface.FloatingButtons)) 2.dp else 6.dp, shape, clip = false)
                     .sharedHazeBackground(
                         glassAppearance = HazeGlassAppearance.FloatingButton,
                         hazeState = hazeState,

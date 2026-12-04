@@ -17,10 +17,7 @@ import com.simon.harmonichackernews.platform.LocalCalendarDate
 import com.simon.harmonichackernews.summary.LocalSummarySettingsRuntime
 import com.simon.harmonichackernews.resources.BundledHarmonicResources
 import com.simon.harmonichackernews.ui.comments.LocalCommentTranslation
-import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
-import com.simon.harmonichackernews.settings.GlassSurface
-import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
@@ -128,7 +125,6 @@ fun ProvideHarmonicUiDependencies(
     CompositionLocalProvider(
         LocalHarmonicUiDependencies provides dependencies,
         LocalCommentTranslation provides dependencies.platform.commentTranslation,
-        LocalHazeGlassEnabled provides (surfaceEffects.modeFor(GlassSurface.Buttons) == SurfaceEffectMode.Glass),
         LocalHazePreferences provides surfaceEffects,
         content = content,
     )
