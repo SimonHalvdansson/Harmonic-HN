@@ -26,6 +26,24 @@ class SummaryMarkdownTest {
     }
 
     @Test
+    fun sharedListMarginKeepsPeerBulletsAlignedInStandaloneAndMixedSummaries() {
+        val list = "  - First\n\n  - **Second**\n  - Third"
+        assertEquals(
+            listOf("First", "**Second**", "Third"),
+            summaryMarkdownListItems(list)?.map { it.content },
+        )
+        for (markdown in listOf(list, "Summary\n\n$list\n\nDetails")) {
+            val rendered = summaryMarkdownAnnotatedString(markdown)
+            assertTrue(rendered.text.contains("• First\n• Second\n• Third"))
+            assertTrue(rendered.paragraphStyles.isEmpty())
+        }
+        val nested = summaryMarkdownAnnotatedString("  - Parent\n    - Child\n  - Peer")
+        assertEquals("• Parent\n◦ Child\n• Peer", nested.text)
+        assertEquals(1, nested.paragraphStyles.size)
+        assertEquals(null, summaryMarkdownListItems("  - First\n- Parent\n  - Child"))
+    }
+
+    @Test
     fun plainTextRunsPreserveEveryInlineSyntaxBoundaryAndAnnotationOffset() {
         val prefix = "Ordinary prose with Unicode å and \uD83D\uDE00 repeated. ".repeat(32)
         val suffix = " followed by another plain sentence \uD83D\uDE01."

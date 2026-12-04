@@ -31,7 +31,6 @@ import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -126,17 +125,17 @@ private fun SummaryMarkdownList(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val markerWidth = remember(items, fontFamily, fontSize, textMeasurer, density) {
+    val bodyStyle = LocalTextStyle.current.copy(fontFamily = fontFamily, fontSize = fontSize, lineHeight = lineHeight)
+    val markerWidth = remember(items, bodyStyle, textMeasurer, density) {
         val width = items.maxOf { item ->
             textMeasurer.measure(
                 text = item.marker,
-                style = TextStyle(fontFamily = fontFamily, fontSize = fontSize),
+                style = bodyStyle,
                 maxLines = 1,
             ).size.width
         }
         with(density) { width.toDp() }
     }
-    val bodyStyle = LocalTextStyle.current.copy(fontFamily = fontFamily, fontSize = fontSize, lineHeight = lineHeight)
     BoxWithConstraints(modifier) {
         val textWidth = (constraints.maxWidth - with(density) { markerWidth.roundToPx() }).coerceAtLeast(0)
         Column {
@@ -167,6 +166,8 @@ private fun SummaryMarkdownList(
                 Row(Modifier.fillMaxWidth()) {
                     Text(
                         text = item.marker,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.width(markerWidth),
                         color = color,
                         fontFamily = fontFamily,
@@ -317,12 +318,15 @@ internal data class SummaryMarkdownListItem(
 
 internal fun summaryMarkdownListItems(markdown: String): List<SummaryMarkdownListItem>? {
     if (markdown.length > MAX_FORMATTED_MARKDOWN_CHARS) return null
-    val lines = markdown.stripMarkdownHtmlComments().trim().lines().filter(String::isNotBlank)
+    val lines = markdown.stripMarkdownHtmlComments().lines().filter(String::isNotBlank)
     if (lines.isEmpty()) return null
+    var margin = lines.first().markdownIndentColumns()
     return lines.mapIndexed { index, sourceLine ->
-        // Nested lists use paragraph indents so wrapped child items keep their hierarchy.
-        if (sourceLine.first().isWhitespace()) return null
-        val line = sourceLine.trimEnd()
+        // Providers sometimes indent the entire list. Only an increase can start a child.
+        val columns = sourceLine.markdownIndentColumns()
+        margin = minOf(margin, columns)
+        if (columns - margin >= 2) return null
+        val line = sourceLine.trim()
         val bulletItem = line.markdownBulletItemContent()
         val numberedItem = line.markdownNumberedItemContent()
         val incompleteBullet = index == lines.lastIndex && line in INCOMPLETE_BULLET_MARKERS
@@ -384,8 +388,9 @@ internal fun summaryMarkdownAnnotatedString(
     AnnotatedString(markdown)
 } else buildAnnotatedString {
     val lines = compactSummaryMarkdownListSpacing(
-        markdown.stripMarkdownHtmlComments().trim().lines(),
+        markdown.stripMarkdownHtmlComments().trimEnd().lines().dropWhile(String::isBlank),
     )
+    var listMargin: Int? = null
     var activeIndent: TextIndent? = null
     fun setListIndent(indent: TextIndent?) {
         if (indent == activeIndent) return
@@ -399,9 +404,11 @@ internal fun summaryMarkdownAnnotatedString(
         val line = sourceLine.trimEnd()
         val trimmedStart = line.trimStart()
         if (trimmedStart.startsWith("```")) {
+            listMargin = null
             inFencedCodeBlock = !inFencedCodeBlock
             return@forEach
         }
+        val firstLine = !emittedLine
         if (emittedLine) append('\n')
         emittedLine = true
         if (inFencedCodeBlock) {
@@ -413,9 +420,11 @@ internal fun summaryMarkdownAnnotatedString(
         val numberedItem = trimmedStart.markdownNumberedItemContent()
         // Adjacent items share a paragraph style. A separate Compose paragraph per bullet
         // would introduce an extra visual line at every Markdown newline.
-        val listIndent = if ((bulletItem != null || numberedItem != null) && trimmedStart.length < line.length) {
-            val columns = line.takeWhile(Char::isWhitespace).fold(0) { width, char -> width + if (char == '\t') 4 else 1 }
-            val indent = columns.coerceAtMost(12).toFloat() * .65f
+        val columns = line.markdownIndentColumns()
+        listMargin = if (bulletItem != null || numberedItem != null) minOf(listMargin ?: columns, columns) else null
+        val relativeIndent = columns - (listMargin ?: columns)
+        val listIndent = if (relativeIndent >= 2) {
+            val indent = relativeIndent.coerceAtMost(12).toFloat() * .65f
             val markerWidth = numberedItem?.first?.length?.times(.6f)?.plus(.6f) ?: 1f
             TextIndent(indent.em, (indent + markerWidth).em)
         } else null
@@ -467,7 +476,7 @@ internal fun summaryMarkdownAnnotatedString(
             }
 
             else -> appendSummaryMarkdownInline(
-                line.stripMarkdownHtmlTags(),
+                (if (firstLine) trimmedStart else line).stripMarkdownHtmlTags(),
                 linkColor,
                 enableBoldFormatting,
             )
@@ -521,6 +530,15 @@ private fun compactSummaryMarkdownListSpacing(lines: List<String>): List<String>
         val compactHeadingGap = previous?.isMarkdownHeading() == true
         if (!compactListGap && !compactHeadingGap) add(line)
     }
+}
+
+private fun String.markdownIndentColumns(): Int {
+    var columns = 0
+    for (char in this) {
+        if (!char.isWhitespace()) break
+        columns += if (char == '\t') 4 - columns % 4 else 1
+    }
+    return columns
 }
 
 private fun String.isMarkdownListItem(): Boolean {
