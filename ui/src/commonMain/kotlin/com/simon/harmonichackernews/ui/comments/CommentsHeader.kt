@@ -155,6 +155,7 @@ fun CommentsHeader(
     horizontalContentInsets: WindowInsets? = null,
     storyPosterTagColor: UserTagColor = UserTagColor.Theme,
     surfaceImageUrl: String? = null,
+    surfaceFaviconUrl: String? = null,
     surfacePreviewPainter: Painter? = null,
     headerPreviewImage: @Composable (modifier: Modifier, visibleBackground: Color, onTintLoaded: (Int) -> Unit) -> Unit,
 ) {
@@ -258,8 +259,9 @@ fun CommentsHeader(
             settings = settings,
             edge = edgeStyle,
             background = visibleHeaderBackground,
-            surfaceImageUrl = surfaceImageUrl,
-            bundledImage = surfacePreviewPainter,
+            surfaceImageUrl = surfaceImageUrl ?: surfaceFaviconUrl,
+            hasStoryImage = surfaceImageUrl != null || surfacePreviewPainter != null,
+            bundledImage = surfacePreviewPainter ?: faviconPreview,
             tintBaseColor = tintBaseColor,
             progress = { if (showHeaderShimmer) 0f else headerTintProgress?.invoke() ?: headerSheetProgress() },
         ) {

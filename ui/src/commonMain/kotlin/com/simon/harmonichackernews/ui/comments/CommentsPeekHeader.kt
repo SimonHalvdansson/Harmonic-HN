@@ -243,6 +243,7 @@ internal fun CommentsPeekHeader(
             domain?.let { FaviconUrlBuilder.faviconUrl(story.url.orEmpty(), settings.faviconProvider) }
         }
         val resource = controller.headerPreviewResource
+        val storyImage = resource.resolvedImageUrl(story.previewImageUrl).takeUnless { resource?.imageLoadFailed == true }
         PostHeaderSurface(
             modifier = Modifier.fillMaxWidth()
                 .onPlaced { state.peekSurfaceCoordinates = it }
@@ -254,8 +255,8 @@ internal fun CommentsPeekHeader(
             settings = settings,
             edge = edgeStyle,
             background = background,
-            surfaceImageUrl = resource.resolvedImageUrl(story.previewImageUrl)
-                .takeUnless { resource?.imageLoadFailed == true } ?: favicon,
+            surfaceImageUrl = storyImage ?: favicon,
+            hasStoryImage = storyImage != null,
             tintBaseColor = HarmonicTheme.targetColorScheme.cardBackground.toArgb(),
             contentModifier = Modifier.padding(top = topInset)
                 .clickable(

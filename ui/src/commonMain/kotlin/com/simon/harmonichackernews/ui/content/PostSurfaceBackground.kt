@@ -20,6 +20,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
+import kotlin.random.Random
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -47,6 +57,19 @@ import org.jetbrains.compose.resources.painterResource
 
 // Settings keep a single background layer alive while its gradient and artwork blend in or out.
 internal val LocalAnimatePostBackground = staticCompositionLocalOf { false }
+
+// A stationary, single-pixel grain breaks up quantization steps after the low-opacity blur.
+private val repeatImageGrain by lazy {
+    val tile = ImageBitmap(32, 32)
+    val canvas = Canvas(tile)
+    val paint = Paint()
+    val random = Random(741)
+    for (y in 0 until tile.height) for (x in 0 until tile.width) {
+        paint.color = if (random.nextBoolean()) Color.White else Color.Black
+        canvas.drawRect(x.toFloat(), y.toFloat(), x + 1f, y + 1f, paint)
+    }
+    ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated))
+}
 
 private val surfacePalettes = ResourcePreviewCache<String, PreviewTintPalette>(256)
 
@@ -82,6 +105,7 @@ internal fun StoryRowSurfaceBackground(
     PostSurfaceBackground(
         modifier, shape, background, style.glassPosts, style.backgroundStyle.effective(style.glassPosts, style.tintCard),
         url, bundled, baseColorArgb, style.paletteTintConfigKey, pageBackground,
+        hasStoryImage = previewAvailable,
         tintOpacity = { if (style.dimClickedBackground) dimAlpha else 1f },
     )
 }
@@ -125,12 +149,14 @@ internal fun PostSurfaceBackground(
     paletteKey: String,
     pageBackground: Color,
     tintOpacity: () -> Float,
+    hasStoryImage: Boolean,
     header: Boolean = false,
 ) {
     val animate = LocalAnimatePostBackground.current
     val glassPreferences = LocalHazePreferences.current?.glass
-    val repeatImage = glass && style == PostBackgroundStyle.RepeatImage
-    val gradient = style == PostBackgroundStyle.Gradient
+    val repeatRequested = glass && style == PostBackgroundStyle.RepeatImage
+    val repeatImage = repeatRequested && hasStoryImage
+    val gradient = style == PostBackgroundStyle.Gradient || (repeatRequested && !hasStoryImage)
     val cachedPalette = remember(imageUrl) { imageUrl?.let { surfacePalettes[it] } }
     val painter = bundledImage ?: if (animate || repeatImage || (gradient && cachedPalette == null)) rememberSurfacePainter(imageUrl) else null
     val palette = if (animate || gradient) cachedPalette ?: rememberSurfaceSwatches(painter, imageUrl) else null
@@ -169,10 +195,22 @@ internal fun PostSurfaceBackground(
     val preset = glassPreferences?.preset(surface) ?: surface.defaultPreset
     val artwork: @Composable (Boolean, Modifier) -> Unit = { useGlass, layer ->
         val optics = if (useGlass) Modifier.presetGlass(preset, shape, HazeInput.Content, pageBackground, artwork = true) else Modifier
-        Box(layer.then(optics).then(paint)) {
+        // The header container clips this oversized background. Its top rim sits above
+        // the status bar while the visible bottom corners stay aligned with the content.
+        val extendTop = if (header && useGlass) Modifier.layout { measurable, constraints ->
+            val extra = 24.dp.roundToPx()
+            val child = measurable.measure(constraints.offset(vertical = extra))
+            layout(child.width, child.height - extra) { child.place(0, -extra) }
+        } else Modifier
+        val grain = if (repeatImage || imageAlpha != null) Modifier.drawWithContent {
+            drawContent()
+            val opacity = imageAlpha?.value ?: imageTarget
+            if (opacity > 0f) drawRect(repeatImageGrain, alpha = opacity * 0.065f)
+        } else Modifier
+        Box(layer.then(extendTop).then(grain).then(optics).then(paint)) {
             if (painter != null && (repeatImage || (imageAlpha?.value ?: 0f) > 0f)) {
                 Image(painter, null, Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha?.value ?: imageTarget }
-                    .blur(40.dp), contentScale = ContentScale.Crop)
+                    .blur(24.dp), contentScale = ContentScale.Crop)
             }
         }
     }

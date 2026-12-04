@@ -17,9 +17,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.*
@@ -109,12 +109,14 @@ internal fun SurfacePresetSheet(
                 }
             }
         }
-        FilledTonalIconButton(
-            shapes = IconButtonDefaults.shapes(),
+        FilledTonalButton(
+            shapes = ButtonDefaults.shapes(),
             onClick = { finish(onDefault) },
             modifier = Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 8.dp),
         ) {
-            Icon(painterResource(Res.drawable.ic_refresh), "Restore default preset for ${surface.label.lowercase()}")
+            Icon(painterResource(Res.drawable.ic_refresh), null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text("Default")
         }
     }
 }

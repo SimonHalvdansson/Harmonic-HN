@@ -81,27 +81,26 @@ internal fun Modifier.presetGlass(
             tint(base.copy(alpha = tintOpacity))
             fallbackColor(base.copy(alpha = 0.88f))
             alpha(opacity.value)
-            whitePoint(if (dark) -0.20f else 0.06f)
+            whitePoint(if (artwork) 0f else if (dark) -0.12f else 0.04f)
             contrast(0f)
-            ambientResponse(if (dark) 0.08f else 0.12f)
-            when (preset) {
-                GlassPreset.Frost -> specularIntensity(0.28f)
-                GlassPreset.Satin -> specularIntensity(0.12f)
-                GlassPreset.Milk -> specularIntensity(0.04f)
-                GlassPreset.Ripple -> {
-                    specularIntensity(0.62f)
-                    rimHighlight(0.66f, if (compactBadge) 0.75.dp else 1.4.dp, 0.12f)
-                }
-                GlassPreset.Clear -> {
-                    specularIntensity(0.48f)
-                    rimHighlight(0.55f, 1.dp, 0f)
-                }
-                GlassPreset.Prism -> {
-                    specularIntensity(0.72f)
-                    chromaticAberrationStrength(0.24f)
-                    rimHighlight(0.82f, if (compactBadge) 0.8.dp else 1.6.dp, 0.2f)
-                }
+            chromaMultiplier(1f)
+            ambientResponse(if (dark) 0.04f else 0.10f)
+            val highlight = when (preset) {
+                GlassPreset.Milk -> 0.08f
+                GlassPreset.Satin -> 0.18f
+                GlassPreset.Frost -> 0.30f
+                GlassPreset.Clear -> 0.48f
+                GlassPreset.Ripple -> 0.62f
+                GlassPreset.Prism -> 0.72f
             }
+            // A white rim reads much brighter on a dark surface. Use a small shadow
+            // to make the same edge legible against a pale backdrop.
+            specularIntensity(highlight * if (dark) 0.50f else 1f)
+            edgeShadow(Color.Black.copy(alpha = highlight * if (dark) 0.12f else 0.38f))
+            edgeOutline(Color.Black.copy(alpha = highlight * if (dark) 0.12f else 0.45f), 0.7.dp, 0.35f)
+            rimHighlight(highlight * if (dark) 0.32f else 0.85f,
+                if (compactBadge) 0.75.dp else 1.dp, 0.18f)
+            if (preset == GlassPreset.Prism) chromaticAberrationStrength(0.24f)
         }
     }
     return hazeGlass(input, style, expandLayerBounds = input != HazeInput.Content)

@@ -31,6 +31,8 @@ import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import com.simon.harmonichackernews.ui.common.presetGlass
 import dev.chrisbanes.haze.HazeInput
+import androidx.compose.ui.graphics.graphicsLayer
+import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.settings.GlassPreset
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.background
@@ -1031,7 +1033,8 @@ private fun CommentSurface(
         bottomStart = if (showIndicator) shapeRadius * indicatorGeometry.rounding else shapeRadius,
     )
     val baseBackground = when {
-        hasBackground -> colors.cardBackground
+        style.hasBackground -> colors.cardBackground
+        glass != null -> colors.pageBackground
         style.transparentNonCardBackground -> colors.cardBackground.copy(alpha = 0f)
         else -> colors.pageBackground
     }
@@ -1219,10 +1222,13 @@ private fun GlassCommentContainer(
     background: Color,
     content: @Composable () -> Unit,
 ) {
+    // Keep the normal card color underneath the optics, especially for dark reading surfaces.
+    val materialAlpha = if (HarmonicTheme.isDark) 0.30f else 0.80f
     Layout(
         modifier = modifier.background(background),
         content = {
-            Spacer(Modifier.presetGlass(preset, shape, HazeInput.Content, background, artwork = true).background(background))
+            Spacer(Modifier.graphicsLayer { alpha = materialAlpha }
+                .presetGlass(preset, shape, HazeInput.Content, background, artwork = true).background(background))
             content()
         },
     ) { children, constraints ->

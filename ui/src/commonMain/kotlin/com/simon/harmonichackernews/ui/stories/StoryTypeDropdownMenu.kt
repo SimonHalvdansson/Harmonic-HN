@@ -29,19 +29,30 @@ internal fun StoryTypeDropdownMenu(
     fontSize: TextUnit = 16.sp,
 ) {
     HarmonicDropdownMenu(expanded = expanded, onDismiss = onDismiss, modifier = Modifier.width(240.dp)) {
-        types.forEach { type ->
-            HarmonicSelectableMenuItem(
-                selected = type == selectedType,
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                text = {
-                    HarmonicMenuText(type.label, color = MaterialTheme.colorScheme.onSurface,
-                        fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = fontSize)
-                },
-                onClick = { onSelected(type) },
-                leadingIcon = {
-                    Icon(painterResource(type.menuIcon), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                },
-            )
-        }
+        StoryTypeMenuItems(types, selectedType, onSelected, fontFamily, fontSize)
+    }
+}
+
+@Composable
+internal fun StoryTypeMenuItems(
+    types: List<StoryType>,
+    selectedType: StoryType?,
+    onSelected: (StoryType) -> Unit,
+    fontFamily: FontFamily = AppUiFontFamily,
+    fontSize: TextUnit = 16.sp,
+) {
+    types.forEach { type ->
+        HarmonicSelectableMenuItem(
+            selected = type == selectedType,
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            text = {
+                HarmonicMenuText(type.label, color = MaterialTheme.colorScheme.onSurface,
+                    fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = fontSize)
+            },
+            onClick = { onSelected(type) },
+            leadingIcon = {
+                Icon(painterResource(type.menuIcon), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+        )
     }
 }

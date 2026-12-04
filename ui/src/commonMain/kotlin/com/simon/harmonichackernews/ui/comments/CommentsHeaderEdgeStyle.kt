@@ -87,6 +87,7 @@ internal fun PostHeaderSurface(
     edge: CommentsHeaderEdgeStyle,
     background: () -> Color,
     surfaceImageUrl: String?,
+    hasStoryImage: Boolean,
     tintBaseColor: Int,
     bundledImage: Painter? = null,
     progress: () -> Float = { 1f },
@@ -107,6 +108,7 @@ internal fun PostHeaderSurface(
                 paletteKey = settings.paletteTintMode,
                 pageBackground = MaterialTheme.colorScheme.pageBackground,
                 tintOpacity = progress,
+                hasStoryImage = hasStoryImage,
                 header = true,
             )
         }

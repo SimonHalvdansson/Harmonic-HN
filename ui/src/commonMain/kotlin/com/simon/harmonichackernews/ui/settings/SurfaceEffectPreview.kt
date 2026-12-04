@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.settings
 
+import com.simon.harmonichackernews.StoryType
+import com.simon.harmonichackernews.ui.stories.StoryTypeMenuItems
 import com.simon.harmonichackernews.categorization.ArticleCategory
 import androidx.compose.animation.*
 import androidx.compose.foundation.Image
@@ -204,15 +206,17 @@ internal fun SurfaceSample(
                             Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).sharedHazeSource(currentSharedHazeState()),
                             contentScale = ContentScale.Crop)
                         if (surface == GlassSurface.Menus) SurfaceMenuSample(menuIndex, onMenuChange) else {
-                            Column(
-                                Modifier.padding(8.dp).widthIn(max = 260.dp).fillMaxWidth()
-                                    .sharedHazeDialogBackground(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(24.dp))
-                                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            Box(
+                                Modifier.padding(8.dp).widthIn(max = 292.dp).fillMaxWidth()
+                                    .sharedHazeDialogBackground(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(28.dp)),
                             ) {
-                                Text("Story details", style = MaterialTheme.typography.titleMedium, fontFamily = AppUiFontFamily)
-                                Text(SkylinePreviewStory.title, style = MaterialTheme.typography.bodyMedium, fontFamily = AppUiFontFamily)
-                                Text("${SkylinePreviewStory.points} points · ${SkylinePreviewStory.commentCount} comments", style = MaterialTheme.typography.labelMedium, fontFamily = AppUiFontFamily)
+                                UserProfileDialogContent(
+                                    userName = "willow",
+                                    state = UserDialogUiState.Loaded(UserInfoUi("willow", "1,284 karma · Joined 4 years ago",
+                                        "I collect old photos of New York.", hasSubmissions = false)),
+                                    tag = "", ownProfile = true, userAvatarsEnabled = preview.comments.userAvatarsEnabled,
+                                    userAvatarOptions = preview.comments.userAvatarOptions,
+                                )
                             }
                         }
                     }
@@ -252,15 +256,8 @@ private fun SurfaceMenuSample(selected: Int, onSelect: (Int) -> Unit) {
         Box {
             GlassPopupBackground(GlassSurface.Menus, shape, color, currentSharedHazeState())
             Column(Modifier.padding(vertical = 4.dp)) {
-                listOf("Top Stories", "New Stories").forEachIndexed { index, title ->
-                    HarmonicSelectableMenuItem(
-                        selected = selected == index, onClick = { onSelect(index) },
-                        text = { HarmonicMenuText(title) },
-                        leadingIcon = {
-                            Icon(painterResource(if (index == 0) Res.drawable.ic_whatshot else Res.drawable.ic_schedule), null, Modifier.size(20.dp))
-                        },
-                    )
-                }
+                val types = listOf(StoryType.TOP_STORIES, StoryType.NEW_STORIES)
+                StoryTypeMenuItems(types, types[selected], { onSelect(types.indexOf(it)) })
             }
         }
     }
