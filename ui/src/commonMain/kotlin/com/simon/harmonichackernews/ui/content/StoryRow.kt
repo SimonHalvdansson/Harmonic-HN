@@ -2,6 +2,8 @@
 
 package com.simon.harmonichackernews.ui.content
 
+import com.simon.harmonichackernews.settings.PostBackgroundStyle
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -43,6 +45,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -78,6 +81,11 @@ import com.simon.harmonichackernews.resources.ic_public
 import com.simon.harmonichackernews.resources.quanta
 import com.simon.harmonichackernews.resources.web_preview
 import com.simon.harmonichackernews.settings.StoryPreviewMode
+import com.simon.harmonichackernews.ui.common.LocalHazePreferences
+import com.simon.harmonichackernews.ui.common.sharedHazeSource
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.settings.SurfaceEffectMode
+import dev.chrisbanes.haze.rememberHazeState
 import com.simon.harmonichackernews.ui.common.onSecondaryClick
 import com.simon.harmonichackernews.ui.stories.StoryPreviewSourceGeometry
 import org.jetbrains.compose.resources.DrawableResource
@@ -168,12 +176,14 @@ data class StoryRowStyle(
     val mediumPreviewImageHeight: Dp = 88.dp,
     val spacingScale: Float = 1f,
     val showDivider: Boolean = false,
+    val glassPosts: Boolean = false,
+    val backgroundStyle: PostBackgroundStyle = PostBackgroundStyle.Solid,
     val transparentNonCardBackground: Boolean = false,
     val categoryTagLocation: com.simon.harmonichackernews.settings.CategoryTagLocation = com.simon.harmonichackernews.settings.CategoryTagLocation.TITLE,
 ) {
     val showOutline: Boolean get() = displayStyle == DisplayStyle.OUTLINED
     val cardStyle: Boolean get() = displayStyle == DisplayStyle.RAISED || displayStyle == DisplayStyle.OUTLINED
-    val hasBackground: Boolean get() = displayStyle != DisplayStyle.FLAT
+    val hasBackground: Boolean get() = glassPosts || displayStyle != DisplayStyle.FLAT
 }
 
 val SettingsStoryPreviewModel = StoryRowModel(
@@ -336,12 +346,21 @@ fun StoryRow(
                 vertical = if (listItem) 0.dp else 10.dp,
             ),
     ) {
-        Box(Modifier.fillMaxWidth().padding(renderedCardPadding)) {
+        StoryCardSurface(
+            modifier = Modifier.fillMaxWidth().padding(renderedCardPadding).then(geometryModifier).then(cardDecorationModifier),
+            model = model,
+            style = style,
+            previewAvailable = previewAvailable,
+            hasBadgesOnCard = model.categoryLabels.isNotEmpty() ||
+                (mediumPreview && !hasPreview && !style.compact && (style.showPoints || style.showCommentCount)),
+            baseColorArgb = tintBaseColorArgb,
+            background = { background.value },
+            pageBackground = pageBackground,
+            dimAlpha = dimAlpha,
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(geometryModifier)
-                    .then(cardDecorationModifier)
                     // Settings resolves the destination layout once, then moves its content
                     // and resizes this surface together. Feed rows keep content-arrival motion.
                     .then(if (placementAnimation != null) Modifier.animateContentSize(
@@ -629,6 +648,35 @@ fun StoryRow(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StoryCardSurface(
+    modifier: Modifier,
+    model: StoryRowModel,
+    style: StoryRowStyle,
+    previewAvailable: Boolean,
+    hasBadgesOnCard: Boolean,
+    baseColorArgb: Int,
+    background: () -> Color,
+    pageBackground: Color,
+    dimAlpha: Float,
+    content: @Composable () -> Unit,
+) {
+    val painted = style.glassPosts || (style.tintCard && style.backgroundStyle == PostBackgroundStyle.Gradient)
+    // Capture just the painted card. Sampling the scrolling list would include the tags themselves.
+    val badgeBackdrop = if (painted && hasBadgesOnCard &&
+        LocalHazePreferences.current?.modeFor(GlassSurface.Buttons) == SurfaceEffectMode.Glass
+    ) rememberHazeState() else null
+    Box(modifier) {
+        if (painted || LocalAnimatePostBackground.current) {
+            StoryRowSurfaceBackground(
+                model, style, previewAvailable, baseColorArgb, background,
+                pageBackground, dimAlpha, StoryCardShape, Modifier.matchParentSize().sharedHazeSource(badgeBackdrop),
+            )
+        }
+        CompositionLocalProvider(LocalStoryBadgeBackdrop provides badgeBackdrop, content = content)
     }
 }
 

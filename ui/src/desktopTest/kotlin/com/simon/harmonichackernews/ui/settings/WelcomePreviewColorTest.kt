@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.settings
 
+import com.simon.harmonichackernews.settings.WelcomePreset
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +38,7 @@ class WelcomePreviewColorTest {
                     CompositionLocalProvider(LocalHarmonicUiDependencies provides HarmonicUiDependencies(bootstrap.app, bootstrap.scene)) {
                         WelcomeScreenContent(
                             styleChooser = false,
-                            initialExpressive = true,
+                            initialPreset = WelcomePreset.Expressive,
                             storyPreferences = settings.story,
                             commentPreferences = settings.comments,
                             onApplyPreset = {},

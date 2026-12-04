@@ -11,8 +11,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,8 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,9 +53,7 @@ import com.simon.harmonichackernews.resources.ic_comment
 import com.simon.harmonichackernews.resources.ic_comment_filled
 import com.simon.harmonichackernews.resources.ic_whatshot
 import com.simon.harmonichackernews.settings.StoryPreviewMode
-import com.simon.harmonichackernews.ui.common.HazeGlassAppearance
 import com.simon.harmonichackernews.ui.common.onSecondaryClick
-import com.simon.harmonichackernews.ui.common.sharedHazeBackground
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
@@ -65,17 +62,6 @@ import org.jetbrains.compose.resources.painterResource
 private val StoryMetricPillShape = RoundedCornerShape(50)
 
 private val StoryMetricPillHeight = 25.dp
-
-/** Shared image badge surface for Stories and the comments header. */
-@Composable
-internal fun Modifier.storyImageMetricBackground(hazeState: HazeState): Modifier =
-    sharedHazeBackground(
-        hazeState = hazeState,
-        surfaceColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.60f),
-        shape = StoryMetricPillShape,
-        blurRadius = 4.dp,
-        glassAppearance = HazeGlassAppearance.FloatingButton,
-    )
 
 @Composable
 internal fun StoryMetricPill(
@@ -98,55 +84,58 @@ internal fun StoryMetricPill(
 ) {
     val colors = MaterialTheme.colorScheme
     val container = colors.surfaceContainerHighest
-    val foreground = colors.onSurface
-    val backgroundModifier = if (hazeState == null) {
-        Modifier
-            .clip(StoryMetricPillShape)
-            .background(container.copy(alpha = 0.92f))
-            .border(1.dp, colors.outlineVariant, StoryMetricPillShape)
-    } else {
-        Modifier.storyImageMetricBackground(hazeState)
-    }
-    Row(
-        modifier = modifier
-            .graphicsLayer(alpha = dimAlpha)
-            .then(backgroundModifier)
-            .then(if (animateSize) Modifier.animateContentSize(
-                contentTween(), alignment = Alignment.CenterEnd,
-            ) else Modifier)
-            .height(if (hazeState != null) 22.dp else StoryMetricPillHeight)
-            .padding(
-                start = if (hazeState != null) (startPadding - 1.dp).coerceAtLeast(0.dp) else startPadding,
-                end = if (hazeState != null) endPadding - 1.dp else endPadding,
-            )
-            .clearAndSetSemantics { this.contentDescription = contentDescription },
-        horizontalArrangement = Arrangement.spacedBy(if (text == null) 0.dp else iconTextSpacing),
-        verticalAlignment = Alignment.CenterVertically,
+    // Fading the material exposes the unfiltered thumbnail beneath it. Indicate read state
+    // with the ink color on image overlays so bright logos cannot bleed through the numbers.
+    val foreground = if (hazeState != null) lerp(colors.onSurfaceVariant, colors.onSurface, dimAlpha) else colors.onSurface
+    val iconTint = if (highlighted) {
+        if (hazeState != null) lerp(colors.onSurfaceVariant, colors.primary, dimAlpha) else colors.primary
+    } else foreground
+    StoryBadgeSurface(
+        shape = StoryMetricPillShape,
+        color = container.copy(alpha = if (hazeState == null) 0.92f else 0.60f),
+        modifier = if (hazeState == null) modifier.graphicsLayer(alpha = dimAlpha) else modifier,
+        imageBackdrop = hazeState,
+        flatBorder = if (hazeState == null) BorderStroke(1.dp, colors.outlineVariant) else null,
     ) {
-        Box(
-            modifier = Modifier.width(iconSlotWidth),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier
+                .then(if (animateSize) Modifier.animateContentSize(
+                    contentTween(), alignment = Alignment.CenterEnd,
+                ) else Modifier)
+                .height(if (hazeState != null) 22.dp else StoryMetricPillHeight)
+                .padding(
+                    start = if (hazeState != null) (startPadding - 1.dp).coerceAtLeast(0.dp) else startPadding,
+                    end = if (hazeState != null) endPadding - 1.dp else endPadding,
+                )
+                .clearAndSetSemantics { this.contentDescription = contentDescription },
+            horizontalArrangement = Arrangement.spacedBy(if (text == null) 0.dp else iconTextSpacing),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(iconSize)
-                    .graphicsLayer(scaleX = iconScale, scaleY = iconScale),
-                tint = if (highlighted) colors.primary else foreground,
-            )
-        }
-        if (text != null) {
-            Text(
-                text = text,
-                color = foreground,
-                fontFamily = typography.storyMetaFamily,
-                fontWeight = FontWeight.Medium,
-                fontSize = if (hazeState != null) 11.sp else 12.sp,
-                lineHeight = if (hazeState != null) 13.sp else 14.sp,
-                maxLines = 1,
-                style = storyRowTextStyle,
-            )
+            Box(
+                modifier = Modifier.width(iconSlotWidth),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(icon),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(iconSize)
+                        .graphicsLayer(scaleX = iconScale, scaleY = iconScale),
+                    tint = iconTint,
+                )
+            }
+            if (text != null) {
+                Text(
+                    text = text,
+                    color = foreground,
+                    fontFamily = typography.storyMetaFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = if (hazeState != null) 11.sp else 12.sp,
+                    lineHeight = if (hazeState != null) 13.sp else 14.sp,
+                    maxLines = 1,
+                    style = storyRowTextStyle,
+                )
+            }
         }
     }
 }

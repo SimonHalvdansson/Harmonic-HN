@@ -113,11 +113,12 @@ fun SettingsShell(
                             target,
                             singlePane || target == SettingsSection.Theme ||
                                 target == SettingsSection.PaletteTint || target == SettingsSection.Font ||
-                                target == SettingsSection.StoriesHeader,
+                                target == SettingsSection.StoriesHeader || target == SettingsSection.SurfaceEffect,
                         )
                     },
                     onThemeChanged = onThemeChanged,
                 )
+                SettingsSection.SurfaceEffect -> SurfaceEffectSettingsRoute(dependencies.settings, categorySettings, onBack)
                 SettingsSection.StoriesHeader -> StoriesHeaderSettingsRoute(dependencies.settings, onBack)
                 SettingsSection.Font -> FontSettingsRoute(dependencies.settings, onBack)
                 SettingsSection.Theme -> AndroidThemeSettingsScreen(
@@ -138,6 +139,7 @@ fun SettingsShell(
                     showNavigation = singlePane,
                     onBack = onBack,
                     onSpacingRequested = { onNavigate(SettingsSection.StoriesSpacing, true) },
+                    onSurfaceEffectRequested = { onNavigate(SettingsSection.SurfaceEffect, true) },
                     onManageFrontpages = { onNavigate(SettingsSection.Frontpages, true) },
                     onPaletteTintRequested = { onNavigate(SettingsSection.PaletteTint, true) },
                     onClickedPostsRequested = { onNavigate(SettingsSection.ClickedPosts, true) },
@@ -153,6 +155,7 @@ fun SettingsShell(
                     showNavigation = singlePane,
                     onBack = onBack,
                     onSpacingRequested = { onNavigate(SettingsSection.CommentsSpacing, true) },
+                    onSurfaceEffectRequested = { onNavigate(SettingsSection.SurfaceEffect, true) },
                     onThreadDepthRequested = { onNavigate(SettingsSection.ThreadDepth, true) },
                     onQuoteHighlightingRequested = { onNavigate(SettingsSection.QuoteHighlighting, true) },
                     onMonoBlocksRequested = { onNavigate(SettingsSection.MonoBlocks, true) },
@@ -167,6 +170,7 @@ fun SettingsShell(
                 SettingsSection.CommentsSpacing -> CommentsSpacingSettingsRoute(dependencies.settings, onBack)
                 SettingsSection.HeaderDisplay -> HeaderDisplaySettingsRoute(
                     dependencies.settings, onBack,
+                    onSurfaceEffectRequested = { onNavigate(SettingsSection.SurfaceEffect, true) },
                     showArticleCategories = showArticleCategories,
                     statusBarProtection = { color, height -> StatusBarProtection(color, height) },
                 )
@@ -209,13 +213,11 @@ fun SettingsShell(
                     onOpenAccountSettings = { onNavigate(SettingsSection.Account, true) },
                     showNavigation = singlePane,
                     onBack = onBack,
-                    onOpenGlassSettings = { onNavigate(SettingsSection.Glass, true) },
                     onOpenLinkPreviews = {
                         onNavigate(SettingsSection.DebugLinkPreviews, true)
                     },
                 )
                 SettingsSection.DebugLinkPreviews -> AndroidLinkPreviewsDebugScreen(onBack)
-                SettingsSection.Glass -> GlassSettingsRoute(dependencies.settings, onBack)
                 SettingsSection.About -> AndroidAboutScreen(
                     onBack = onBack,
                     onOpenGithub = { dependencies.links.open(dependencies.metadata.projectUrl) },

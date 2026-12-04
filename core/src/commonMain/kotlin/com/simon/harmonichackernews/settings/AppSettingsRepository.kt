@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.shareIn
 enum class StoryBooleanPreference(internal val storageKey: String) {
     SHOW_DIVIDERS(UserPreferenceKeys.STORY_DIVIDERS),
     BORDERLESS_LARGE_IMAGE(UserPreferenceKeys.STORY_PREVIEW_IMAGE_BORDERLESS),
+    GLASS_POSTS(UserPreferenceKeys.GLASS_POSTS),
     TINT_CARD_USING_PREVIEW(UserPreferenceKeys.TINT_CARD_USING_PREVIEW),
     COMPACT_VIEW(UserPreferenceKeys.COMPACT_VIEW),
     SHOW_SUMMARY(UserPreferenceKeys.SHOW_STORY_SUMMARY),
@@ -47,6 +48,7 @@ enum class CommentBooleanPreference(internal val storageKey: String) {
     TOP_LEVEL_DEPTH_INDICATOR(UserPreferenceKeys.TOP_LEVEL_THREAD_INDICATORS),
     SHOW_SCROLLBAR(UserPreferenceKeys.COMMENTS_SCROLLBAR),
     ANIMATE_CHANGES(UserPreferenceKeys.COMMENTS_ANIMATION),
+    GLASS_HEADER(UserPreferenceKeys.GLASS_HEADER),
     HEADER_TINT(UserPreferenceKeys.COMMENTS_HEADER_TINT),
     HEADER_MINIMALISTIC(UserPreferenceKeys.COMMENTS_HEADER_MINIMALISTIC),
     HEADER_DOMAIN(UserPreferenceKeys.COMMENTS_HEADER_DOMAIN),
@@ -285,13 +287,16 @@ class AppSettingsRepository(
     fun setStoryLoadFailurePercent(value: Int) = mutator.setStoryLoadFailurePercent(value)
 
     fun setSurfaceEffectMode(value: SurfaceEffectMode) = mutator.setSurfaceEffectMode(value)
-    fun setGlassParameter(parameter: GlassParameter, value: Float) = mutator.setGlassParameter(parameter, value)
-    fun setGlassSwitch(option: GlassSwitch, value: Boolean) = mutator.setGlassSwitch(option, value)
-    fun setGlassSurfaceProfile(value: GlassSurfaceProfile) = mutator.setGlassSurfaceProfile(value)
-    fun resetGlassPreferences() = mutator.resetGlassPreferences()
+    fun setGlassEnabled(surface: GlassSurface, enabled: Boolean) = mutator.setGlassEnabled(surface, enabled)
+    fun setGlassPreset(surface: GlassSurface, preset: GlassPreset) = mutator.setGlassPreset(surface, preset)
+    fun setGlassPresetAndEnable(surface: GlassSurface, preset: GlassPreset) = mutator.setGlassPresetAndEnable(surface, preset)
+    fun resetGlassPreset(surface: GlassSurface) = mutator.resetGlassPreset(surface)
+    fun setPostBackgroundStyle(style: PostBackgroundStyle) = mutator.setPostBackgroundStyle(style)
+    fun setHeaderBackgroundStyle(style: PostBackgroundStyle) = mutator.setHeaderBackgroundStyle(style)
+    fun resetSurfaceEffects() = mutator.resetSurfaceEffects()
 
     fun setStoriesToCache(value: Int) = reader.setStoriesToCache(value)
-    fun applyWelcomePreset(expressive: Boolean) = mutator.applyWelcomePreset(expressive)
+    fun applyWelcomePreset(preset: WelcomePreset) = mutator.applyWelcomePreset(preset)
 
     fun setPaletteTint(
         mode: String?,

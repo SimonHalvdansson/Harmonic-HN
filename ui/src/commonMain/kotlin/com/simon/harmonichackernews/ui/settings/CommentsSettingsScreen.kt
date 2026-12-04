@@ -1,10 +1,19 @@
 package com.simon.harmonichackernews.ui.settings
 
 import com.simon.harmonichackernews.settings.CommentTranslationPreferences
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.settings.SurfaceEffectMode
+import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
 import com.simon.harmonichackernews.settings.QuoteSpacing
 import com.simon.harmonichackernews.settings.QuoteHighlightColor
 import com.simon.harmonichackernews.settings.QuoteHighlightStyle
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.CompositionLocalProvider
+import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.ui.theme.pageBackground
 import com.simon.harmonichackernews.settings.CollectedLinksMode
@@ -76,6 +85,7 @@ data class CommentsSettingsUiState(
     val peekStoryHeader: Boolean = true,
     val spacing: Int = com.simon.harmonichackernews.settings.RowSpacingPreferences.DEFAULT,
     val pureBlackDarkMode: Boolean = false,
+    val surfaceEffects: SurfaceEffectPreferences = SurfaceEffectPreferences(),
 )
 
 enum class CommentsBooleanSetting(internal val preference: CommentBooleanPreference) {
@@ -113,6 +123,8 @@ fun CommentsSettingsScreen(
     showNavigation: Boolean,
     onBack: () -> Unit,
     onSpacingRequested: () -> Unit,
+    onSurfaceEffectRequested: () -> Unit,
+    onGlassChanged: (Boolean) -> Unit,
     onDisplayStyleChanged: (DisplayStyle) -> Unit,
     onTextSizeOffsetChanged: (Int) -> Unit,
     onBooleanChanged: (CommentsBooleanSetting, Boolean) -> Unit,
@@ -144,11 +156,17 @@ fun CommentsSettingsScreen(
         listState = listState,
         focusSetting = if (focusHideComments) "Hide comments" else LocalSettingsFocusSetting.current,
         pinnedContent = {
-            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.pageBackground)) {
-                CommentRow(
-                    model = SettingsCommentPreviewModel,
-                    style = state.toPreviewCommentRowStyle(),
-                )
+            val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            AnimatedContent(
+                targetState = state.surfaceEffects,
+                transitionSpec = { fadeIn(fade) togetherWith ExitTransition.KeepUntilTransitionsFinished },
+                label = "Comment preview material",
+            ) { effects ->
+                CompositionLocalProvider(LocalHazePreferences provides effects) {
+                    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.pageBackground)) {
+                        CommentRow(model = SettingsCommentPreviewModel, style = state.toPreviewCommentRowStyle())
+                    }
+                }
             }
         },
     ) {
@@ -166,6 +184,16 @@ fun CommentsSettingsScreen(
                     ),
                     selected = state.displayStyle.storedValue,
                     onSelected = { onDisplayStyleChanged(DisplayStyle.fromStored(it)) },
+                )
+            }
+            row {
+                NavigationSwitchSettingRow(
+                    title = "Glass comments",
+                    icon = Res.drawable.ic_layers,
+                    checked = state.surfaceEffects.modeFor(GlassSurface.Comments) == SurfaceEffectMode.Glass,
+                    switchEnabled = !state.surfaceEffects.forcedFlat(GlassSurface.Comments),
+                    onClick = onSurfaceEffectRequested,
+                    onCheckedChange = onGlassChanged,
                 )
             }
             row {

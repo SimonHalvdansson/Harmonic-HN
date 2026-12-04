@@ -160,6 +160,27 @@ class CommentsHeaderPreferencesTest {
     }
 
     @Test
+    fun glassRoundsTheHeaderAndRestoresTheSavedEdgeWhenDisabled() {
+        val repository = AppSettingsRepository(InMemoryKeyValueStore(), emptyFlow())
+        fun display() = CommentDisplaySettings.from(repository.snapshot().comments, false, false, false, false)
+
+        for (saved in listOf(CommentsHeaderEdge.FADE, CommentsHeaderEdge.SHADOW)) {
+            repository.setCommentsHeaderEdge(saved)
+            repository.setCommentsHeaderTint(CommentsHeaderTint.OFF)
+            repository.setCommentBoolean(CommentBooleanPreference.GLASS_HEADER, true)
+            assertEquals(CommentsHeaderEdge.ROUNDED, display().effectiveHeaderEdge)
+            repository.setCommentsHeaderTint(CommentsHeaderTint.GRADIENT)
+            assertEquals(CommentsHeaderEdge.ROUNDED, display().effectiveHeaderEdge)
+            assertEquals(saved, repository.snapshot().comments.headerEdge)
+
+            repository.setCommentBoolean(CommentBooleanPreference.GLASS_HEADER, false)
+            assertEquals(saved, display().effectiveHeaderEdge)
+            repository.setCommentsHeaderTint(CommentsHeaderTint.OFF)
+            assertEquals(null, display().effectiveHeaderEdge)
+        }
+    }
+
+    @Test
     fun headerOptionsRoundTripInSettingsBackups() {
         val source = InMemoryKeyValueStore()
         val repository = AppSettingsRepository(source, emptyFlow())

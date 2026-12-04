@@ -20,7 +20,7 @@ import com.simon.harmonichackernews.resources.settings_section_thread_depth
 import com.simon.harmonichackernews.resources.settings_section_data
 import com.simon.harmonichackernews.resources.settings_section_debug
 import com.simon.harmonichackernews.resources.settings_section_debug_link_previews
-import com.simon.harmonichackernews.resources.settings_section_glass
+import com.simon.harmonichackernews.resources.settings_section_surface_effect
 import com.simon.harmonichackernews.resources.settings_section_filters_tags
 import com.simon.harmonichackernews.resources.settings_section_licenses
 import com.simon.harmonichackernews.resources.settings_section_stories
@@ -43,6 +43,7 @@ enum class SettingsSection(
     Appearance("appearance", Res.string.settings_section_appearance),
     Font("font", Res.string.settings_section_font),
     Theme("theme", Res.string.settings_section_theme),
+    SurfaceEffect("surface_effect", Res.string.settings_section_surface_effect),
     PaletteTint("palette_tint", Res.string.settings_section_palette_tint),
     StoriesSpacing("stories_spacing", Res.string.settings_section_spacing),
     CommentsSpacing("comments_spacing", Res.string.settings_section_spacing),
@@ -67,7 +68,6 @@ enum class SettingsSection(
     Data("data", Res.string.settings_section_data),
     Debug("debug", Res.string.settings_section_debug),
     DebugLinkPreviews("debug_link_previews", Res.string.settings_section_debug_link_previews),
-    Glass("glass", Res.string.settings_section_glass),
     About("about", Res.string.settings_section_about),
     Licenses("licenses", Res.string.settings_section_licenses),
     LicenseNotice("license_notice", Res.string.settings_section_licenses),
@@ -78,6 +78,7 @@ enum class SettingsSection(
             when (route) {
                 "notifications" -> Account
                 "frontpage" -> StoriesHeader
+                "glass" -> SurfaceEffect
                 HideCommentsSettingsRoute -> Comments
                 else -> entries.firstOrNull { it.route == route }
             }

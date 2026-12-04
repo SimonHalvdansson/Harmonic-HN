@@ -16,7 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import com.simon.harmonichackernews.settings.DisplayStyle
+import com.simon.harmonichackernews.settings.WelcomePreset
 import com.simon.harmonichackernews.R
 import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
 import com.simon.harmonichackernews.ui.common.rememberAndroidHarmonicFilterColors
@@ -31,14 +31,14 @@ fun AndroidWelcomeScreen(
     LaunchedEffect(Unit) {
         app.aiModelDefaults.ensureInitialDefault()
     }
-    val storyPreferences = presenter.snapshot.story
+    val settings = presenter.snapshot
     WelcomeScreen(
         styleChooser = styleChooser,
-        initialExpressive = !styleChooser || storyPreferences.displayStyle != DisplayStyle.FLAT,
-        storyPreferences = storyPreferences,
-        commentPreferences = presenter.snapshot.comments,
-        onApplyPreset = { expressive ->
-            presenter.applyWelcomePreset(expressive)
+        initialPreset = if (styleChooser) WelcomePreset.current(settings) else WelcomePreset.Expressive,
+        storyPreferences = settings.story,
+        commentPreferences = settings.comments,
+        onApplyPreset = { preset ->
+            presenter.applyWelcomePreset(preset)
             if (!styleChooser) app.launchState.completeWelcome()
             onDismiss()
         },

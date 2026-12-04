@@ -1,6 +1,12 @@
 package com.simon.harmonichackernews.ui.settings
 
 import com.simon.harmonichackernews.ui.common.LocalStatusBarScrollToTopEnabled
+import com.simon.harmonichackernews.ui.common.HazeHost
+import com.simon.harmonichackernews.ui.common.LocalHazePreferences
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.settings.SurfaceEffectMode
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.rememberHazeState
 import com.simon.harmonichackernews.ui.theme.themeBackground
 
 import androidx.compose.foundation.layout.Box
@@ -49,6 +55,19 @@ internal val LocalSettingsFocusHideComments = staticCompositionLocalOf { false }
 private data object SettingsListDestination : NavKey
 
 private data object SettingsTwoPaneDetailDestination : NavKey
+
+@Composable
+internal fun rememberSettingsBackdrop(section: SettingsSection): HazeState? {
+    val effects = LocalHazePreferences.current
+    val dialogs = effects?.modeFor(GlassSurface.Dialogs) ?: SurfaceEffectMode.Solid
+    val menus = effects?.modeFor(GlassSurface.Menus)
+    val floatingReset = section == SettingsSection.Frontpages || section == SettingsSection.PaletteTint ||
+        section == SettingsSection.SurfaceEffect
+    // Haze records this source only while a visible effect requests it.
+    val needsBackdrop = dialogs != SurfaceEffectMode.Solid || menus == SurfaceEffectMode.Glass ||
+        (floatingReset && effects?.modeFor(GlassSurface.Buttons) != SurfaceEffectMode.Solid)
+    return if (needsBackdrop) rememberHazeState() else null
+}
 
 data class SettingsPredictiveBackOverlay(
     val enterModifier: Modifier,
@@ -139,8 +158,11 @@ fun SettingsNavigationShell(
                     if (section == SettingsSection.Search) {
                         SettingsSearchScreen(navigation, searchEntries, navigation::closeSearch)
                     } else {
-                        // Results retain an Up affordance even in a wide window with no system Back key.
-                        renderDetail(section, singlePane || parent == SettingsSection.Search, onBack, onNavigate)
+                        // A dialog is often a sibling of its SettingsPage in a separate window.
+                        HazeHost(rememberSettingsBackdrop(section)) {
+                            // Results retain an Up affordance even in a wide window with no system Back key.
+                            renderDetail(section, singlePane || parent == SettingsSection.Search, onBack, onNavigate)
+                        }
                     }
                 }
             }

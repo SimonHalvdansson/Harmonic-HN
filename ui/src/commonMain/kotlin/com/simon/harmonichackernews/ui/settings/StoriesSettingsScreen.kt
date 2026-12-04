@@ -1,9 +1,13 @@
 package com.simon.harmonichackernews.ui.settings
 
+import com.simon.harmonichackernews.settings.PostBackgroundStyle
+
 import com.simon.harmonichackernews.settings.ScrollPastAction
 import com.simon.harmonichackernews.settings.OpenPostAction
 import com.simon.harmonichackernews.settings.StoryReadBehavior
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
+import com.simon.harmonichackernews.ui.content.LocalAnimatePostBackground
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -58,11 +62,14 @@ data class StoriesSettingsUiState(
     val categorizationEnabled: Boolean = false,
     val canEnableCategorization: Boolean = true,
     val categorizationUnavailableReason: String? = null,
+    val glassPosts: Boolean = false,
+    val backgroundStyle: PostBackgroundStyle = PostBackgroundStyle.Solid,
     val pureBlackDarkMode: Boolean = false,
 )
 
 enum class StoriesBooleanSetting(internal val preference: StoryBooleanPreference) {
     BorderlessLargeImage(StoryBooleanPreference.BORDERLESS_LARGE_IMAGE),
+    GlassPosts(StoryBooleanPreference.GLASS_POSTS),
     Tint(StoryBooleanPreference.TINT_CARD_USING_PREVIEW),
     Compact(StoryBooleanPreference.COMPACT_VIEW),
     ShowPreviewText(StoryBooleanPreference.SHOW_SUMMARY),
@@ -86,7 +93,9 @@ fun StoriesSettingsScreen(
     showNavigation: Boolean,
     onBack: () -> Unit,
     onSpacingRequested: () -> Unit,
+    onSurfaceEffectRequested: () -> Unit,
     onBooleanChanged: (StoriesBooleanSetting, Boolean) -> Unit,
+    onBackgroundStyleChanged: (PostBackgroundStyle) -> Unit,
     onPreviewImageModeChanged: (StoryPreviewMode) -> Unit,
     onStringChanged: (StoriesStringSetting, String) -> Unit,
     onTextSizeOffsetChanged: (Int) -> Unit,
@@ -116,8 +125,10 @@ fun StoriesSettingsScreen(
                 Box(Modifier.fillMaxWidth().testTag("stories-settings-preview")) {
                     // Let lookahead own layout motion; animating the destination dimensions
                     // as well would give text, tags, and images moving targets and extra lag.
-                    StoryRow(model = visibility.rendered.model, style = visibility.rendered.style,
-                        placementAnimation = placementAnimation, animateChanges = false)
+                    CompositionLocalProvider(LocalAnimatePostBackground provides true) {
+                        StoryRow(model = visibility.rendered.model, style = visibility.rendered.style,
+                            placementAnimation = placementAnimation, animateChanges = false)
+                    }
                 }
             }
         },
@@ -181,6 +192,22 @@ fun StoriesSettingsScreen(
                     checked = state.tint,
                     onClick = onPaletteTintRequested,
                     onCheckedChange = { onBooleanChanged(StoriesBooleanSetting.Tint, it) },
+                )
+            }
+            row {
+                BackgroundStyleSetting(
+                    "Background", state.backgroundStyle, state.glassPosts, state.pureBlackDarkMode,
+                    onBackgroundStyleChanged, tint = state.tint,
+                )
+            }
+            row {
+                NavigationSwitchSettingRow(
+                    title = "Glass posts",
+                    icon = Res.drawable.ic_layers,
+                    checked = state.glassPosts,
+                    switchEnabled = !state.pureBlackDarkMode,
+                    onClick = onSurfaceEffectRequested,
+                    onCheckedChange = { onBooleanChanged(StoriesBooleanSetting.GlassPosts, it) },
                 )
             }
             if (onArticleCategoriesRequested != null) {

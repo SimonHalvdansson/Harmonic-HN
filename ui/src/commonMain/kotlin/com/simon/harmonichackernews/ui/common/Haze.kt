@@ -8,7 +8,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -19,17 +18,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeSourceSelection
-import dev.chrisbanes.haze.glass.GlassStyle
-import dev.chrisbanes.haze.glass.GlassOptics
-import dev.chrisbanes.haze.glass.OpticalSizePoint
-import dev.chrisbanes.haze.glass.OpticalSizeValue
-import dev.chrisbanes.haze.glass.SurfaceProfile
-import dev.chrisbanes.haze.glass.ChromaticAberrationMode
-import com.simon.harmonichackernews.settings.GlassParameter
-import com.simon.harmonichackernews.settings.GlassSwitch
+import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
-import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -62,7 +53,7 @@ internal fun Modifier.sharedHazeDialogBackground(
     val hazeState = currentSharedHazeState()
     val preferences = LocalHazePreferences.current
     val progress = revealProgress.coerceIn(0f, 1f)
-    return if (preferences != null && preferences.mode != SurfaceEffectMode.Solid && hazeState != null) {
+    return if (preferences != null && preferences.modeFor(GlassSurface.Dialogs) != SurfaceEffectMode.Solid && hazeState != null) {
         // Mix the complete material with the source surface, including blur, refraction and
         // lighting. Tint alone cannot hide those effects (especially with tint disabled).
         // Add premultiplied contributions in an isolated layer: SrcOver would apply the source
@@ -92,7 +83,7 @@ internal fun Modifier.sharedHazeDialogBackground(
 }
 
 @Composable
-fun HazeHost(hazeState: HazeState = rememberHazeState(), content: @Composable () -> Unit) {
+fun HazeHost(hazeState: HazeState? = rememberHazeState(), content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalSharedHazeState provides hazeState) {
         content()
     }
@@ -121,72 +112,19 @@ internal fun Modifier.sharedHazeBackground(
     sourceSelection: HazeSourceSelection = HazeSourceSelection.Behind,
 ): Modifier {
     val preferences = LocalHazePreferences.current ?: SurfaceEffectPreferences()
-    val glass = preferences.glass
-    return clip(shape).then(if (preferences.mode == SurfaceEffectMode.Solid) {
+    val surface = if (glassAppearance == HazeGlassAppearance.Dialog) GlassSurface.Dialogs else GlassSurface.Buttons
+    val mode = preferences.modeFor(surface)
+    return clip(shape).then(if (mode == SurfaceEffectMode.Solid) {
         Modifier.background(surfaceColor.copy(alpha = 1f))
     } else if (hazeState == null) {
         Modifier.background(surfaceColor)
-    } else if (preferences.mode == SurfaceEffectMode.Glass) {
-        Modifier.hazeGlass(
+    } else if (mode == SurfaceEffectMode.Glass) {
+        Modifier.presetGlass(
+            preset = preferences.glass.preset(surface),
+            shape = shape,
             input = HazeInput.Sources(hazeState, selection = sourceSelection),
-            style = GlassStyle.regular.then {
-                shape(shape)
-                backgroundColor(surfaceColor.copy(alpha = glass[GlassParameter.BackgroundOpacity]))
-                val tintAlpha = when (glassAppearance) {
-                    HazeGlassAppearance.FloatingButton -> glass[GlassParameter.ButtonTint]
-                    HazeGlassAppearance.Dialog -> surfaceColor.alpha * glass[GlassParameter.DialogTint]
-                    HazeGlassAppearance.Subtle ->
-                        (surfaceColor.alpha * glass[GlassParameter.SubtleTint] / 0.5f).coerceIn(0f, 1f)
-                }
-                tint(surfaceColor.copy(alpha = if (glass[GlassSwitch.TintEnabled]) tintAlpha else 0f))
-                // Preserve the gentler lighting of back buttons/badges and large dialogs.
-                val highlightScale = when (glassAppearance) {
-                    HazeGlassAppearance.FloatingButton -> 1f
-                    HazeGlassAppearance.Dialog -> 0.35f / 0.45f
-                    HazeGlassAppearance.Subtle -> 0.4f
-                }
-                specularIntensity(glass[GlassParameter.SpecularIntensity] * highlightScale)
-                ambientResponse(glass[GlassParameter.AmbientResponse] *
-                    if (glassAppearance == HazeGlassAppearance.Subtle) 0.5f else 1f)
-                lightPosition(BiasAlignment(glass[GlassParameter.LightX], glass[GlassParameter.LightY]))
-                contentNormalBlend(glass[GlassParameter.ContentNormalBlend])
-                edgeSoftness(glass[GlassParameter.EdgeSoftness].dp)
-                specularExponent(glass[GlassParameter.SpecularExponent])
-                fresnelExponent(glass[GlassParameter.FresnelExponent])
-                alpha(glass[GlassParameter.MaterialOpacity] * effectAlpha)
-                contrast(glass[GlassParameter.Contrast])
-                whitePoint(glass[GlassParameter.WhitePoint])
-                chromaMultiplier(glass[GlassParameter.ChromaMultiplier])
-                surfaceProfile(SurfaceProfile.valueOf(glass.surfaceProfile.name))
-                chromaticAberrationStrength(
-                    if (glass[GlassSwitch.ChromaticAberration]) glass[GlassParameter.ChromaticAberration] else 0f,
-                )
-                chromaticAberrationMode(
-                    if (glass[GlassSwitch.FullChromaticAberration]) ChromaticAberrationMode.Full
-                    else ChromaticAberrationMode.Simple,
-                )
-                // Haze 2's Regular optics mix sharp content into compact surfaces (depth < 1).
-                // Keep full diffusion with lighter compact-surface blur and Regular refraction.
-                if (glass[GlassSwitch.AdaptiveOptics]) {
-                    optics(GlassOptics.regular.copy(
-                        depth = OpticalSizeValue.Fixed(1f),
-                        blurRadius = OpticalSizeValue.Responsive(
-                            OpticalSizePoint(64.dp, 12.dp),
-                            OpticalSizePoint(176.dp, 19.2.dp),
-                            OpticalSizePoint(220.dp, 20.dp),
-                        ),
-                    ))
-                } else {
-                    optics(GlassOptics(
-                        refractionStrength = glass[GlassParameter.RefractionStrength],
-                        refractionHeightFraction = glass[GlassParameter.RefractionHeight],
-                        refractionDisplacement = glass[GlassParameter.RefractionDisplacement].dp,
-                        depth = OpticalSizeValue.Fixed(glass[GlassParameter.Depth]),
-                        blurRadius = OpticalSizeValue.Fixed(glass[GlassParameter.BlurRadius].dp),
-                        refractionFoldStrength = glass[GlassParameter.RefractionFold],
-                    ))
-                }
-            },
+            surfaceColor = surfaceColor,
+            effectAlpha = effectAlpha,
         )
     } else {
         val frostedColor = if (glassAppearance == HazeGlassAppearance.Dialog) {

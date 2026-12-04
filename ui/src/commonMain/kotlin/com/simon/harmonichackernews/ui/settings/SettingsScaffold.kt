@@ -1,6 +1,9 @@
 package com.simon.harmonichackernews.ui.settings
 
 import com.simon.harmonichackernews.ui.common.statusBarScrollToTop
+import com.simon.harmonichackernews.ui.common.currentSharedHazeState
+import com.simon.harmonichackernews.ui.common.sharedHazeSource
+import dev.chrisbanes.haze.HazeState
 import com.simon.harmonichackernews.ui.theme.themeBackground
 import androidx.compose.ui.draw.drawBehind
 
@@ -204,10 +207,10 @@ fun SettingsListScreen(
                                 (selectedSection == SettingsSection.Theme ||
                                     selectedSection == SettingsSection.Font ||
                                     selectedSection == SettingsSection.PaletteTint ||
+                                    selectedSection == SettingsSection.SurfaceEffect ||
                                     selectedSection == SettingsSection.StoriesHeader) ||
                                 entry.section == SettingsSection.Debug &&
-                                (selectedSection == SettingsSection.DebugLinkPreviews ||
-                                    selectedSection == SettingsSection.Glass) ||
+                                selectedSection == SettingsSection.DebugLinkPreviews ||
                                 entry.section == SettingsSection.Comments &&
                                 (selectedSection == SettingsSection.CommentsSpacing ||
                                     selectedSection == SettingsSection.ThreadDepth ||
@@ -367,6 +370,7 @@ fun SettingsPage(
     previewCanPin: Boolean = true,
     scrollContentModifier: Modifier = Modifier,
     focusSetting: String? = LocalSettingsFocusSetting.current,
+    backdrop: HazeState? = currentSharedHazeState(),
     content: LazyListScope.() -> Unit,
 ) {
     val searchFocus = rememberSettingsSearchFocus(focusSetting, listState)
@@ -378,6 +382,7 @@ fun SettingsPage(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .sharedHazeSource(backdrop)
             .themeBackground { pageBackground }
             .consumeSettingsPaneBounds()
             .windowInsetsPadding(horizontalInsets)

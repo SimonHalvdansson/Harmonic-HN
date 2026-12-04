@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.ui.common
 
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -82,12 +83,17 @@ fun HarmonicFilterButton(
     icon: DrawableResource? = null,
     showIcon: Boolean? = null,
     showLabel: Boolean = true,
+    animateSelection: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val backgroundColor = if (selected) colors.checkedBackground else Color.Transparent
-    val contentColor = if (selected) colors.checkedText else colors.uncheckedText
-    val strokeColor = if (selected) colors.checkedStroke else colors.uncheckedStroke
+    @Composable
+    fun selectionColor(target: Color): Color = if (animateSelection) {
+        animateColorAsState(target, MaterialTheme.motionScheme.defaultEffectsSpec()).value
+    } else target
+    val backgroundColor = selectionColor(if (selected) colors.checkedBackground else colors.checkedBackground.copy(alpha = 0f))
+    val contentColor = selectionColor(if (selected) colors.checkedText else colors.uncheckedText)
+    val strokeColor = selectionColor(if (selected) colors.checkedStroke else colors.uncheckedStroke)
     val innerCorner by animateDpAsState(
         targetValue = when {
             isPressed -> 4.dp

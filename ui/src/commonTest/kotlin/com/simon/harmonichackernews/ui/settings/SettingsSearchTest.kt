@@ -38,6 +38,16 @@ class SettingsSearchTest {
         assertTrue(entries().map { it.title }.containsAll(controls))
     }
 
+    @Test fun surfaceEffectIsSearchableUnderAppearanceWithoutDebug() {
+        val section = SettingsSection.SurfaceEffect
+        val entries = entries().filter { it.screenRoute == section.route }
+        assertEquals(listOf("Appearance", section.name), entries.single { it.id == section.route }.path)
+        assertTrue(entries.any { it.title == "Post background" })
+        assertTrue(entries.any { it.title == "Header background" })
+        assertTrue(entries.any { it.title == "Menus" })
+        assertEquals(section, SettingsSection.fromRoute("glass"))
+    }
+
     @Test fun spacingAndDividersNavigateToTheirOwnPages() {
         val entries = entries()
         val dividerTargets = entries.filter { it.title == "Dividers" }

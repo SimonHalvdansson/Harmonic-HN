@@ -11,35 +11,28 @@ class SettingsStorageKeysTest {
         val store = InMemoryKeyValueStore()
         val buttons = CommentsHeaderButton.entries.filter { it.configurable }
         buttons.forEach { store.putBoolean("pref_comments_header_button_${it.name.lowercase()}", false) }
-        GlassParameter.entries.forEach { store.putFloat("pref_debug_glass_${it.name}", it.range.start) }
-        GlassSwitch.entries.forEach { store.putBoolean("pref_debug_glass_${it.name}_enabled", !it.default) }
+        GlassSurface.entries.forEach { store.putString("pref_glass_${it.name.lowercase()}_preset", "Clear") }
 
         val settings = StoredUserSettings(store, emptyFlow())
         assertEquals(buttons.associateWith { false }, settings.comments.headerButtons.overrides)
-        assertEquals(GlassParameter.entries.associateWith { it.range.start }, settings.debug.glass.parameters)
-        assertEquals(GlassSwitch.entries.associateWith { !it.default }, settings.debug.glass.switches)
+        assertEquals(GlassSurface.entries.associateWith { GlassPreset.Clear }, settings.appearance.glass.presets)
 
         val mutator = StoredSettingsMutator(store)
         buttons.forEach { mutator.setCommentsHeaderButton(it, true) }
-        GlassParameter.entries.forEach { mutator.setGlassParameter(it, it.range.endInclusive) }
-        GlassSwitch.entries.forEach { mutator.setGlassSwitch(it, it.default) }
+        GlassSurface.entries.forEach { mutator.setGlassPreset(it, GlassPreset.Prism) }
         buttons.forEach {
             assertEquals(true, store.getBoolean("pref_comments_header_button_${it.name.lowercase()}", false))
         }
-        GlassParameter.entries.forEach {
-            assertEquals(it.range.endInclusive, store.getFloat("pref_debug_glass_${it.name}", Float.NaN))
-        }
-        GlassSwitch.entries.forEach {
-            assertEquals(it.default, store.getBoolean("pref_debug_glass_${it.name}_enabled", !it.default))
+        GlassSurface.entries.forEach {
+            assertEquals("Prism", store.getString("pref_glass_${it.name.lowercase()}_preset"))
         }
 
         mutator.resetCommentsHeaderButtons()
-        mutator.resetGlassPreferences()
+        mutator.resetSurfaceEffects()
         buttons.forEach { assertFalse(store.contains("pref_comments_header_button_${it.name.lowercase()}")) }
-        GlassParameter.entries.forEach { assertFalse(store.contains("pref_debug_glass_${it.name}")) }
-        GlassSwitch.entries.forEach { assertFalse(store.contains("pref_debug_glass_${it.name}_enabled")) }
+        GlassSurface.entries.forEach { assertFalse(store.contains("pref_glass_${it.name.lowercase()}_preset")) }
         assertEquals(emptyMap(), settings.comments.headerButtons.overrides)
-        assertEquals(emptyMap(), settings.debug.glass.parameters)
-        assertEquals(emptyMap(), settings.debug.glass.switches)
+        assertEquals(emptyMap(), settings.appearance.glass.presets)
+        assertEquals(emptyMap(), settings.appearance.glass.enabled)
     }
 }

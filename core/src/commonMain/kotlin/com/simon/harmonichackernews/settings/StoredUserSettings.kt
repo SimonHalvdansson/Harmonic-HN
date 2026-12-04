@@ -33,6 +33,10 @@ object UserPreferenceKeys {
     const val LEFT_ALIGN = "pref_left_align"
     const val STORY_DISPLAY_STYLE = "pref_story_display_style"
     const val COMMENT_DISPLAY_STYLE = "pref_comment_display_style"
+    const val GLASS_POSTS = "pref_glass_posts"
+    const val GRADIENT_POSTS = "pref_gradient_posts"
+    const val REPEAT_STORY_IMAGE = "pref_glass_repeat_story_image"
+    const val GLASS_HEADER = "pref_glass_header"
     const val TINT_CARD_USING_PREVIEW = "pref_tint_card_using_preview"
     const val PALETTE_TINT_MODE = "pref_palette_tint_mode"
     const val PALETTE_TINT_STRENGTH = "pref_palette_tint_strength"
@@ -209,6 +213,11 @@ class StoredUserSettings(
                     string(UserPreferenceKeys.STORY_DISPLAY_STYLE, STANDARD),
                     boolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, true),
                 ),
+                glassPosts = boolean(UserPreferenceKeys.GLASS_POSTS, false),
+                backgroundStyle = PostBackgroundStyle.fromStored(
+                    boolean(UserPreferenceKeys.GRADIENT_POSTS, false),
+                    boolean(UserPreferenceKeys.REPEAT_STORY_IMAGE, false),
+                ),
                 tintCardsFromImages =
                     boolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, true),
                 paletteTintConfigKey = paletteConfig,
@@ -262,6 +271,7 @@ class StoredUserSettings(
                 showHeaderPreviewImage = previewImageMode() != StoryPreviewMode.OFF &&
                     headerPreviewImageEnabled,
                 headerTintEnabled = headerTintEnabled,
+                glassHeader = boolean(UserPreferenceKeys.GLASS_HEADER, false),
                 tintHeader = headerTint != CommentsHeaderTint.OFF,
                 headerTint = headerTint,
                 headerLayout = CommentsHeaderLayout.fromStored(
@@ -447,6 +457,12 @@ class StoredUserSettings(
                     store.getString(SurfaceEffectMode.STORAGE_KEY),
                     defaultSurfaceEffectMode,
                 ),
+                glass = GlassPreferences(
+                    enabled = GlassSurface.entries.filter { store.contains(it.enabledKey) }
+                        .associateWith { store.getBoolean(it.enabledKey, false) },
+                    presets = GlassSurface.entries.filter { store.contains(it.presetKey) }
+                        .associateWith { GlassPreset.fromStored(store.getString(it.presetKey), it.defaultPreset) },
+                ),
                 extraSidePadding = ExtraSidePadding.fromStored(
                     store.getString(UserPreferenceKeys.EXTRA_SIDE_PADDING),
                 ),
@@ -459,15 +475,6 @@ class StoredUserSettings(
             showWidgetDebugInfo = boolean(DebugBooleanPreference.SHOW_WIDGET_DEBUG_INFO.storageKey, false),
             mockAiAnswers = boolean(DebugBooleanPreference.MOCK_AI_ANSWERS.storageKey, false),
             storyLoadFailurePercent = integer(UserPreferenceKeys.STORY_LOAD_FAILURE_PERCENT, 0).coerceIn(0, 100),
-            glass = GlassPreferences(
-                parameters = GlassParameter.entries.filter { store.contains(it.storageKey) }
-                    .associateWith { it.sanitize(store.getFloat(it.storageKey, it.default)) },
-                switches = GlassSwitch.entries.filter { store.contains(it.storageKey) }
-                    .associateWith { store.getBoolean(it.storageKey, it.default) },
-                surfaceProfile = GlassSurfaceProfile.fromStored(
-                    store.getString(GlassSurfaceProfile.STORAGE_KEY),
-                ),
-            ),
         )
 
     override fun setStoriesToCache(count: Int) {

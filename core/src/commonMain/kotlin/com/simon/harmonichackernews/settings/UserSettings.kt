@@ -56,6 +56,8 @@ data class StoryPreferences(
     val alwaysShowTapToRefresh: Boolean,
     val preferredStoryType: String,
     val additionalFrontpages: Set<String>,
+    val glassPosts: Boolean = false,
+    val backgroundStyle: PostBackgroundStyle = PostBackgroundStyle.Solid,
     val listSelector: StoryListSelector = StoryListSelector.DROPDOWN,
     val frontpageOrder: List<String> = emptyList(),
     val swipeToHide: Boolean = false,
@@ -121,6 +123,7 @@ data class CommentPreferences(
     val headerLayout: CommentsHeaderLayout = CommentsHeaderLayout.STANDARD,
     val headerEdge: CommentsHeaderEdge = CommentsHeaderEdge.FADE,
     val headerMetaInfo: CommentsHeaderMetaInfo = CommentsHeaderMetaInfo.ON_IMAGE,
+    val glassHeader: Boolean = false,
     val headerTint: CommentsHeaderTint = CommentsHeaderTint.IMAGE,
     val showHeaderDomain: Boolean = true,
     val showHeaderPoints: Boolean = true,
@@ -195,6 +198,7 @@ data class AppearancePreferences(
     val landscapeSplitRatio: Float? = null,
     val extraSidePadding: ExtraSidePadding = ExtraSidePadding.Standard,
     val surfaceEffectMode: SurfaceEffectMode = SurfaceEffectMode.Frosted,
+    val glass: GlassPreferences = GlassPreferences(),
 ) {
     fun splitRatio(orientation: SplitOrientation): Float? = when (orientation) {
         SplitOrientation.Portrait -> portraitSplitRatio
@@ -204,7 +208,6 @@ data class AppearancePreferences(
 
 data class DebugPreferences(
     val alwaysShowTapToRefresh: Boolean,
-    val glass: GlassPreferences = GlassPreferences(),
     val showWidgetDebugInfo: Boolean = false,
     val mockAiAnswers: Boolean = false,
     val storyLoadFailurePercent: Int = 0,
@@ -219,4 +222,7 @@ data class AppSettings(
     val appearance: AppearancePreferences,
     val debug: DebugPreferences,
     val pureBlackDarkMode: Boolean = false,
-)
+) {
+    val surfaceEffects: SurfaceEffectPreferences
+        get() = SurfaceEffectPreferences(appearance.surfaceEffectMode, appearance.glass, pureBlackDarkMode)
+}

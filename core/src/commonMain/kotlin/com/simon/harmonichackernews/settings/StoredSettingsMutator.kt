@@ -12,13 +12,47 @@ class StoredSettingsMutator(
     fun setStoryBoolean(preference: StoryBooleanPreference, value: Boolean) {
         store.update {
             putBoolean(preference.storageKey, value)
-            if (preference == StoryBooleanPreference.TINT_CARD_USING_PREVIEW && value &&
-                DisplayStyle.fromStored(store.getString(UserPreferenceKeys.STORY_DISPLAY_STYLE)) == DisplayStyle.FLAT
-            ) {
-                putString(UserPreferenceKeys.STORY_DISPLAY_STYLE, DisplayStyle.STANDARD.storedValue)
+            if (value && preference == StoryBooleanPreference.TINT_CARD_USING_PREVIEW) ensureTintedCardStyle()
+        }
+    }
+
+    private fun KeyValueStore.Editor.ensureTintedCardStyle() {
+        if (DisplayStyle.fromStored(store.getString(UserPreferenceKeys.STORY_DISPLAY_STYLE)) == DisplayStyle.FLAT) {
+            putString(UserPreferenceKeys.STORY_DISPLAY_STYLE, DisplayStyle.STANDARD.storedValue)
+        }
+    }
+
+    fun setPostBackgroundStyle(style: PostBackgroundStyle) {
+        store.update {
+            writePostBackgroundStyle(style)
+            if (style == PostBackgroundStyle.Gradient) {
+                putBoolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, true)
+                ensureTintedCardStyle()
             }
         }
     }
+
+    private fun KeyValueStore.Editor.writePostBackgroundStyle(style: PostBackgroundStyle) {
+        putBoolean(UserPreferenceKeys.GRADIENT_POSTS, style == PostBackgroundStyle.Gradient)
+        putBoolean(UserPreferenceKeys.REPEAT_STORY_IMAGE, style == PostBackgroundStyle.RepeatImage)
+    }
+
+    fun setHeaderBackgroundStyle(style: PostBackgroundStyle) {
+        val tint = when (style) {
+            PostBackgroundStyle.Gradient -> CommentsHeaderTint.GRADIENT
+            PostBackgroundStyle.RepeatImage -> CommentsHeaderTint.REPEAT_IMAGE
+            PostBackgroundStyle.Solid -> CommentsHeaderTint.IMAGE
+        }
+        store.update {
+            // Off and Theme already produce solid backgrounds. Preserve their source on a repeated selection.
+            if (style != PostBackgroundStyle.Solid || storedHeaderBackgroundStyle() != PostBackgroundStyle.Solid) {
+                writeHeaderTint(tint)
+            }
+        }
+    }
+
+    private fun storedHeaderBackgroundStyle() =
+        CommentsHeaderTint.fromStored(store.getString(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE)).backgroundStyle
 
     fun setStoryString(preference: StoryStringPreference, value: String) {
         when (preference) {
@@ -117,10 +151,12 @@ class StoredSettingsMutator(
     }
 
     fun setCommentsHeaderTint(value: CommentsHeaderTint) {
-        store.update {
-            putString(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE, value.storedValue)
-            putBoolean(UserPreferenceKeys.COMMENTS_HEADER_TINT, value != CommentsHeaderTint.OFF)
-        }
+        store.update { writeHeaderTint(value) }
+    }
+
+    private fun KeyValueStore.Editor.writeHeaderTint(value: CommentsHeaderTint) {
+        putString(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE, value.storedValue)
+        putBoolean(UserPreferenceKeys.COMMENTS_HEADER_TINT, value != CommentsHeaderTint.OFF)
     }
 
     fun setCommentsHeaderImage(value: CommentsHeaderImage) {
@@ -311,44 +347,67 @@ class StoredSettingsMutator(
     }
 
     fun setSurfaceEffectMode(value: SurfaceEffectMode) {
-        store.putString(SurfaceEffectMode.STORAGE_KEY, value.storedValue)
+        store.update { writeSurfaceEffectMode(value) }
     }
 
-    fun setGlassParameter(parameter: GlassParameter, value: Float) {
-        store.putFloat(parameter.storageKey, parameter.sanitize(value))
-    }
-
-    fun setGlassSwitch(option: GlassSwitch, value: Boolean) {
-        store.putBoolean(option.storageKey, value)
-    }
-
-    fun setGlassSurfaceProfile(value: GlassSurfaceProfile) {
-        store.putString(GlassSurfaceProfile.STORAGE_KEY, value.name)
-    }
-
-    fun resetGlassPreferences() {
-        store.update {
-            GlassParameter.entries.forEach { remove(it.storageKey) }
-            GlassSwitch.entries.forEach { remove(it.storageKey) }
-            remove(GlassSurfaceProfile.STORAGE_KEY)
+    private fun KeyValueStore.Editor.writeSurfaceEffectMode(value: SurfaceEffectMode) {
+        putString(SurfaceEffectMode.STORAGE_KEY, value.storedValue)
+        for (surface in GlassSurface.entries) {
+            if (value == SurfaceEffectMode.Glass && !surface.followsAppearance) {
+                putBoolean(surface.enabledKey, true)
+            } else {
+                remove(surface.enabledKey)
+            }
         }
     }
 
-    fun applyWelcomePreset(expressive: Boolean) {
+    fun setGlassEnabled(surface: GlassSurface, enabled: Boolean) = store.putBoolean(surface.enabledKey, enabled)
+
+    fun setGlassPreset(surface: GlassSurface, preset: GlassPreset) = store.putString(surface.presetKey, preset.name)
+
+    fun setGlassPresetAndEnable(surface: GlassSurface, preset: GlassPreset) {
         store.update {
-            val style = if (expressive) DisplayStyle.STANDARD else DisplayStyle.FLAT
-            putString(UserPreferenceKeys.STORY_DISPLAY_STYLE, style.storedValue)
-            putString(UserPreferenceKeys.COMMENT_DISPLAY_STYLE, style.storedValue)
-            putBoolean(UserPreferenceKeys.USER_AVATARS_ENABLED, expressive)
-            putBoolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, expressive)
-            putString(
-                UserPreferenceKeys.FONT,
-                if (expressive) "googlesansflexrounded" else "productsans",
-            )
-            putString(
-                UserPreferenceKeys.STORY_PREVIEW_IMAGE_MODE,
-                if (expressive) StoryPreviewMode.MEDIUM.storedValue else StoryPreviewMode.OFF.storedValue,
-            )
+            putString(surface.presetKey, preset.name)
+            putBoolean(surface.enabledKey, true)
+        }
+    }
+
+    fun resetGlassPreset(surface: GlassSurface) = store.remove(surface.presetKey)
+
+    private fun KeyValueStore.Editor.clearBackgroundStyles() {
+        remove(UserPreferenceKeys.GRADIENT_POSTS)
+        remove(UserPreferenceKeys.REPEAT_STORY_IMAGE)
+        if (storedHeaderBackgroundStyle() != PostBackgroundStyle.Solid) {
+            remove(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE)
+            remove(UserPreferenceKeys.COMMENTS_HEADER_TINT)
+        }
+    }
+
+    fun resetSurfaceEffects() {
+        store.update {
+            remove(SurfaceEffectMode.STORAGE_KEY)
+            clearBackgroundStyles()
+            GlassSurface.entries.forEach {
+                remove(it.enabledKey)
+                remove(it.presetKey)
+            }
+        }
+    }
+
+    fun applyWelcomePreset(preset: WelcomePreset) {
+        store.update {
+            writeSurfaceEffectMode(preset.surfaceMode)
+            writePostBackgroundStyle(if (preset == WelcomePreset.Glass) PostBackgroundStyle.Gradient else PostBackgroundStyle.Solid)
+            if (preset == WelcomePreset.Glass) {
+                if (storedHeaderBackgroundStyle() == PostBackgroundStyle.RepeatImage) writeHeaderTint(CommentsHeaderTint.IMAGE)
+                GlassSurface.entries.forEach { remove(it.presetKey) }
+            }
+            putString(UserPreferenceKeys.STORY_DISPLAY_STYLE, preset.displayStyle.storedValue)
+            putString(UserPreferenceKeys.COMMENT_DISPLAY_STYLE, preset.displayStyle.storedValue)
+            putBoolean(UserPreferenceKeys.USER_AVATARS_ENABLED, preset.cards)
+            putBoolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, preset.cards)
+            putString(UserPreferenceKeys.FONT, preset.font)
+            putString(UserPreferenceKeys.STORY_PREVIEW_IMAGE_MODE, preset.previewMode.storedValue)
         }
     }
 
@@ -460,11 +519,14 @@ class StoredSettingsMutator(
     /** Returns true when palette-derived caches must be invalidated. */
     fun clearPaletteTint(): Boolean {
         val previous = paletteTintConfigKey()
-        store.remove(UserPreferenceKeys.PALETTE_TINT_MODE)
-        store.remove(UserPreferenceKeys.PALETTE_TINT_STRENGTH)
-        store.remove(UserPreferenceKeys.PALETTE_TINT_COLORFULNESS)
-        store.remove(UserPreferenceKeys.PALETTE_TINT_TONE)
-        store.remove(UserPreferenceKeys.PALETTE_TINT_AVOID_BACKGROUND_COLOR)
+        store.update {
+            clearBackgroundStyles()
+            remove(UserPreferenceKeys.PALETTE_TINT_MODE)
+            remove(UserPreferenceKeys.PALETTE_TINT_STRENGTH)
+            remove(UserPreferenceKeys.PALETTE_TINT_COLORFULNESS)
+            remove(UserPreferenceKeys.PALETTE_TINT_TONE)
+            remove(UserPreferenceKeys.PALETTE_TINT_AVOID_BACKGROUND_COLOR)
+        }
         return previous != defaultPaletteTintConfigKey()
     }
 
@@ -507,6 +569,9 @@ class StoredSettingsMutator(
             UserPreferenceKeys.STORY_PREVIEW_IMAGE_BORDERLESS,
             UserPreferenceKeys.STORY_TEXT_SIZE,
             UserPreferenceKeys.STORY_DISPLAY_STYLE,
+            UserPreferenceKeys.GLASS_POSTS,
+            UserPreferenceKeys.GRADIENT_POSTS,
+            UserPreferenceKeys.REPEAT_STORY_IMAGE,
             UserPreferenceKeys.TINT_CARD_USING_PREVIEW,
             UserPreferenceKeys.COMPACT_VIEW,
             UserPreferenceKeys.SHOW_STORY_SUMMARY,

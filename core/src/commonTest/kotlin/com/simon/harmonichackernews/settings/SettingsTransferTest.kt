@@ -153,9 +153,9 @@ class SettingsTransferTest {
     }
 
     @Test
-    fun nonfiniteShaderValuesInvalidEnumsAndWrongPrimitiveTypesCannotPersist() {
+    fun nonfiniteValuesInvalidEnumsAndWrongPrimitiveTypesCannotPersist() {
         val invalid = listOf("\"NaN\"", "\"Infinity\"", "1e100", "-1e100", "true", "[]", "{}").flatMap { value ->
-            listOf(UserPreferenceKeys.SPLIT_RATIO_PORTRAIT, GlassParameter.BlurRadius.storageKey,
+            listOf(UserPreferenceKeys.SPLIT_RATIO_PORTRAIT, GlassSurface.Dialogs.presetKey,
                 UserPreferenceKeys.COMMENT_TEXT_SIZE, UserPreferenceKeys.READER_MODE_FONT_SIZE).map { key -> key to value }
         }
         invalid.forEach { (key, value) ->

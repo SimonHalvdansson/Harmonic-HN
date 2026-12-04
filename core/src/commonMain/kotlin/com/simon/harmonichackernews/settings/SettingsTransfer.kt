@@ -261,9 +261,12 @@ class SettingsTransfer(private val store: KeyValueStore, private val scheduleSto
                 put(it, choice(ColorSchemeStyle.entries.map { style -> style.storedValue }))
             }
             put(SurfaceEffectMode.STORAGE_KEY, choice(SurfaceEffectMode.entries.map { it.storedValue }))
-            GlassParameter.entries.forEach { put(it.storageKey, floatRule(it.range)) }
-            GlassSwitch.entries.forEach { put(it.storageKey, booleanRule) }
-            put(GlassSurfaceProfile.STORAGE_KEY, choice(GlassSurfaceProfile.entries.map { it.name }))
+            put(UserPreferenceKeys.GRADIENT_POSTS, booleanRule)
+            put(UserPreferenceKeys.REPEAT_STORY_IMAGE, booleanRule)
+            GlassSurface.entries.forEach { surface ->
+                put(surface.enabledKey, booleanRule)
+                put(surface.presetKey, choice(GlassPreset.entries.map { it.name }))
+            }
             put(AiSummaryPreferenceKeys.GEMINI_NANO_SUMMARY_MODE, choice(GeminiNanoSummaryMode.entries.map { it.storedValue }))
             put(AiSummaryPreferenceKeys.DISCUSSION_SYSTEM_PROMPT, stringRule(16000) { it.takeIf(String::isNotBlank) })
             put(AiSummaryPreferenceKeys.SYSTEM_PROMPT, stringRule(16000) { it.takeIf(String::isNotBlank) })

@@ -21,7 +21,6 @@ fun AndroidDebugSettingsScreen(
     showNavigation: Boolean,
     onBack: () -> Unit,
     onOpenLinkPreviews: () -> Unit,
-    onOpenGlassSettings: () -> Unit,
     onOpenAccountSettings: () -> Unit,
 ) {
     val app = LocalHarmonicUiDependencies.current
@@ -65,7 +64,6 @@ fun AndroidDebugSettingsScreen(
         },
         onOpenLink = { app.links.open(it) },
         onOpenLinkPreviews = onOpenLinkPreviews,
-        onOpenGlassSettings = onOpenGlassSettings,
         onEasterEggRequested = app.navigation::openCoulombGas,
         onWelcomeRequested = { app.navigation.openWelcome() },
         dialogContent = { dialog, dismiss ->

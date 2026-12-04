@@ -10,6 +10,7 @@ import com.simon.harmonichackernews.network.CloudSummaryDefaults
 import com.simon.harmonichackernews.settings.GeneralBooleanPreference
 import com.simon.harmonichackernews.summary.LocalModelCatalog
 import com.simon.harmonichackernews.ui.navigation.LocalSplitPaneLayout
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +24,10 @@ import com.simon.harmonichackernews.format.DelimitedListPolicy
 import com.simon.harmonichackernews.settings.PaletteTintPreferences
 import com.simon.harmonichackernews.settings.AppSettingsRepository
 import com.simon.harmonichackernews.settings.AiModelDefaultsUseCase
+import com.simon.harmonichackernews.categorization.ArticleCategories
+import com.simon.harmonichackernews.categorization.ArticleCategory
+import com.simon.harmonichackernews.categorization.ArticleCategoryPreferences
+import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.settings.AiSummaryMode
 import com.simon.harmonichackernews.settings.AiSummarySettingsRepository
 import com.simon.harmonichackernews.settings.AiSummaryTextSetting
@@ -35,6 +40,7 @@ import com.simon.harmonichackernews.settings.DebugBooleanPreference
 import com.simon.harmonichackernews.settings.DataSettingsCounts
 import com.simon.harmonichackernews.settings.DataSettingsPolicy
 import com.simon.harmonichackernews.utils.ArchiveRedirectPolicy
+import com.simon.harmonichackernews.ui.content.LocalAnimatePostBackground
 import com.simon.harmonichackernews.ui.content.StoryRowModel
 import com.simon.harmonichackernews.ui.content.StoryRowStyleContext
 import com.simon.harmonichackernews.ui.content.toStoryRowStyle
@@ -273,7 +279,6 @@ fun DebugSettingsRoute(
     onOpenNewCommentsPost: () -> Unit,
     onOpenLink: (String) -> Unit,
     onOpenLinkPreviews: () -> Unit,
-    onOpenGlassSettings: () -> Unit,
     onEasterEggRequested: () -> Unit,
     dialogContent: @Composable (DebugSettingsDialog, onDismiss: () -> Unit) -> Unit,
     onWidgetDebugInfoChanged: () -> Unit = {},
@@ -304,7 +309,6 @@ fun DebugSettingsRoute(
             repository.setDebugBoolean(DebugBooleanPreference.SHOW_WIDGET_DEBUG_INFO, it)
             onWidgetDebugInfoChanged()
         },
-        onGlassSettingsRequested = onOpenGlassSettings,
         onOpenHnId = onOpenHnId,
         onOpenUserProfile = onOpenUserProfile,
         onOpenWithoutCache = onOpenWithoutCache,
@@ -366,7 +370,6 @@ fun AppearanceSettingsRoute(
         },
         onStyleRequested = onStyleRequested,
         onExtraSidePaddingChanged = repository::setExtraSidePadding,
-        onSurfaceEffectChanged = repository::setSurfaceEffectMode,
         contentVersion = settings.hashCode(),
     )
 }
@@ -409,6 +412,20 @@ fun PaletteTintSettingsRoute(
                 { previewDark = !dark }
             } else null,
             onReset = { presenter.clearPaletteTint() },
+            backgroundSettings = {
+                BackgroundStyleSettings(settings, repository::setPostBackgroundStyle, repository::setHeaderBackgroundStyle) {
+                    CompositionLocalProvider(LocalAnimatePostBackground provides true) {
+                        SurfaceSample(SurfacePreviewState(
+                            surface = GlassSurface.Header,
+                            story = settings.story,
+                            comments = settings.comments,
+                            bookmarksEnabled = settings.general.bookmarksEnabled,
+                            effects = settings.surfaceEffects,
+                            sampleTag = null,
+                        ))
+                    }
+                }
+            },
         )
     }
 }
@@ -462,6 +479,12 @@ fun ThemeSettingsRoute(
     )
 }
 
+internal fun ArticleCategoryPreferences?.previewTags(): List<ArticleCategory> = when {
+    DebugStoryCategoryPreview.enabled -> if (DebugStoryCategoryPreview.showTags) ArticleCategories.defaults.take(2) else emptyList()
+    this == null || !enabled -> emptyList()
+    else -> categories.filter { it.id in selected }.map { it.copy(name = name(it)) }
+}
+
 @Composable
 fun StoriesSettingsRoute(
     repository: AppSettingsRepository,
@@ -470,6 +493,7 @@ fun StoriesSettingsRoute(
     showNavigation: Boolean,
     onBack: () -> Unit,
     onSpacingRequested: () -> Unit,
+    onSurfaceEffectRequested: () -> Unit,
     onPlatformEffect: (SettingsPlatformEffect) -> Unit,
     onManageFrontpages: () -> Unit,
     onPaletteTintRequested: () -> Unit,
@@ -484,10 +508,10 @@ fun StoriesSettingsRoute(
     val categories = categorySettings?.updates?.collectAsStateWithLifecycle(initialValue = categorySettings.snapshot())?.value
     val mockCategories = DebugStoryCategoryPreview.enabled
     val enabled = if (mockCategories) DebugStoryCategoryPreview.showTags else categories?.enabled == true
-    val previewCategories = if (categories?.enabled == true) categories.categories.filter { it.id in categories.selected }.take(2) else emptyList()
+    val previewCategories = categories.previewTags().take(minOf(2, categories?.maxLabels ?: 2))
     val state = presenter.state(settings, previewModel.copy(
-        categoryLabels = if (mockCategories) { if (enabled) listOf("AI", "Programming") else emptyList() } else previewCategories.map { categories!!.name(it) },
-        categoryIds = if (mockCategories) listOf("ai", "software") else previewCategories.map { it.id }))
+        categoryLabels = previewCategories.map { it.name },
+        categoryIds = previewCategories.map { it.id }))
         .copy(categorizationEnabled = enabled,
             canEnableCategorization = mockCategories || categoryAvailability.canEnable,
             categorizationUnavailableReason = if (mockCategories) null else categoryAvailability.reason)
@@ -496,6 +520,8 @@ fun StoriesSettingsRoute(
         showNavigation = showNavigation,
         onBack = onBack,
         onSpacingRequested = onSpacingRequested,
+        onSurfaceEffectRequested = onSurfaceEffectRequested,
+        onBackgroundStyleChanged = repository::setPostBackgroundStyle,
         onBooleanChanged = { setting, value ->
             presenter.setBoolean(setting, value).forEach(onPlatformEffect)
         },
@@ -540,6 +566,7 @@ fun CommentsSettingsRoute(
     showNavigation: Boolean,
     onBack: () -> Unit,
     onSpacingRequested: () -> Unit,
+    onSurfaceEffectRequested: () -> Unit,
     onThreadDepthRequested: () -> Unit,
     onQuoteHighlightingRequested: () -> Unit,
     onMonoBlocksRequested: () -> Unit,
@@ -563,6 +590,8 @@ fun CommentsSettingsRoute(
         showNavigation = showNavigation,
         onBack = onBack,
         onSpacingRequested = onSpacingRequested,
+        onSurfaceEffectRequested = onSurfaceEffectRequested,
+        onGlassChanged = { repository.setGlassEnabled(GlassSurface.Comments, it) },
         onDisplayStyleChanged = presenter::setDisplayStyle,
         onSortingChanged = { presenter.setSorting(it.storedValue) },
         onCollectedLinksModeChanged = presenter::setCollectedLinksMode,

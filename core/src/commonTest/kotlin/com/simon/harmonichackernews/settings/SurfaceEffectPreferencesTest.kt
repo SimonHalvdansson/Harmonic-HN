@@ -4,85 +4,140 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class SurfaceEffectPreferencesTest {
-    @Test
-    fun modesPersistIndependentlyOfGlassTuning() {
-        val store = TestKeyValueStore()
-        val repository = AppSettingsRepository(store, emptyFlow())
-        val original = repository.snapshot()
-        assertEquals(SurfaceEffectMode.Frosted, original.appearance.surfaceEffectMode)
-        repository.setGlassParameter(GlassParameter.DialogTint, 0.31f)
-        repository.setGlassSwitch(GlassSwitch.AdaptiveOptics, false)
-        repository.setGlassSurfaceProfile(GlassSurfaceProfile.Concave)
+    private val store = TestKeyValueStore()
+    private val repository = AppSettingsRepository(store, emptyFlow(), defaultSurfaceEffectMode = SurfaceEffectMode.Glass)
 
-        for (mode in SurfaceEffectMode.entries) {
+    private fun read() = repository.snapshot().surfaceEffects
+
+    @Test fun switchesAndPresetsRoundTripIndependently() {
+        val defaults = read()
+        for (surface in GlassSurface.entries) {
+            val original = defaults.modeFor(surface)
+            assertEquals(if (surface.followsAppearance) SurfaceEffectMode.Glass else SurfaceEffectMode.Solid, original)
+            repository.setGlassEnabled(surface, true)
+            for (preset in GlassPreset.entries) {
+                repository.setGlassPreset(surface, preset)
+                assertEquals(preset, read().glass.preset(surface))
+                for (other in GlassSurface.entries - surface) {
+                    assertEquals(defaults.glass.preset(other), read().glass.preset(other))
+                }
+            }
+            assertEquals(SurfaceEffectMode.Glass, read().modeFor(surface))
+            repository.setGlassEnabled(surface, false)
+            assertEquals(SurfaceEffectMode.Solid, read().modeFor(surface))
+            assertEquals(GlassPreset.entries.last(), read().glass.preset(surface))
+            for (other in GlassSurface.entries - surface) assertEquals(defaults.modeFor(other), read().modeFor(other))
+            repository.resetSurfaceEffects()
+            assertEquals(defaults, read())
+        }
+    }
+
+    @Test fun selectingAMaterialAppliesAcrossSurfacesAndRetainsTintAndPresetChoices() {
+        repository.setPostBackgroundStyle(PostBackgroundStyle.Gradient)
+        repository.setCommentsHeaderTint(CommentsHeaderTint.GRADIENT)
+        for (surface in GlassSurface.entries) repository.setGlassPresetAndEnable(surface, GlassPreset.Clear)
+        for (mode in listOf(SurfaceEffectMode.Solid, SurfaceEffectMode.Frosted, SurfaceEffectMode.Glass)) {
             repository.setSurfaceEffectMode(mode)
-            val restored = AppSettingsRepository(store, emptyFlow()).snapshot()
-            val glass = restored.debug.glass
-            assertEquals(mode, restored.appearance.surfaceEffectMode)
-            assertEquals(0.31f, glass[GlassParameter.DialogTint])
-            assertFalse(glass[GlassSwitch.AdaptiveOptics])
-            assertEquals(GlassSurfaceProfile.Concave, glass.surfaceProfile)
-            assertEquals(original.copy(appearance = original.appearance.copy(surfaceEffectMode = mode), debug = restored.debug), restored)
+            val settings = repository.snapshot()
+            for (surface in GlassSurface.entries) {
+                val expected = if (mode == SurfaceEffectMode.Frosted && !surface.followsAppearance) SurfaceEffectMode.Solid else mode
+                assertEquals(expected, settings.surfaceEffects.modeFor(surface))
+                assertEquals(GlassPreset.Clear, settings.appearance.glass.preset(surface))
+            }
+            assertEquals(mode == SurfaceEffectMode.Glass, settings.story.glassPosts)
+            assertEquals(mode == SurfaceEffectMode.Glass, settings.comments.glassHeader)
+            assertEquals(PostBackgroundStyle.Gradient, settings.story.backgroundStyle)
+            assertEquals(CommentsHeaderTint.GRADIENT, settings.comments.headerTint)
         }
     }
 
-    @Test
-    fun allShaderParametersAreClampedAndNonFiniteValuesFallBackOnReadAndWrite() {
-        val store = TestKeyValueStore()
-        val repository = AppSettingsRepository(store, emptyFlow())
-        for (parameter in GlassParameter.entries) {
-            repository.setGlassParameter(parameter, parameter.range.endInclusive + 100f)
-            assertEquals(parameter.range.endInclusive, repository.snapshot().debug.glass[parameter])
-            repository.setGlassParameter(parameter, parameter.range.start - 100f)
-            assertEquals(parameter.range.start, repository.snapshot().debug.glass[parameter])
-            for (invalid in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
-                repository.setGlassParameter(parameter, invalid)
-                assertEquals(parameter.default, store.getFloat(parameter.storageKey, -999f))
-                store.putFloat(parameter.storageKey, invalid)
-                assertEquals(parameter.default, repository.snapshot().debug.glass[parameter])
+    @Test fun resetRestoresTheHostMaterialAndEveryPresetAfterManualOverrides() {
+        val defaults = read()
+        repository.setSurfaceEffectMode(SurfaceEffectMode.Solid)
+        for (surface in GlassSurface.entries) {
+            repository.setGlassPresetAndEnable(surface, GlassPreset.Ripple)
+            assertEquals(SurfaceEffectMode.Glass, read().modeFor(surface))
+            assertEquals(GlassPreset.Ripple, read().glass.preset(surface))
+        }
+        repository.resetSurfaceEffects()
+        assertEquals(defaults, read())
+        assertFalse(store.contains(SurfaceEffectMode.STORAGE_KEY))
+        for (surface in GlassSurface.entries) {
+            assertFalse(store.contains(surface.enabledKey))
+            assertFalse(store.contains(surface.presetKey))
+            assertEquals(surface.defaultPreset, read().glass.preset(surface))
+        }
+    }
+
+    @Test fun postsAndHeaderShareSwitchesWithTheirOwnSettings() {
+        repository.setStoryBoolean(StoryBooleanPreference.GLASS_POSTS, true)
+        repository.setCommentBoolean(CommentBooleanPreference.GLASS_HEADER, true)
+        for (surface in listOf(GlassSurface.Posts, GlassSurface.Header)) {
+            assertEquals(SurfaceEffectMode.Glass, read().modeFor(surface))
+            repository.setGlassEnabled(surface, false)
+        }
+        assertFalse(repository.snapshot().story.glassPosts)
+        assertFalse(repository.snapshot().comments.glassHeader)
+    }
+
+    @Test fun backgroundChoicesAreExclusivePerSurfaceAndSurviveBackup() {
+        repository.setStoryBoolean(StoryBooleanPreference.TINT_CARD_USING_PREVIEW, false)
+        repository.setStoryString(StoryStringPreference.DISPLAY_STYLE, DisplayStyle.FLAT.storedValue)
+        store.putBoolean(UserPreferenceKeys.GRADIENT_POSTS, true)
+        store.putBoolean(UserPreferenceKeys.REPEAT_STORY_IMAGE, true)
+        assertEquals(PostBackgroundStyle.Gradient, repository.snapshot().story.backgroundStyle)
+        for (post in PostBackgroundStyle.entries) for (header in PostBackgroundStyle.entries) {
+            repository.setPostBackgroundStyle(post)
+            repository.setHeaderBackgroundStyle(header)
+            val destination = InMemoryKeyValueStore()
+            SettingsTransfer(destination, InMemoryKeyValueStore()).import(SettingsTransfer(store, InMemoryKeyValueStore()).export())
+            val settings = AppSettingsRepository(destination, emptyFlow()).snapshot()
+            assertEquals(post, settings.story.backgroundStyle)
+            assertEquals(header, settings.comments.headerTint.backgroundStyle)
+            assertFalse(store.getBoolean(UserPreferenceKeys.GRADIENT_POSTS, false) &&
+                store.getBoolean(UserPreferenceKeys.REPEAT_STORY_IMAGE, false))
+            if (post == PostBackgroundStyle.Gradient) {
+                assertTrue(settings.story.tintCardsFromImages)
+                assertEquals(DisplayStyle.STANDARD, settings.story.displayStyle)
+            }
+        }
+        assertEquals(PostBackgroundStyle.Solid, PostBackgroundStyle.RepeatImage.effective(glass = false))
+        assertEquals(PostBackgroundStyle.Gradient, PostBackgroundStyle.Gradient.effective(glass = false))
+        for (reset in listOf({ repository.resetSurfaceEffects() }, { repository.clearPaletteTint() })) {
+            repository.setPostBackgroundStyle(PostBackgroundStyle.Gradient)
+            repository.setHeaderBackgroundStyle(PostBackgroundStyle.RepeatImage)
+            reset()
+            assertEquals(PostBackgroundStyle.Solid, repository.snapshot().story.backgroundStyle)
+            assertEquals(CommentsHeaderTint.IMAGE, repository.snapshot().comments.headerTint)
+            for (tint in listOf(CommentsHeaderTint.THEME, CommentsHeaderTint.OFF)) {
+                repository.setCommentsHeaderTint(tint)
+                repository.setHeaderBackgroundStyle(PostBackgroundStyle.Solid)
+                reset()
+                assertEquals(tint, repository.snapshot().comments.headerTint)
             }
         }
     }
 
-    @Test
-    fun resetRestoresEveryGlassControlWithoutChangingModeOrOtherSettings() {
-        val store = TestKeyValueStore()
-        val repository = AppSettingsRepository(store, emptyFlow())
-        repository.setSurfaceEffectMode(SurfaceEffectMode.Glass)
-        repository.setDebugBoolean(DebugBooleanPreference.ALWAYS_SHOW_TAP_TO_REFRESH, true)
-        val original = repository.snapshot()
-        GlassParameter.entries.forEach { repository.setGlassParameter(it, it.range.start) }
-        GlassSwitch.entries.forEach { repository.setGlassSwitch(it, !it.default) }
-        repository.setGlassSurfaceProfile(GlassSurfaceProfile.Lip)
-        repository.resetGlassPreferences()
-        assertEquals(original, AppSettingsRepository(store, emptyFlow()).snapshot())
-    }
-
-    @Test
-    fun hostDefaultsAreUsedUntilAnExplicitSelectionIsStored() {
-        for (default in listOf(SurfaceEffectMode.Frosted, SurfaceEffectMode.Glass)) {
-            val store = TestKeyValueStore()
-            val repository = AppSettingsRepository(store, emptyFlow(), defaultSurfaceEffectMode = default)
-            assertEquals(default, repository.snapshot().appearance.surfaceEffectMode)
-            assertFalse(store.contains(SurfaceEffectMode.STORAGE_KEY))
-            for (selected in SurfaceEffectMode.entries) {
-                repository.setSurfaceEffectMode(selected)
-                assertEquals(selected, repository.snapshot().appearance.surfaceEffectMode)
-            }
-            store.putString(SurfaceEffectMode.STORAGE_KEY, "unknown")
-            assertEquals(default, repository.snapshot().appearance.surfaceEffectMode)
+    @Test fun defaultClearsOnlyTheSelectedPresetAndRetainsTheSwitch() {
+        for (surface in GlassSurface.entries) repository.setGlassPresetAndEnable(surface, GlassPreset.Clear)
+        for (enabled in listOf(false, true)) {
+            repository.setGlassEnabled(GlassSurface.Posts, enabled)
+            repository.setGlassPreset(GlassSurface.Posts, GlassPreset.Clear)
+            repository.resetGlassPreset(GlassSurface.Posts)
+            assertFalse(store.contains(GlassSurface.Posts.presetKey))
+            assertEquals(GlassSurface.Posts.defaultPreset, read().glass.preset(GlassSurface.Posts))
+            assertEquals(enabled, read().glass.enabled[GlassSurface.Posts])
+            for (other in GlassSurface.entries - GlassSurface.Posts) assertEquals(GlassPreset.Clear, read().glass.preset(other))
         }
     }
 
-    @Test
-    fun unknownModesAndProfilesUseDefaults() {
-        val store = TestKeyValueStore()
+    @Test fun unknownPresetsAndModesFallBackToDefaults() {
+        for (surface in GlassSurface.entries) store.putString(surface.presetKey, "unknown")
         store.putString(SurfaceEffectMode.STORAGE_KEY, "unknown")
-        store.putString(GlassSurfaceProfile.STORAGE_KEY, "unknown")
-        val settings = AppSettingsRepository(store, emptyFlow()).snapshot()
-        assertEquals(SurfaceEffectMode.Frosted, settings.appearance.surfaceEffectMode)
-        assertEquals(GlassPreferences(), settings.debug.glass)
+        for (surface in GlassSurface.entries) assertEquals(surface.defaultPreset, read().glass.preset(surface))
+        assertEquals(SurfaceEffectMode.Glass, read().mode)
     }
 }

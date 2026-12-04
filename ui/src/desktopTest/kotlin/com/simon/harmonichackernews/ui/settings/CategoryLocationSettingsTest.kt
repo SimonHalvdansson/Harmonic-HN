@@ -30,13 +30,13 @@ class CategoryLocationSettingsTest {
         var availability by mutableStateOf(StoryCategoryAvailability(false, "Download to enable"))
         var categoryNavigationCount = 0
         var openCategories by mutableStateOf<(() -> Unit)?>({ categoryNavigationCount++ })
-        val scene = ImageComposeScene(420, 1000) {
+        val scene = ImageComposeScene(420, 1500) {
             val palette = HarmonicThemeCatalog.scheme("dynamic", false)
             HarmonicTheme(palette.colorScheme, false) {
                 CompositionLocalProvider(LocalHarmonicUiDependencies provides HarmonicUiDependencies(app.app, app.scene)) {
                     StoriesSettingsRoute(repository = app.app.settings, categorySettings = app.app.articleCategorySettings,
                         previewModel = SettingsStoryPreviewModel,
-                        showNavigation = true, onBack = {}, onSpacingRequested = {}, onPlatformEffect = {}, onManageFrontpages = {},
+                        showNavigation = true, onBack = {}, onSpacingRequested = {}, onSurfaceEffectRequested = {}, onPlatformEffect = {}, onManageFrontpages = {},
                         onPaletteTintRequested = {}, onClickedPostsRequested = {},
                         categoryAvailability = availability,
                         onArticleCategoriesRequested = openCategories)

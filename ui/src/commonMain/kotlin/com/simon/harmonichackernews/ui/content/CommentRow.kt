@@ -26,6 +26,13 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.settings.SurfaceEffectMode
+import com.simon.harmonichackernews.ui.common.LocalHazePreferences
+import com.simon.harmonichackernews.ui.common.presetGlass
+import dev.chrisbanes.haze.HazeInput
+import com.simon.harmonichackernews.settings.GlassPreset
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -1008,8 +1015,12 @@ private fun CommentSurface(
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val effects = LocalHazePreferences.current
+    val glass = effects?.glass?.preset(GlassSurface.Comments)
+        ?.takeIf { effects.modeFor(GlassSurface.Comments) == SurfaceEffectMode.Glass }
+    val hasBackground = style.hasBackground || glass != null
     val shapeRadius = animatedCommentValue(
-        if (style.hasBackground) 8.dp else 0.dp,
+        if (hasBackground) 8.dp else 0.dp,
         animateChanges = style.animateChanges,
         label = "comment corner radius",
     )
@@ -1020,7 +1031,7 @@ private fun CommentSurface(
         bottomStart = if (showIndicator) shapeRadius * indicatorGeometry.rounding else shapeRadius,
     )
     val baseBackground = when {
-        style.hasBackground -> colors.cardBackground
+        hasBackground -> colors.cardBackground
         style.transparentNonCardBackground -> colors.cardBackground.copy(alpha = 0f)
         else -> colors.pageBackground
     }
@@ -1031,12 +1042,12 @@ private fun CommentSurface(
         label = "comment background",
     )
     val shadowPadding = animatedCommentValue(
-        if (style.hasBackground) 4.dp else 0.dp,
+        if (hasBackground) 4.dp else 0.dp,
         animateChanges = style.animateChanges,
         label = "comment card padding",
     )
     val verticalShadowPadding = animatedCommentValue(
-        if (style.hasBackground) 4.dp * style.spacingScale else 0.dp,
+        if (hasBackground) 4.dp * style.spacingScale else 0.dp,
         animateChanges = style.animateChanges,
         label = "comment vertical card padding",
     )
@@ -1056,30 +1067,30 @@ private fun CommentSurface(
         label = "comment indicator",
     )
     val indicatorWidth = indicatorGeometry.width
-    val indicatorRadius = if (style.hasBackground) 0.dp else indicatorWidth / 2 * indicatorGeometry.rounding
+    val indicatorRadius = if (hasBackground) 0.dp else indicatorWidth / 2 * indicatorGeometry.rounding
     val detachedProgress = indicatorGeometry.detached
     // Keep the rail aligned with ancestor lines while the card separates from it.
     val externalInset = (indicatorWidth + 4.dp) * detachedProgress
     val internalIndicatorWidth = indicatorWidth * (1f - detachedProgress)
     val indicatorMargin = animatedCommentValue(
-        if (showIndicator || style.hasBackground) {
-            if (style.hasBackground) 4.dp else 8.dp
+        if (showIndicator || hasBackground) {
+            if (hasBackground) 4.dp else 8.dp
         } else 0.dp,
         animateChanges = style.animateChanges,
         label = "comment indicator margin",
     )
     val contentStartPadding = animatedCommentValue(
-        if (style.hasBackground) 4.5.dp else 5.dp,
+        if (hasBackground) 4.5.dp else 5.dp,
         animateChanges = style.animateChanges,
         label = "comment content start padding",
     )
     val contentEndPadding = animatedCommentValue(
-        if (style.hasBackground) 8.dp else 4.dp,
+        if (hasBackground) 8.dp else 4.dp,
         animateChanges = style.animateChanges,
         label = "comment content end padding",
     )
     val contentVerticalPadding = animatedCommentValue(
-        (if (style.hasBackground) 7.dp else 5.dp) * style.spacingScale,
+        (if (hasBackground) 7.dp else 5.dp) * style.spacingScale,
         animateChanges = style.animateChanges,
         label = "comment content vertical padding",
     )
@@ -1088,7 +1099,7 @@ private fun CommentSurface(
     } else null
     SideEffect {
         itemGeometry?.containerColor = background
-        itemGeometry?.containerCornerRadiusDp = if (style.hasBackground) 8f else 0f
+        itemGeometry?.containerCornerRadiusDp = if (hasBackground) 8f else 0f
         itemGeometry?.containerElevationDp = if (style.cardStyle) 1f else 0f
         itemGeometry?.containerBorderColor = colors.outlineVariant
         itemGeometry?.containerBorderWidthDp =
@@ -1123,76 +1134,106 @@ private fun CommentSurface(
             captureLayer = detachedLayer,
         )
     } else Modifier
-    Column(modifier) {
-        Column(
-            Modifier.fillMaxWidth()
-                .padding(horizontal = shadowPadding, vertical = verticalShadowPadding)
-                .then(detachedIndicator)
-                .padding(start = externalInset)
-                .shadow((cardProgress * 1f).dp, shape, clip = false)
-                .clip(shape)
-                .background(background)
-                .drawWithCache {
-                    val outline = shape.createOutline(size, layoutDirection, this)
-                    // The outer half is clipped by the surface shape. Draw before the
-                    // children so an attached depth indicator owns the full start edge,
-                    // including its top and bottom pixels in the shared action transition.
-                    val stroke = Stroke(2.dp.toPx())
-                    onDrawBehind {
-                        drawOutline(
-                            outline,
-                            colors.outlineVariant.copy(alpha = outlineAlpha),
-                            style = stroke,
-                        )
-                    }
-                }
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(color = colors.onSurfaceVariant.copy(alpha = 0.35f)),
-                    onClickLabel = clickLabel,
-                    onClick = onClick,
-                    onLongClickLabel = longClickLabel,
-                    onLongClick = onLongClick,
+    val container = modifier.fillMaxWidth()
+        .padding(horizontal = shadowPadding, vertical = verticalShadowPadding)
+        .then(detachedIndicator)
+        .padding(start = externalInset)
+        .shadow((cardProgress * 1f).dp, shape, clip = false)
+        .clip(shape)
+    val foreground = Modifier
+        .drawWithCache {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            // The outer half is clipped by the surface shape. Draw before the
+            // children so an attached depth indicator owns the full start edge,
+            // including its top and bottom pixels in the shared action transition.
+            val stroke = Stroke(2.dp.toPx())
+            onDrawBehind {
+                drawOutline(
+                    outline,
+                    colors.outlineVariant.copy(alpha = outlineAlpha),
+                    style = stroke,
                 )
-                .then(if (expanded == null) Modifier else Modifier.semantics {
-                    stateDescription = if (expanded) "Expanded" else "Collapsed"
-                })
-                .then(if (onLongClick == null && clickLabel != null) Modifier.pointerInput(Unit) {
-                    // Holding a search result must not select it on release. Handle that gesture
-                    // separately so accessibility exposes only the action the result supports.
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
-                        held.consume()
-                        do {
-                            val event = awaitPointerEvent()
-                            event.changes.forEach { it.consume() }
-                        } while (event.changes.any { it.pressed })
-                    }
-                } else Modifier)
-                .then(
-                    onLongClick?.let { callback ->
-                        Modifier.onSecondaryClick { callback() }
-                    } ?: Modifier,
-                )
-                .then(sourceCaptureModifier)
-                .commentDepthIndicator(
-                    width = internalIndicatorWidth,
-                    shape = RoundedCornerShape(
-                        topStart = indicatorRadius,
-                        bottomStart = indicatorRadius * (1f - continuationBelow),
-                    ),
-                    color = indicatorColor.copy(alpha = indicatorColor.alpha * indicatorAlpha * (1f - detachedProgress)),
-                )
-                .padding(start = internalIndicatorWidth)
-                .padding(start = indicatorMargin * (1f - detachedProgress))
-                .padding(
-                    start = contentStartPadding + 4.dp * detachedProgress,
-                    top = contentVerticalPadding,
-                    end = contentEndPadding,
-                    bottom = contentVerticalPadding,
-                ),
-        ) { content() }
+            }
+        }
+        .combinedClickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = ripple(color = colors.onSurfaceVariant.copy(alpha = 0.35f)),
+            onClickLabel = clickLabel,
+            onClick = onClick,
+            onLongClickLabel = longClickLabel,
+            onLongClick = onLongClick,
+        )
+        .then(if (expanded == null) Modifier else Modifier.semantics {
+            stateDescription = if (expanded) "Expanded" else "Collapsed"
+        })
+        .then(if (onLongClick == null && clickLabel != null) Modifier.pointerInput(Unit) {
+            // Holding a search result must not select it on release. Handle that gesture
+            // separately so accessibility exposes only the action the result supports.
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                held.consume()
+                do {
+                    val event = awaitPointerEvent()
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        } else Modifier)
+        .then(
+            onLongClick?.let { callback ->
+                Modifier.onSecondaryClick { callback() }
+            } ?: Modifier,
+        )
+        .then(sourceCaptureModifier)
+        .commentDepthIndicator(
+            width = internalIndicatorWidth,
+            shape = RoundedCornerShape(
+                topStart = indicatorRadius,
+                bottomStart = indicatorRadius * (1f - continuationBelow),
+            ),
+            color = indicatorColor.copy(alpha = indicatorColor.alpha * indicatorAlpha * (1f - detachedProgress)),
+        )
+        .padding(start = internalIndicatorWidth)
+        .padding(start = indicatorMargin * (1f - detachedProgress))
+        .padding(
+            start = contentStartPadding + 4.dp * detachedProgress,
+            top = contentVerticalPadding,
+            end = contentEndPadding,
+            bottom = contentVerticalPadding,
+        )
+    if (glass == null) {
+        Column(container.background(background).then(foreground)) { content() }
+    } else {
+        GlassCommentContainer(container, glass, shape, background) {
+            Column(Modifier.fillMaxWidth().then(foreground)) { content() }
+        }
+    }
+}
+
+/** Very long comments can exceed both a GPU layer and Compose's fixed-constraint range. */
+@Composable
+private fun GlassCommentContainer(
+    modifier: Modifier,
+    preset: GlassPreset,
+    shape: RoundedCornerShape,
+    background: Color,
+    content: @Composable () -> Unit,
+) {
+    Layout(
+        modifier = modifier.background(background),
+        content = {
+            Spacer(Modifier.presetGlass(preset, shape, HazeInput.Content, background, artwork = true).background(background))
+            content()
+        },
+    ) { children, constraints ->
+        val comment = children[1].measure(constraints)
+        val glass = if (maxOf(comment.width, comment.height) <= 4096) {
+            children[0].measure(Constraints.fixed(comment.width, comment.height))
+        } else null
+        layout(comment.width, comment.height) {
+            glass?.place(0, 0)
+            comment.place(0, 0)
+        }
     }
 }
 

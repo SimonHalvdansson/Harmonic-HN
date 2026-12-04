@@ -24,6 +24,10 @@ import com.simon.harmonichackernews.settings.CommentDepthPreferences
 import com.simon.harmonichackernews.settings.DisplayStyle
 import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.ui.theme.CommentDepthPaletteCatalog
+import com.simon.harmonichackernews.settings.GlassPreferences
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
+import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import javax.swing.SwingUtilities
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,10 +44,14 @@ class RowSpacingLayoutTest {
         val scrollOffset = 300_000
         val indicatorColor = CommentDepthPaletteCatalog.color(CommentDepthPreferences.COLORS, null, false, comment.depth)
         try {
-            for (rounded in listOf(false, true)) {
+            for ((rounded, glass) in listOf(false to false, true to false, true to true)) {
                 var height = 0
                 val scene = ImageComposeScene(600, 800, Density(3f)) {
-                    CompositionLocalProvider(LocalHarmonicUiDependencies provides HarmonicUiDependencies(bootstrap.app, bootstrap.scene)) {
+                    CompositionLocalProvider(
+                        LocalHarmonicUiDependencies provides HarmonicUiDependencies(bootstrap.app, bootstrap.scene),
+                        LocalHazePreferences provides SurfaceEffectPreferences(
+                            glass = GlassPreferences(enabled = mapOf(GlassSurface.Comments to glass))),
+                    ) {
                         LazyColumn(state = rememberLazyListState(initialFirstVisibleItemScrollOffset = scrollOffset)) {
                             item {
                                 CommentRow(

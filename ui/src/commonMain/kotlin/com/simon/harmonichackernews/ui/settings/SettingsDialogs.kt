@@ -49,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import com.simon.harmonichackernews.ui.common.currentSharedHazeState
+import com.simon.harmonichackernews.ui.common.GlassPopupBackground
+import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.ui.common.PredictiveBackDialog
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 
@@ -180,6 +183,8 @@ private fun SettingsAlertDialogLayout(
                         .animateSettingsDialogContentSize(),
                     propagateMinConstraints = true,
                 ) {
+                    GlassPopupBackground(GlassSurface.Dialogs, androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                        containerColor, currentSharedHazeState())
                     Column(
                         Modifier.then(
                             if (compactHeight) Modifier.verticalScroll(compactScroll)

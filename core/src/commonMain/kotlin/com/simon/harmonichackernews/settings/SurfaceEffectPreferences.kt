@@ -11,71 +11,68 @@ enum class SurfaceEffectMode(val storedValue: String) {
     }
 }
 
-/** Portable limits also protect Haze's strict shader parameter validation. */
-enum class GlassParameter(
-    val default: Float,
-    val range: ClosedFloatingPointRange<Float>,
-) {
-    ButtonTint(0.7f, 0f..1f),
-    DialogTint(0.7f, 0f..1f),
-    SubtleTint(0.5f, 0f..1f),
-    BackgroundOpacity(1f, 0f..1f),
-    MaterialOpacity(1f, 0f..1f),
-    RefractionStrength(0.7f, 0f..1f),
-    RefractionHeight(0.25f, 0f..1f),
-    RefractionDisplacement(15f, 0f..40f),
-    Depth(1f, 0f..1f),
-    BlurRadius(14f, 0f..40f),
-    RefractionFold(0f, 0f..1f),
-    SpecularIntensity(0.45f, 0f..1f),
-    AmbientResponse(0.16f, 0f..1f),
-    EdgeSoftness(1f, 0f..8f),
-    LightX(-1f, -1f..1f),
-    LightY(-1f, -1f..1f),
-    ContentNormalBlend(0f, 0f..1f),
-    SpecularExponent(24f, 1f..64f),
-    FresnelExponent(3f, 0f..10f),
-    ChromaticAberration(0.04f, 0f..1f),
-    Contrast(0f, -1f..1f),
-    WhitePoint(0f, -1f..1f),
-    ChromaMultiplier(1f, 0f..2f);
+enum class PostBackgroundStyle(val label: String) {
+    Solid("Solid"), Gradient("Gradient"), RepeatImage("Repeat image");
 
-    internal val storageKey: String = "pref_debug_glass_${name}"
-
-    fun sanitize(value: Float): Float = if (value.isFinite()) value.coerceIn(range) else default
-}
-
-enum class GlassSwitch(val default: Boolean) {
-    AdaptiveOptics(true),
-    TintEnabled(true),
-    ChromaticAberration(false),
-    FullChromaticAberration(false);
-
-    internal val storageKey: String = "pref_debug_glass_${name}_enabled"
-}
-
-enum class GlassSurfaceProfile {
-    Circle, Squircle, Concave, Lip;
+    fun effective(glass: Boolean, tint: Boolean = true): PostBackgroundStyle = when {
+        this == RepeatImage && !glass -> Solid
+        this == Gradient && !tint -> Solid
+        else -> this
+    }
 
     companion object {
-        internal const val STORAGE_KEY = "pref_debug_glass_surface_profile"
-        fun fromStored(value: String?): GlassSurfaceProfile =
-            entries.firstOrNull { it.name == value } ?: Circle
+        fun fromStored(gradient: Boolean, repeatImage: Boolean) = when {
+            gradient -> Gradient
+            repeatImage -> RepeatImage
+            else -> Solid
+        }
     }
 }
 
-data class GlassPreferences(
-    val parameters: Map<GlassParameter, Float> = emptyMap(),
-    val switches: Map<GlassSwitch, Boolean> = emptyMap(),
-    val surfaceProfile: GlassSurfaceProfile = GlassSurfaceProfile.Circle,
-) {
-    operator fun get(parameter: GlassParameter): Float =
-        parameter.sanitize(parameters[parameter] ?: parameter.default)
+enum class GlassPreset {
+    Clear, Ripple, Prism, Satin, Frost, Milk;
 
-    operator fun get(option: GlassSwitch): Boolean = switches[option] ?: option.default
+    companion object {
+        fun fromStored(value: String?, fallback: GlassPreset): GlassPreset = entries.firstOrNull { it.name == value } ?: fallback
+    }
+}
+
+enum class GlassSurface(val label: String, internal val enabledKey: String, val defaultPreset: GlassPreset) {
+    Dialogs("Dialogs", "pref_glass_dialogs", GlassPreset.Frost),
+    Buttons("Buttons", "pref_glass_buttons", GlassPreset.Prism),
+    Posts("Posts", UserPreferenceKeys.GLASS_POSTS, GlassPreset.Satin),
+    Header("Post header", UserPreferenceKeys.GLASS_HEADER, GlassPreset.Prism),
+    Comments("Comments", "pref_glass_comments", GlassPreset.Milk),
+    Menus("Menus", "pref_glass_menus", GlassPreset.Frost);
+
+    internal val presetKey = "pref_glass_${name.lowercase()}_preset"
+    internal val followsAppearance get() = this == Dialogs || this == Buttons
+}
+
+data class GlassPreferences(
+    val enabled: Map<GlassSurface, Boolean> = emptyMap(),
+    val presets: Map<GlassSurface, GlassPreset> = emptyMap(),
+) {
+    fun preset(surface: GlassSurface): GlassPreset = presets[surface] ?: surface.defaultPreset
 }
 
 data class SurfaceEffectPreferences(
     val mode: SurfaceEffectMode = SurfaceEffectMode.Frosted,
     val glass: GlassPreferences = GlassPreferences(),
-)
+    val pureBlackDarkMode: Boolean = false,
+) {
+    fun forcedFlat(surface: GlassSurface): Boolean = pureBlackDarkMode && when (surface) {
+        GlassSurface.Posts, GlassSurface.Header, GlassSurface.Comments -> true
+        else -> false
+    }
+
+    fun modeFor(surface: GlassSurface): SurfaceEffectMode {
+        if (forcedFlat(surface)) return SurfaceEffectMode.Solid
+        val inherited = if (surface.followsAppearance) mode else SurfaceEffectMode.Solid
+        return when (glass.enabled[surface]) {
+            true -> SurfaceEffectMode.Glass
+            false -> if (inherited == SurfaceEffectMode.Glass) SurfaceEffectMode.Solid else inherited
+            null -> inherited
+        }
+    }
+}

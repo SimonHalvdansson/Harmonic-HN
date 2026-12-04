@@ -36,6 +36,25 @@ object PreviewTintPolicy {
         if (palette == null) return baseColor
         val config = PaletteTintPreferences.config(modeOrConfigKey)
         val swatch = chooseSwatch(palette, config.mode) ?: return baseColor
+        return tintSwatch(baseColor, swatch, config)
+    }
+
+    /** Choose the most distinct rendered endpoint among swatches from this same image. */
+    fun calculateGradientEnd(baseColor: Int, palette: PreviewTintPalette, modeOrConfigKey: String?): Int {
+        val config = PaletteTintPreferences.config(modeOrConfigKey)
+        val first = calculateCardTint(baseColor, palette, modeOrConfigKey)
+        return listOfNotNull(palette.dominant, palette.vibrant, palette.lightVibrant,
+            palette.darkVibrant, palette.muted, palette.lightMuted, palette.darkMuted)
+            .map { tintSwatch(baseColor, it, config) }
+            .maxByOrNull { candidate ->
+                val r = (first ushr 16 and 255) - (candidate ushr 16 and 255)
+                val g = (first ushr 8 and 255) - (candidate ushr 8 and 255)
+                val b = (first and 255) - (candidate and 255)
+                r * r + g * g + b * b
+            } ?: first
+    }
+
+    private fun tintSwatch(baseColor: Int, swatch: PreviewTintSwatch, config: PaletteTintPreferences.Config): Int {
         val darkBase = luminance(baseColor) < 0.5
         val tintAlpha = clamp01(
             (if (darkBase) CARD_TINT_ALPHA_DARK else CARD_TINT_ALPHA_LIGHT) *

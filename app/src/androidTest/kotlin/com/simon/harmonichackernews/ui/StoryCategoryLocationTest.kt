@@ -41,7 +41,7 @@ class StoryCategoryLocationTest {
                 StoriesSettingsRoute(
                     repository = settings, categorySettings = categories,
                     previewModel = SettingsStoryPreviewModel,
-                    showNavigation = true, onBack = {}, onSpacingRequested = {}, onPlatformEffect = {},
+                    showNavigation = true, onBack = {}, onSpacingRequested = {}, onSurfaceEffectRequested = {}, onPlatformEffect = {},
                     onManageFrontpages = {}, onPaletteTintRequested = {},
                     onClickedPostsRequested = {},
                 )

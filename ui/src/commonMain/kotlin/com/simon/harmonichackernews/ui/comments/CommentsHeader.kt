@@ -154,6 +154,8 @@ fun CommentsHeader(
     contentWindowInsets: WindowInsets = WindowInsets(0),
     horizontalContentInsets: WindowInsets? = null,
     storyPosterTagColor: UserTagColor = UserTagColor.Theme,
+    surfaceImageUrl: String? = null,
+    surfacePreviewPainter: Painter? = null,
     headerPreviewImage: @Composable (modifier: Modifier, visibleBackground: Color, onTintLoaded: (Int) -> Unit) -> Unit,
 ) {
     val categories = LocalCommentStoryCategories.current
@@ -238,7 +240,7 @@ fun CommentsHeader(
                 if (controller.sideBySideActive) controller.sheetSlideOffset else 1f
         } else 0.dp
     }
-    val edgeStyle = rememberCommentsHeaderEdgeStyle(settings.tintHeader, settings.headerEdge)
+    val edgeStyle = rememberCommentsHeaderEdgeStyle(settings.effectiveHeaderEdge)
     val shimmerClearanceProgress by animateFloatAsState(
         if (settings.showUpButton) 1f else 0f,
         contentTween(), label = "header shimmer clearance",
@@ -247,14 +249,19 @@ fun CommentsHeader(
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .zIndex(1f)
+        PostHeaderSurface(
+            modifier = Modifier.fillMaxWidth().zIndex(1f)
                 .measureCommentsPeekSurface(peekHeader)
-                .commentsHeaderSurface(edgeStyle, visibleHeaderBackground)
-                .windowInsetsPadding(contentWindowInsets)
+                .commentsHeaderSurface(edgeStyle, visibleHeaderBackground),
+            contentModifier = Modifier.windowInsetsPadding(contentWindowInsets)
                 .layoutVerticalPadding(bottom = { edgeStyle.bottomPadding }),
+            settings = settings,
+            edge = edgeStyle,
+            background = visibleHeaderBackground,
+            surfaceImageUrl = surfaceImageUrl,
+            bundledImage = surfacePreviewPainter,
+            tintBaseColor = tintBaseColor,
+            progress = { if (showHeaderShimmer) 0f else headerTintProgress?.invoke() ?: headerSheetProgress() },
         ) {
             Spacer(Modifier.layoutHeight(topSpacer))
             if (controller.integratedWebView && controller.showSheetControls) {

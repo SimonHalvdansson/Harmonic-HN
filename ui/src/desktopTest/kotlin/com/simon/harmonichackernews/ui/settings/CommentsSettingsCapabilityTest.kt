@@ -33,6 +33,7 @@ class CommentsSettingsCapabilityTest {
                                 debugNotificationsMessage = "test", aiSettings = {}, dataSettings = {},
                                 readerPreview = { _, _ -> },
                             ) else CommentsSettingsRoute(
+                                onSurfaceEffectRequested = {},
                                 repository = bootstrap.app.settings, showNavigation = true, onBack = {}, onSpacingRequested = {},
                                 onThreadDepthRequested = {}, onQuoteHighlightingRequested = {}, onMonoBlocksRequested = {}, onUserAvatarsRequested = {},
                             )

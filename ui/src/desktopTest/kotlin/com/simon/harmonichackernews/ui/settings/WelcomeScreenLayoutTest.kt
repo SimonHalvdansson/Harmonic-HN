@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.settings
 
+import com.simon.harmonichackernews.settings.WelcomePreset
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
@@ -50,6 +51,8 @@ class WelcomeScreenLayoutTest {
     fun contentIsConstrainedAndActionRemainsReachableAcrossWindowSizes() = SwingUtilities.invokeAndWait {
         val settings = AppSettingsRepository(InMemoryKeyValueStore(), emptyFlow()).snapshot()
         for ((width, height, fontScale, rightInset, topInset, bottomInset, density) in listOf(
+            WindowCase(320, 740),
+            WindowCase(320, 740, 2f),
             WindowCase(400, 900),
             WindowCase(840, 1000),
             WindowCase(1280, 900),
@@ -61,14 +64,14 @@ class WelcomeScreenLayoutTest {
             WindowCase(1080, 2424, density = 2.625f),
         )) {
             val bootstrap = DesktopHarmonicAppBootstrap.inMemory("WelcomeLayoutTest")
-            var applied: Boolean? = null
+            var applied: WelcomePreset? = null
             val scene = ImageComposeScene(width, height, Density(density, fontScale)) {
                 val theme = HarmonicThemeCatalog.resolve("material_light", false)
                 HarmonicTheme(theme.colorScheme, theme.dark) {
                     CompositionLocalProvider(LocalHarmonicUiDependencies provides HarmonicUiDependencies(bootstrap.app, bootstrap.scene)) {
                         WelcomeScreenContent(
                             styleChooser = false,
-                            initialExpressive = true,
+                            initialPreset = WelcomePreset.Expressive,
                             storyPreferences = settings.story,
                             commentPreferences = settings.comments,
                             onApplyPreset = { applied = it },
@@ -176,8 +179,23 @@ class WelcomeScreenLayoutTest {
                 scene.sendPointerEvent(PointerEventType.Press, action.center)
                 scene.sendPointerEvent(PointerEventType.Release, action.center)
                 settle()
-                assertEquals(false, applied)
+                assertEquals(WelcomePreset.Simple, applied)
                 capture("simple")
+                tagged("welcome-content").config[SemanticsActions.ScrollBy].action?.invoke(0f, 10000f)
+                settle()
+                val glass = allNodes().single {
+                    it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Glass" } == true
+                }.boundsInRoot.center
+                scene.sendPointerEvent(PointerEventType.Press, glass)
+                scene.sendPointerEvent(PointerEventType.Release, glass)
+                settle()
+                assertEquals(presetBounds, tagged("welcome-presets").boundsInRoot)
+                assertEquals(action, tagged("welcome-action").boundsInRoot)
+                scene.sendPointerEvent(PointerEventType.Press, action.center)
+                scene.sendPointerEvent(PointerEventType.Release, action.center)
+                settle()
+                assertEquals(WelcomePreset.Glass, applied)
+                capture("glass")
             } finally {
                 scene.close()
                 bootstrap.close()

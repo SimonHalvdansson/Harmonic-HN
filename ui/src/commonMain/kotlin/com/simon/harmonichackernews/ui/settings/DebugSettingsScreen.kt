@@ -111,7 +111,6 @@ fun DebugSettingsScreen(
     onBack: () -> Unit,
     onAlwaysShowTapToRefreshChanged: (Boolean) -> Unit,
     onShowWidgetDebugInfoChanged: (Boolean) -> Unit,
-    onGlassSettingsRequested: () -> Unit,
     onOpenHnId: (Int) -> Unit,
     onOpenUserProfile: (String) -> Unit,
     onOpenWithoutCache: () -> Unit,
@@ -218,16 +217,6 @@ fun DebugSettingsScreen(
                     title = "Open without cache",
                     icon = Res.drawable.ic_cached,
                     onClick = { navigate(onOpenWithoutCache) },
-                )
-            }
-        }
-
-        item {
-            SettingsCategory("Appearance") {
-                SettingRow(
-                    title = stringResource(Res.string.settings_section_glass),
-                    icon = Res.drawable.ic_palette,
-                    onClick = { navigate(onGlassSettingsRequested) },
                 )
             }
         }

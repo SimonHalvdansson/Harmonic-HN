@@ -21,7 +21,14 @@ enum class CommentsHeaderEdge(val storedValue: String, val label: String) {
 }
 
 enum class CommentsHeaderTint(val storedValue: String, val label: String) {
-    OFF("off", "Off"), THEME("theme", "Theme"), IMAGE("image", "Image");
+    OFF("off", "Off"), THEME("theme", "Theme"), IMAGE("image", "Image"), GRADIENT("gradient", "Gradient"),
+    REPEAT_IMAGE("repeat_image", "Repeat image");
+
+    val backgroundStyle: PostBackgroundStyle get() = when (this) {
+        GRADIENT -> PostBackgroundStyle.Gradient
+        REPEAT_IMAGE -> PostBackgroundStyle.RepeatImage
+        else -> PostBackgroundStyle.Solid
+    }
 
     companion object {
         fun fromStored(value: String?, legacyEnabled: Boolean = true) =

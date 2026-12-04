@@ -1,6 +1,5 @@
 package com.simon.harmonichackernews.ui.settings
 
-import com.simon.harmonichackernews.ui.theme.onFloatingContainer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -18,43 +17,36 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ripple.RippleAlpha
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +62,6 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -87,17 +78,13 @@ import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.StoryTypeMenuPolicy
 import com.simon.harmonichackernews.resources.*
 import com.simon.harmonichackernews.settings.AppSettingsRepository
-import com.simon.harmonichackernews.ui.common.HazeGlassAppearance
-import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.ui.common.captureSharedTransformSourceContent
-import com.simon.harmonichackernews.ui.common.sharedHazeBackground
-import com.simon.harmonichackernews.ui.common.sharedHazeSource
+import com.simon.harmonichackernews.ui.common.currentSharedHazeState
 import com.simon.harmonichackernews.ui.navigation.ActivityNavigationTransitionDurationMillis
 import com.simon.harmonichackernews.ui.stories.menuIcon
 import com.simon.harmonichackernews.ui.theme.HarmonicRipple
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
-import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -164,8 +151,7 @@ fun ManageFrontpagesSettingsScreen(
 ) {
     var infoFrontpage by remember { mutableStateOf<FrontpageInfoSource?>(null) }
     var infoSourceCovered by remember { mutableStateOf(false) }
-    val hazeState = rememberHazeState()
-    val resetButtonShape = RoundedCornerShape(16.dp)
+    val hazeState = currentSharedHazeState() ?: rememberSettingsBackdrop(SettingsSection.Frontpages)
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     var resetButtonHeight by remember { mutableStateOf(56.dp) }
@@ -236,7 +222,7 @@ fun ManageFrontpagesSettingsScreen(
     }
     Box(Modifier.fillMaxSize()) {
         SettingsPage(
-            modifier = Modifier.sharedHazeSource(hazeState),
+            backdrop = hazeState,
             title = stringResource(Res.string.settings_section_frontpages),
             showNavigation = true,
             onBack = onBack,
@@ -496,37 +482,14 @@ fun ManageFrontpagesSettingsScreen(
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = {
+        SettingsResetButton(
+            description = "Reset frontpages",
+            hazeState = hazeState,
+            onHeightChanged = { resetButtonHeight = it },
+            onReset = {
                 onReset()
                 scope.launch { listState.animateScrollToItem(0) }
             },
-            modifier = Modifier.align(Alignment.BottomCenter)
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
-                )
-                .padding(16.dp)
-                .widthIn(min = 140.dp)
-                .onSizeChanged { resetButtonHeight = with(density) { it.height.toDp() } }
-                .shadow(if (LocalHazeGlassEnabled.current) 2.dp else 6.dp, resetButtonShape, clip = false)
-                .sharedHazeBackground(
-                    glassAppearance = HazeGlassAppearance.FloatingButton,
-                    hazeState = hazeState,
-                    surfaceColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
-                    shape = resetButtonShape,
-                )
-                .semantics { contentDescription = "Reset frontpages" },
-            shape = resetButtonShape,
-            containerColor = Color.Transparent,
-            elevation = FloatingActionButtonDefaults.elevation(
-                defaultElevation = 0.dp,
-                pressedElevation = 0.dp,
-                focusedElevation = 0.dp,
-                hoveredElevation = 0.dp,
-            ),
-            contentColor = MaterialTheme.colorScheme.onFloatingContainer,
-            icon = { Icon(painterResource(Res.drawable.ic_refresh), contentDescription = null) },
-            text = { Text("Reset", fontFamily = AppUiFontFamily, fontWeight = FontWeight.SemiBold) },
         )
     }
     infoFrontpage?.let { source ->

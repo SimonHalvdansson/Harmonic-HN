@@ -1,6 +1,9 @@
 package com.simon.harmonichackernews.ui.settings
 
-import androidx.compose.animation.core.animateDpAsState
+import com.simon.harmonichackernews.settings.PostBackgroundStyle
+
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -8,13 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,10 +25,12 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,19 +39,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_arrow_forward
@@ -55,33 +66,39 @@ import com.simon.harmonichackernews.resources.palette1
 import com.simon.harmonichackernews.settings.CommentDepthPreferences
 import com.simon.harmonichackernews.settings.CommentPreferences
 import com.simon.harmonichackernews.settings.DisplayStyle
+import com.simon.harmonichackernews.settings.GlassPreferences
+import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.settings.PreviewTintPolicy
 import com.simon.harmonichackernews.settings.StoryPreferences
-import com.simon.harmonichackernews.settings.StoryPreviewMode
+import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
+import com.simon.harmonichackernews.settings.WelcomePreset
+import com.simon.harmonichackernews.settings.forPureBlackDarkMode
 import com.simon.harmonichackernews.ui.common.HarmonicFilterButton
 import com.simon.harmonichackernews.ui.common.HarmonicFilterButtonColors
+import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
+import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import com.simon.harmonichackernews.ui.content.CommentRow
 import com.simon.harmonichackernews.ui.content.CommentRowModel
 import com.simon.harmonichackernews.ui.content.CommentRowStyle
 import com.simon.harmonichackernews.ui.content.SettingsStoryPreviewModel
 import com.simon.harmonichackernews.ui.content.StoryRow
 import com.simon.harmonichackernews.ui.content.StoryRowStyleContext
-import com.simon.harmonichackernews.ui.content.rememberResourceTintPalette
+import com.simon.harmonichackernews.ui.content.rememberResourcePreview
 import com.simon.harmonichackernews.ui.content.toStoryRowStyle
-import com.simon.harmonichackernews.ui.content.contentTween
+import com.simon.harmonichackernews.ui.navigation.LocalActivityNavigationForwardExit
 import com.simon.harmonichackernews.ui.theme.AppHeadlineFontFamily
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import com.simon.harmonichackernews.ui.theme.cardBackground
-import com.simon.harmonichackernews.ui.navigation.LocalActivityNavigationForwardExit
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun WelcomeScreen(
     styleChooser: Boolean,
-    initialExpressive: Boolean,
+    initialPreset: WelcomePreset,
     storyPreferences: StoryPreferences,
     commentPreferences: CommentPreferences,
-    onApplyPreset: (expressive: Boolean) -> Unit,
+    onApplyPreset: (WelcomePreset) -> Unit,
     filterButtonColors: HarmonicFilterButtonColors,
     contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
     launcherIcon: @Composable () -> Unit,
@@ -89,12 +106,12 @@ fun WelcomeScreen(
     val forwardExit = LocalActivityNavigationForwardExit.current
     WelcomeScreenContent(
         styleChooser = styleChooser,
-        initialExpressive = initialExpressive,
+        initialPreset = initialPreset,
         storyPreferences = storyPreferences,
         commentPreferences = commentPreferences,
-        onApplyPreset = { expressive ->
+        onApplyPreset = { preset ->
             forwardExit()
-            onApplyPreset(expressive)
+            onApplyPreset(preset)
         },
         filterButtonColors = filterButtonColors,
         contentWindowInsets = contentWindowInsets,
@@ -105,16 +122,16 @@ fun WelcomeScreen(
 @Composable
 internal fun WelcomeScreenContent(
     styleChooser: Boolean,
-    initialExpressive: Boolean,
+    initialPreset: WelcomePreset,
     storyPreferences: StoryPreferences,
     commentPreferences: CommentPreferences,
-    onApplyPreset: (Boolean) -> Unit,
+    onApplyPreset: (WelcomePreset) -> Unit,
     filterButtonColors: HarmonicFilterButtonColors,
     contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
     entranceTime: State<Double> = rememberWelcomeAnimationTime(),
     launcherIcon: @Composable () -> Unit,
 ) {
-    var expressive by rememberSaveable(initialExpressive) { mutableStateOf(initialExpressive) }
+    var preset by rememberSaveable(initialPreset) { mutableStateOf(initialPreset) }
     val welcomeTextStyle = LocalSettingsPlatformStyle.current.textStyle
     val layoutDirection = LocalLayoutDirection.current
 
@@ -130,7 +147,7 @@ internal fun WelcomeScreenContent(
             floatingActionButtonPosition = FabPosition.Center,
             floatingActionButton = {
                 ExtendedFloatingActionButton(
-                    onClick = { onApplyPreset(expressive) },
+                    onClick = { onApplyPreset(preset) },
                     modifier = Modifier
                         .widthIn(min = 180.dp, max = 320.dp)
                         .onSizeChanged { actionHeight = with(density) { it.height.toDp() } }
@@ -182,8 +199,7 @@ internal fun WelcomeScreenContent(
                                 time = entranceTime,
                                 title = if (styleChooser) "Choose your style" else "Welcome to Harmonic",
                                 subtitle = if (styleChooser) {
-                                    "Choose a preset for the app. This changes the font, " +
-                                        "story images, palette tint, comment style and profile images."
+                                    "Preview how stories and comments will look."
                                 } else {
                                     "Choose a style to get started."
                                 },
@@ -193,40 +209,21 @@ internal fun WelcomeScreenContent(
                     }
                     item {
                         WelcomePreviewArea(
-                            expressive = expressive,
+                            preset = preset,
                             storyPreferences = storyPreferences,
                             commentPreferences = commentPreferences,
                             entranceTime = entranceTime,
                         )
                     }
                     item {
-                        Row(
+                        WelcomePresetSelector(
+                            preset = preset,
+                            colors = filterButtonColors,
+                            onSelect = { preset = it },
                             modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
                                 .padding(horizontal = 16.dp).padding(top = 16.dp)
-                                .selectableGroup()
-                                .welcomeEntrance(entranceTime, order = 2)
-                                .testTag("welcome-presets"),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            StylePresetButton(
-                                label = "Expressive",
-                                selected = expressive,
-                                position = 0,
-                                colors = filterButtonColors,
-                                fontFamily = AppHeadlineFontFamily,
-                                onClick = { expressive = true },
-                                modifier = Modifier.weight(1f),
-                            )
-                            StylePresetButton(
-                                label = "Simple",
-                                selected = !expressive,
-                                position = 1,
-                                colors = filterButtonColors,
-                                fontFamily = AppUiFontFamily,
-                                onClick = { expressive = false },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
+                                .welcomeEntrance(entranceTime, order = 2).testTag("welcome-presets"),
+                        )
                     }
 
                 }
@@ -254,78 +251,137 @@ internal fun Modifier.welcomeEntrance(time: State<Double>, order: Int): Modifier
     }
 }
 
-/** Measure both presets to reserve space, retaining one live preview for settings-style motion. */
+private val LargestPreviewHeight = HorizontalAlignmentLine(::maxOf)
+
 @Composable
 private fun WelcomePreviewArea(
-    expressive: Boolean,
+    preset: WelcomePreset,
     storyPreferences: StoryPreferences,
     commentPreferences: CommentPreferences,
     entranceTime: State<Double>,
 ) {
+    val transition = updateTransition(preset, label = "Welcome style")
+    val weights = WelcomePreset.entries.map { candidate ->
+        transition.animateFloat(transitionSpec = { MaterialTheme.motionScheme.defaultEffectsSpec() }) {
+            if (it == candidate) 1f else 0f
+        }
+    }
     Layout(
-        // The shared rows add 12dp around their filled surfaces, giving a total 16dp margin.
-        modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 4.dp).padding(top = 16.dp)
-            .testTag("welcome-preview"),
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 4.dp)
+            .padding(top = 16.dp).testTag("welcome-preview"),
         content = {
-            Column(Modifier.testTag("welcome-preview-content")) {
-                WelcomeStoryPreview(
-                    expressive, storyPreferences,
-                    modifier = Modifier.testTag("welcome-story-preview").welcomeEntrance(entranceTime, order = 0),
-                )
-                WelcomeCommentPreview(
-                    expressive, commentPreferences,
-                    modifier = Modifier.testTag("welcome-comment-preview").welcomeEntrance(entranceTime, order = 1),
-                )
-            }
-            for (previewExpressive in listOf(true, false)) {
-                Column {
-                    WelcomeStoryPreview(previewExpressive, storyPreferences, animateChanges = false)
-                    WelcomeCommentPreview(previewExpressive, commentPreferences, animateChanges = false)
+            Layout(modifier = Modifier.testTag("welcome-preview-content"), content = {
+                WelcomePreviewRow(preset, weights, Modifier.testTag("welcome-story-preview")
+                    .welcomeEntrance(entranceTime, order = 0)) { WelcomeStoryPreview(it, storyPreferences) }
+                WelcomePreviewRow(preset, weights, Modifier.testTag("welcome-comment-preview")
+                    .welcomeEntrance(entranceTime, order = 1)) { WelcomeCommentPreview(it, commentPreferences) }
+            }) { children, constraints ->
+                val (story, comment) = children.map { it.measure(constraints.copy(minHeight = 0)) }
+                val maxHeight = story[LargestPreviewHeight] + comment[LargestPreviewHeight]
+                layout(constraints.maxWidth, story.height + comment.height, mapOf(LargestPreviewHeight to maxHeight)) {
+                    story.placeRelative(0, 0)
+                    comment.placeRelative(0, story.height)
                 }
             }
         },
-    ) { measurables, constraints ->
-        val previews = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
-        val reservedHeight = previews.drop(1).maxOf { it.height }
-        layout(constraints.maxWidth, reservedHeight) {
-            val livePreview = previews.first()
-            livePreview.placeRelative(0, (reservedHeight - livePreview.height) / 2)
+    ) { children, constraints ->
+        val live = children.single().measure(constraints)
+        val reserved = live[LargestPreviewHeight]
+        layout(live.width, reserved) { live.placeRelative(0, (reserved - live.height) / 2) }
+    }
+}
+
+/** Measure the real rows at this width. Text can rewrap without moving the chooser or snapping the next row. */
+@Composable
+private fun WelcomePreviewRow(
+    selected: WelcomePreset,
+    weights: List<State<Float>>,
+    modifier: Modifier,
+    content: @Composable (WelcomePreset) -> Unit,
+) {
+    val pureBlack = LocalHazePreferences.current?.pureBlackDarkMode == true
+    Layout(
+        modifier = modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+        content = {
+            WelcomePreset.entries.forEach { candidate ->
+                val glass = candidate == WelcomePreset.Glass
+                val effects = remember(candidate, pureBlack) {
+                    SurfaceEffectPreferences(candidate.surfaceMode, GlassPreferences(
+                        enabled = GlassSurface.entries.associateWith { glass },
+                    ), pureBlack)
+                }
+                Box(if (candidate == selected) Modifier else Modifier.clearAndSetSemantics {}) {
+                    CompositionLocalProvider(LocalHazePreferences provides effects, LocalHazeGlassEnabled provides glass) {
+                        content(candidate)
+                    }
+                }
+            }
+        },
+    ) { children, constraints ->
+        val rows = children.map { it.measure(constraints.copy(minHeight = 0)) }
+        val height = rows.indices.sumOf { (rows[it].height * weights[it].value).toDouble() }.roundToInt()
+        layout(constraints.maxWidth, height, mapOf(LargestPreviewHeight to rows.maxOf { it.height })) {
+            rows.forEachIndexed { index, row ->
+                val weight = weights[index].value
+                if (weight > 0f) row.placeRelativeWithLayer(0, (height - row.height) / 2) {
+                    alpha = weight
+                    blendMode = BlendMode.Plus
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun StylePresetButton(
-    label: String,
-    selected: Boolean,
-    position: Int,
+private fun WelcomePresetSelector(
+    preset: WelcomePreset,
     colors: HarmonicFilterButtonColors,
-    fontFamily: FontFamily,
-    onClick: () -> Unit,
+    onSelect: (WelcomePreset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    HarmonicFilterButton(
-        label = label,
-        selected = selected,
-        position = position,
-        colors = colors,
-        onClick = onClick,
-        modifier = modifier,
-        fontFamily = fontFamily,
-        lastPosition = 1,
+    // Use the natural label widths (including font scaling) to decide when the group needs to stack.
+    val measurer = rememberTextMeasurer()
+    val labelStyle = LocalTextStyle.current.copy(
+        fontFamily = AppHeadlineFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp,
     )
+    val widths = WelcomePreset.entries.map { candidate ->
+        with(LocalDensity.current) { measurer.measure(candidate.name, labelStyle).size.width.toDp() + 18.dp }
+    }
+    val button: @Composable (WelcomePreset, Modifier) -> Unit = { candidate, size ->
+        HarmonicFilterButton(
+            label = candidate.name, selected = preset == candidate, position = candidate.ordinal,
+            colors = colors, onClick = { onSelect(candidate) }, modifier = size,
+            fontFamily = if (candidate.cards) AppHeadlineFontFamily else AppUiFontFamily,
+            animateSelection = true,
+        )
+    }
+    BoxWithConstraints(modifier.selectableGroup()) {
+        val required = widths.fold(4.dp) { sum, width -> sum + width }
+        if (required <= maxWidth) {
+            val extra = (maxWidth - required) / widths.size
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                WelcomePreset.entries.forEachIndexed { index, candidate ->
+                    button(candidate, Modifier.weight((widths[index] + extra).value))
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                WelcomePreset.entries.forEach { button(it, Modifier.fillMaxWidth()) }
+            }
+        }
+    }
 }
 
 @Composable
 private fun WelcomeStoryPreview(
-    expressive: Boolean,
+    preset: WelcomePreset,
     storyPreferences: StoryPreferences,
     modifier: Modifier = Modifier,
-    animateChanges: Boolean = true,
 ) {
     val baseColor = MaterialTheme.colorScheme.cardBackground
     val paletteTintConfigKey = storyPreferences.paletteTintConfigKey
-    val palette = rememberResourceTintPalette(Res.drawable.palette1)
+    val art = rememberResourcePreview(Res.drawable.palette1)
+    val palette = art?.palette
     val rawTint = remember(palette, paletteTintConfigKey, baseColor) {
         PreviewTintPolicy.calculateCardTint(
             baseColor = baseColor.toArgb(),
@@ -336,28 +392,20 @@ private fun WelcomeStoryPreview(
     val model = SettingsStoryPreviewModel.copy(
         title = "Towards More Efficient Long-Context Language Modeling",
         previewText = "",
+        previewImageBitmap = art?.image,
         previewImageFallback = Res.drawable.palette1,
         previewImageTintArgb = rawTint,
         tintFallbackArgb = baseColor.toArgb(),
     )
     // Match the preferences changed by applyWelcomePreset, retaining the user's other options.
     val preferences = storyPreferences.copy(
-        displayStyle = if (expressive) DisplayStyle.STANDARD else DisplayStyle.FLAT,
-        tintCardsFromImages = expressive,
-        font = if (expressive) "googlesansflexrounded" else "productsans",
-        previewImageMode = if (expressive) StoryPreviewMode.MEDIUM else StoryPreviewMode.OFF,
-    )
-    val targetGutter = if (expressive) 4.dp else 0.dp
-    val previewGutter = if (animateChanges) {
-        val gutter by animateDpAsState(
-            targetValue = targetGutter,
-            animationSpec = contentTween(),
-            label = "welcome preview gutter",
-        )
-        gutter
-    } else {
-        targetGutter
-    }
+        displayStyle = preset.displayStyle,
+        tintCardsFromImages = preset.cards,
+        font = preset.font,
+        previewImageMode = preset.previewMode,
+        glassPosts = preset == WelcomePreset.Glass,
+        backgroundStyle = if (preset == WelcomePreset.Glass) PostBackgroundStyle.Gradient else PostBackgroundStyle.Solid,
+    ).forPureBlackDarkMode(LocalHazePreferences.current?.pureBlackDarkMode == true)
     StoryRow(
         model = model,
         style = StoryDisplaySettings.from(preferences).toStoryRowStyle(
@@ -369,9 +417,9 @@ private fun WelcomeStoryPreview(
             ),
         ).copy(transparentNonCardBackground = true),
         modifier = modifier,
-        animateChanges = animateChanges,
+        animateChanges = false,
         // Both rows already have an 8dp outer margin; match CommentRow's surface gutter.
-        cardPadding = PaddingValues(horizontal = previewGutter, vertical = 4.dp),
+        cardPadding = PaddingValues(horizontal = if (preset.cards) 4.dp else 0.dp, vertical = 4.dp),
     )
 }
 
@@ -386,26 +434,25 @@ private val WelcomeComment = CommentRowModel(
 
 @Composable
 private fun WelcomeCommentPreview(
-    expressive: Boolean,
+    preset: WelcomePreset,
     preferences: CommentPreferences,
-    animateChanges: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     CommentRow(
         model = WelcomeComment,
         modifier = modifier,
         style = CommentRowStyle(
-            displayStyle = if (expressive) DisplayStyle.STANDARD else DisplayStyle.FLAT,
+            displayStyle = if (LocalHazePreferences.current?.pureBlackDarkMode == true) DisplayStyle.FLAT else preset.displayStyle,
             textSize = preferences.textSize,
             collectLinks = false,
             emphasizeMeta = preferences.highlightMetadata,
             depthIndicatorMode = CommentDepthPreferences.NONE,
             showDivider = false,
-            preferredFont = if (expressive) "googlesansflexrounded" else "productsans",
-            userAvatarsEnabled = expressive,
+            preferredFont = preset.font,
+            userAvatarsEnabled = preset.cards,
             userAvatarOptions = preferences.userAvatarOptions,
             markNewComments = false,
-            animateChanges = animateChanges,
+            animateChanges = false,
             transparentNonCardBackground = true,
         ),
     )

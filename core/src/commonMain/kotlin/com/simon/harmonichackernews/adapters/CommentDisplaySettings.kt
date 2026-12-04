@@ -61,6 +61,7 @@ data class CommentDisplaySettings(
     val headerLayout: CommentsHeaderLayout = CommentsHeaderLayout.STANDARD,
     val headerEdge: CommentsHeaderEdge = CommentsHeaderEdge.FADE,
     val headerMetaInfo: CommentsHeaderMetaInfo = CommentsHeaderMetaInfo.ON_IMAGE,
+    val glassHeader: Boolean = false,
     val headerTint: CommentsHeaderTint = CommentsHeaderTint.IMAGE,
     val showHeaderDomain: Boolean = true,
     val showHeaderPoints: Boolean = true,
@@ -72,6 +73,13 @@ data class CommentDisplaySettings(
     val peekStoryHeader: Boolean = true,
     val spacing: Int = com.simon.harmonichackernews.settings.RowSpacingPreferences.DEFAULT,
 ) {
+    val effectiveHeaderEdge: CommentsHeaderEdge?
+        get() = when {
+            glassHeader -> CommentsHeaderEdge.ROUNDED
+            tintHeader -> headerEdge
+            else -> null
+        }
+
     val combineHeaderActions: Boolean get() = headerMetaInfo == CommentsHeaderMetaInfo.BUTTONS
     val cardStyle: Boolean get() = displayStyle == DisplayStyle.RAISED || displayStyle == DisplayStyle.OUTLINED
     val hasBackground: Boolean get() = displayStyle != DisplayStyle.FLAT
@@ -109,6 +117,7 @@ data class CommentDisplaySettings(
             showHeaderSummary = preferences.showHeaderSummary,
             headerButtons = preferences.headerButtons,
             showHeaderPreviewImage = preferences.showHeaderPreviewImage && !preferences.minimalisticHeader,
+            glassHeader = preferences.glassHeader,
             tintHeader = preferences.tintHeader,
             headerLayout = if (preferences.minimalisticHeader) CommentsHeaderLayout.BALANCED else preferences.headerLayout,
             headerEdge = preferences.headerEdge,

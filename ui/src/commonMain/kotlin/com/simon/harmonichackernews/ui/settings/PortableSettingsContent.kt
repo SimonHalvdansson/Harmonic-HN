@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.simon.harmonichackernews.ui.theme.cardBackground
-import com.simon.harmonichackernews.settings.DisplayStyle
+import com.simon.harmonichackernews.settings.WelcomePreset
 import com.simon.harmonichackernews.app.CommonLicenseCatalog
 import com.simon.harmonichackernews.app.HarmonicAppComposition
 import com.simon.harmonichackernews.app.HarmonicSceneComposition
@@ -68,9 +68,10 @@ fun PortableSettingsDetail(
             onNavigate(
                 target,
                 singlePane || target == SettingsSection.Theme || target == SettingsSection.PaletteTint ||
-                    target == SettingsSection.Font || target == SettingsSection.StoriesHeader,
+                    target == SettingsSection.Font || target == SettingsSection.StoriesHeader || target == SettingsSection.SurfaceEffect,
             )
         }
+        SettingsSection.SurfaceEffect -> SurfaceEffectSettingsRoute(app.settings, app.articleCategorySettings, onBack)
         SettingsSection.StoriesHeader -> StoriesHeaderSettingsRoute(app.settings, onBack)
         SettingsSection.Font -> FontSettingsRoute(app.settings, onBack)
         SettingsSection.Theme -> PortableThemeSettings(app, true, onBack)
@@ -90,6 +91,7 @@ fun PortableSettingsDetail(
             showNavigation = singlePane,
             onBack = onBack,
             onSpacingRequested = { onNavigate(SettingsSection.StoriesSpacing, true) },
+            onSurfaceEffectRequested = { onNavigate(SettingsSection.SurfaceEffect, true) },
             onManageFrontpages = { onNavigate(SettingsSection.Frontpages, true) },
             onPaletteTintRequested = { onNavigate(SettingsSection.PaletteTint, true) },
             onClickedPostsRequested = { onNavigate(SettingsSection.ClickedPosts, true) },
@@ -106,6 +108,7 @@ fun PortableSettingsDetail(
             showNavigation = singlePane,
             onBack = onBack,
             onSpacingRequested = { onNavigate(SettingsSection.CommentsSpacing, true) },
+            onSurfaceEffectRequested = { onNavigate(SettingsSection.SurfaceEffect, true) },
             onThreadDepthRequested = { onNavigate(SettingsSection.ThreadDepth, true) },
             onQuoteHighlightingRequested = { onNavigate(SettingsSection.QuoteHighlighting, true) },
             onMonoBlocksRequested = { onNavigate(SettingsSection.MonoBlocks, true) },
@@ -116,7 +119,10 @@ fun PortableSettingsDetail(
         )
         SettingsSection.StoriesSpacing -> StoriesSpacingSettingsRoute(app.settings, app.articleCategorySettings, onBack)
         SettingsSection.CommentsSpacing -> CommentsSpacingSettingsRoute(app.settings, onBack)
-        SettingsSection.HeaderDisplay -> HeaderDisplaySettingsRoute(app.settings, onBack)
+        SettingsSection.HeaderDisplay -> HeaderDisplaySettingsRoute(
+            app.settings, onBack,
+            onSurfaceEffectRequested = { onNavigate(SettingsSection.SurfaceEffect, true) },
+        )
         SettingsSection.QuoteHighlighting -> QuoteHighlightingSettingsRoute(app.settings, onBack)
         SettingsSection.MonoBlocks -> MonoBlocksSettingsRoute(app.settings, onBack)
         SettingsSection.ClickedPosts -> ClickedPostsSettingsRoute(app.settings, onBack, app.articleCategorySettings)
@@ -170,10 +176,8 @@ fun PortableSettingsDetail(
             showNavigation = singlePane,
             onBack = onBack,
             onOpenLinkPreviews = { onNavigate(SettingsSection.DebugLinkPreviews, true) },
-            onOpenGlassSettings = { onNavigate(SettingsSection.Glass, true) },
         )
         SettingsSection.DebugLinkPreviews -> PortableLinkPreviewsDebugScreen(app, scene, onBack)
-        SettingsSection.Glass -> GlassSettingsRoute(app.settings, onBack)
         SettingsSection.About -> AboutScreen(
             versionLabel = app.metadata.versionLabel,
             appIcon = appIcon,
@@ -246,6 +250,7 @@ private fun PortableStoriesSettings(
     onManageFrontpages: () -> Unit,
     onPaletteTintRequested: () -> Unit,
     onClickedPostsRequested: () -> Unit,
+    onSurfaceEffectRequested: () -> Unit,
     onArticleCategoriesRequested: () -> Unit,
     onSpacingRequested: () -> Unit,
 ) {
@@ -258,6 +263,7 @@ private fun PortableStoriesSettings(
         onManageFrontpages = onManageFrontpages,
         onPaletteTintRequested = onPaletteTintRequested,
         onClickedPostsRequested = onClickedPostsRequested,
+        onSurfaceEffectRequested = onSurfaceEffectRequested,
         onArticleCategoriesRequested = onArticleCategoriesRequested,
         onSpacingRequested = onSpacingRequested,
         categoryAvailability = storyCategoryAvailability(),
@@ -283,7 +289,6 @@ private fun PortableDebugSettings(
     showNavigation: Boolean,
     onBack: () -> Unit,
     onOpenLinkPreviews: () -> Unit,
-    onOpenGlassSettings: () -> Unit,
     onOpenAccountSettings: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -326,7 +331,6 @@ private fun PortableDebugSettings(
         },
         onOpenLink = scene.links::open,
         onOpenLinkPreviews = onOpenLinkPreviews,
-        onOpenGlassSettings = onOpenGlassSettings,
         onEasterEggRequested = scene.navigation::openCoulombGas,
         onWelcomeRequested = { scene.navigation.openWelcome() },
         dialogContent = { dialog, dismiss ->
@@ -366,13 +370,14 @@ fun PortableWelcomeScreen(
     styleChooser: Boolean = false,
     contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
 ) {
+    val settings = app.settings.snapshot()
     WelcomeScreen(
         styleChooser = styleChooser,
-        initialExpressive = !styleChooser || app.settings.snapshot().story.displayStyle != DisplayStyle.FLAT,
-        storyPreferences = app.settings.snapshot().story,
-        commentPreferences = app.settings.snapshot().comments,
-        onApplyPreset = { expressive ->
-            app.settings.applyWelcomePreset(expressive)
+        initialPreset = if (styleChooser) WelcomePreset.current(settings) else WelcomePreset.Expressive,
+        storyPreferences = settings.story,
+        commentPreferences = settings.comments,
+        onApplyPreset = { preset ->
+            app.settings.applyWelcomePreset(preset)
             app.appearance.refreshSelection()
             if (!styleChooser) app.launchState.completeWelcome()
             onDismiss()

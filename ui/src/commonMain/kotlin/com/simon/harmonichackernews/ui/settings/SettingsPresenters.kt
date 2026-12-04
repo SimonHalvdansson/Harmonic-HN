@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.settings
 
+import com.simon.harmonichackernews.settings.WelcomePreset
 import com.simon.harmonichackernews.settings.ColorSchemeStyle
 import com.simon.harmonichackernews.settings.forPureBlackDarkMode
 
@@ -54,6 +55,8 @@ class StoriesSettingsPresenter(
             showComments = story.showCommentsCount,
             showIndex = story.showIndex,
             commentsButtonOnLeft = story.commentsButtonOnLeft,
+            glassPosts = story.glassPosts,
+            backgroundStyle = story.backgroundStyle,
             tint = story.tintCardsFromImages,
             displayStyle = story.displayStyle.storedValue,
             textSize = story.storyTextSize,
@@ -121,6 +124,7 @@ class CommentsSettingsPresenter(
     fun state(settings: AppSettings = repository.snapshot()): CommentsSettingsUiState {
         val comments = settings.comments.forPureBlackDarkMode(settings.pureBlackDarkMode)
         return CommentsSettingsUiState(
+            surfaceEffects = settings.surfaceEffects,
             pureBlackDarkMode = settings.pureBlackDarkMode,
             spacing = comments.spacing,
             displayStyle = comments.displayStyle,
@@ -324,7 +328,7 @@ class AppearanceSettingsPresenter(
     }
 
     fun setFont(value: AppFont) = repository.setFont(value)
-    fun applyWelcomePreset(expressive: Boolean) = repository.applyWelcomePreset(expressive)
+    fun applyWelcomePreset(preset: WelcomePreset) = repository.applyWelcomePreset(preset)
     fun setPaletteTint(
         mode: String?,
         strength: Int,

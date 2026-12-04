@@ -329,14 +329,15 @@ internal fun paletteSampleDimensions(width: Int, height: Int): Pair<Int, Int> {
     return max(1, (safeWidth * scale).toInt()) to max(1, (safeHeight * scale).toInt())
 }
 
+internal suspend fun ImageBitmap.extractSwatches() = bitmapPaletteExtractor.extract(this).toPreviewTintPalette()
+
 internal suspend fun ImageBitmap.calculateTint(
     baseColorArgb: Int,
     paletteTintConfigKey: String,
 ): Int {
-    val palette = bitmapPaletteExtractor.extract(this)
     return PreviewTintPolicy.calculateCardTint(
         baseColorArgb,
-        palette.toPreviewTintPalette(),
+        extractSwatches(),
         paletteTintConfigKey,
     )
 }

@@ -3,7 +3,6 @@ package com.simon.harmonichackernews.ui.content
 import androidx.compose.ui.unit.TextUnit
 import com.simon.harmonichackernews.settings.TextPreferences
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -147,12 +146,16 @@ internal fun storyCategoryColors(tintedSurface: (() -> Color)?): StoryCategoryCo
 
 @Composable
 internal fun CategoryLabelText(label: String, colors: StoryCategoryColors, modifier: Modifier = Modifier, categoryId: String? = null, fontSize: TextUnit = 11.sp) {
-    Row(modifier.background(colors.container, RoundedCornerShape(5.dp))
-        .padding(horizontal = 6.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(categorySymbol(categoryId)), null, Modifier.size((12f * fontSize.value / 11f).dp), tint = colors.foreground)
-        Text(text = label, color = colors.foreground, fontFamily = AppUiFontFamily,
-            style = MaterialTheme.typography.labelSmall, fontSize = fontSize)
+    StoryBadgeSurface(RoundedCornerShape(5.dp), colors.container, modifier) {
+        Row(
+            Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(categorySymbol(categoryId)), null, Modifier.size((12f * fontSize.value / 11f).dp), tint = colors.foreground)
+            Text(text = label, color = colors.foreground, fontFamily = AppUiFontFamily,
+                style = MaterialTheme.typography.labelSmall, fontSize = fontSize)
+        }
     }
 }
 

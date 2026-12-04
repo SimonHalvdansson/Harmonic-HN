@@ -33,6 +33,8 @@ internal fun StoryDisplaySettings.toStoryRowStyle(
     showCommentCount = showCommentsCount,
     showIndex = context.showIndex ?: showIndex,
     commentsOnLeft = commentsButtonOnLeft,
+    glassPosts = glassPosts,
+    backgroundStyle = backgroundStyle,
     tintCard = tintCardsFromImages,
     displayStyle = displayStyle,
     useHotnessIcon = hotnessThreshold > 0 && context.score + context.commentCount > hotnessThreshold,

@@ -54,7 +54,7 @@ class HeaderDisplayPreviewTest {
                 CompositionLocalProvider(LocalHarmonicUiDependencies provides HarmonicUiDependencies(app, scene)) {
                     val palette = HarmonicThemeCatalog.resolve("material_light", false)
                     HarmonicTheme(palette.colorScheme, palette.dark) {
-                        HeaderDisplaySettingsRoute(app.settings, onBack = {})
+                        HeaderDisplaySettingsRoute(app.settings, onBack = {}, onSurfaceEffectRequested = {})
                     }
                 }
             }

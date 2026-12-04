@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.presentation
 
+import com.simon.harmonichackernews.settings.PostBackgroundStyle
+
 import com.simon.harmonichackernews.settings.StoryReadBehavior
 import com.simon.harmonichackernews.settings.DisplayStyle
 import com.simon.harmonichackernews.settings.StoryPreferences
@@ -31,6 +33,8 @@ data class StoryDisplaySettings(
     val faviconProvider: String,
     val font: String,
     val commentTextSize: Float,
+    val glassPosts: Boolean = false,
+    val backgroundStyle: PostBackgroundStyle = PostBackgroundStyle.Solid,
     val listSelector: StoryListSelector = StoryListSelector.DROPDOWN,
     val markScrolledPostsRead: Boolean = false,
     val showDividers: Boolean = false,
@@ -77,6 +81,8 @@ data class StoryDisplaySettings(
             showDividers = preferences.showDividers,
             spacing = preferences.spacing,
             displayStyle = preferences.displayStyle,
+            glassPosts = preferences.glassPosts,
+            backgroundStyle = preferences.backgroundStyle,
             tintCardsFromImages = preferences.tintCardsFromImages,
             paletteTintMode = preferences.paletteTintConfigKey,
             readBehavior = preferences.readBehavior,

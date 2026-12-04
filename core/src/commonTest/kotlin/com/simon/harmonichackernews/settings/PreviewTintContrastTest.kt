@@ -59,6 +59,21 @@ class PreviewTintContrastTest {
         }
     }
 
+    @Test
+    fun gradientUsesAnotherImageSwatchAndKeepsSingleColorImagesUniform() {
+        val base = 0xff303030.toInt()
+        val red = PreviewTintSwatch(0f, 1f)
+        val blue = PreviewTintSwatch(230f, 1f)
+        val palette = PreviewTintPalette(dominant = red, vibrant = red, muted = blue)
+        val mode = PaletteTintPreferences.DOMINANT
+        val blueTint = PreviewTintPolicy.calculateCardTint(base, PreviewTintPalette(dominant = blue), mode)
+        assertEquals(blueTint, PreviewTintPolicy.calculateGradientEnd(base, palette, mode))
+        val single = PreviewTintPalette(dominant = red)
+        assertEquals(PreviewTintPolicy.calculateCardTint(base, single, mode),
+            PreviewTintPolicy.calculateGradientEnd(base, single, mode))
+        assertEquals(base, PreviewTintPolicy.calculateGradientEnd(base, PreviewTintPalette(), mode))
+    }
+
     private fun contrast(first: Int, second: Int): Double {
         val a = luminance(first)
         val b = luminance(second)

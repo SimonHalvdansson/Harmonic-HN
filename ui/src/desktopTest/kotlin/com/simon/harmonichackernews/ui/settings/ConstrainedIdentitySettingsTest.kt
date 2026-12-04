@@ -106,9 +106,9 @@ class ConstrainedIdentitySettingsTest {
                 val choices = harness.nodes().filter {
                     it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton
                 }
-                assertEquals(7, choices.size)
+                assertEquals(choicesByName.size + 3, choices.size)
                 choices.forEach(harness::assertTouchTarget)
-                for (label in choicesByName + listOf("Solid", "Blur", "Glass")) {
+                for (label in choicesByName + listOf("Base effect", "Solid", "Blur", "Glass")) {
                     val layouts = harness.layouts(label)
                     assertTrue(layouts.isNotEmpty(), "$label must provide its text layout")
                     layouts.forEach { assertTextContentFits(it, "$label at $width dp / $scale×") }

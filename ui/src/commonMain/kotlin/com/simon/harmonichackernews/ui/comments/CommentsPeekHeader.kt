@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.toArgb
+import com.simon.harmonichackernews.network.resolvedImageUrl
+import com.simon.harmonichackernews.ui.theme.HarmonicTheme
+import com.simon.harmonichackernews.ui.theme.cardBackground
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.remember
 import com.simon.harmonichackernews.ui.common.relativeTimeOnResume
@@ -203,7 +207,7 @@ internal fun CommentsPeekHeader(
     )
     val title = storyTitlePresentation(controller.story.title, controller.story.pdfTitle, controller.story.videoTitle)
     if (title.text.isBlank()) return
-    val edgeStyle = rememberCommentsHeaderEdgeStyle(settings.tintHeader, settings.headerEdge)
+    val edgeStyle = rememberCommentsHeaderEdgeStyle(settings.effectiveHeaderEdge)
     val background = { controller.statusBarHeaderColor ?: colors.pageBackground }
     val capture = if (controller.commentActionOverlay != null) {
         val layer = rememberGraphicsLayer()
@@ -233,15 +237,27 @@ internal fun CommentsPeekHeader(
                 translationY = -(1f - reveal) * size.height
             },
     ) {
-        Box(
-            Modifier.fillMaxWidth()
+        val story = controller.story
+        val domain = remember(story.url) { story.getDisplayDomain(true)?.takeIf { it.isNotBlank() } }
+        val favicon = remember(story.url, settings.faviconProvider) {
+            domain?.let { FaviconUrlBuilder.faviconUrl(story.url.orEmpty(), settings.faviconProvider) }
+        }
+        val resource = controller.headerPreviewResource
+        PostHeaderSurface(
+            modifier = Modifier.fillMaxWidth()
                 .onPlaced { state.peekSurfaceCoordinates = it }
                 .commentsHeaderSurface(edgeStyle, background) { height ->
                     val translation = -(1f - state.reveal) *
                         (height + with(density) { edgeStyle.edgeHeight.toPx() })
                     state.isShadowExposed(height + translation)
-                }
-                .padding(top = topInset)
+                },
+            settings = settings,
+            edge = edgeStyle,
+            background = background,
+            surfaceImageUrl = resource.resolvedImageUrl(story.previewImageUrl)
+                .takeUnless { resource?.imageLoadFailed == true } ?: favicon,
+            tintBaseColor = HarmonicTheme.targetColorScheme.cardBackground.toArgb(),
+            contentModifier = Modifier.padding(top = topInset)
                 .clickable(
                     enabled = enabled && state.interactive,
                     role = Role.Button,
@@ -262,11 +278,6 @@ internal fun CommentsPeekHeader(
                     .padding(start = if (reserveUpButtonInset) 80.dp else 16.dp, end = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                val story = controller.story
-                val domain = remember(story.url) { story.getDisplayDomain(true)?.takeIf { it.isNotBlank() } }
-                val favicon = remember(story.url, settings.faviconProvider) {
-                    domain?.let { FaviconUrlBuilder.faviconUrl(story.url.orEmpty(), settings.faviconProvider) }
-                }
                 Row(
                     modifier = Modifier.padding(vertical = 4.dp).graphicsLayer {
                         alpha = (1f - state.handoff / 0.4f).coerceIn(0f, 1f)

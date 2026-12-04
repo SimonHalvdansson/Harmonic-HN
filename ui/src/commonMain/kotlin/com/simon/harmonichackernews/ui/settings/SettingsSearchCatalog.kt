@@ -36,7 +36,7 @@ internal fun settingsSearchCatalog(
     val capabilities = availability.capabilities
     fun path(section: SettingsSection): List<String> = when (section) {
         SettingsSection.Theme, SettingsSection.Font, SettingsSection.PaletteTint,
-        SettingsSection.StoriesHeader -> listOf(labels.getValue(SettingsSection.Appearance))
+        SettingsSection.StoriesHeader, SettingsSection.SurfaceEffect -> listOf(labels.getValue(SettingsSection.Appearance))
         SettingsSection.CommentsSpacing, SettingsSection.ThreadDepth, SettingsSection.QuoteHighlighting, SettingsSection.MonoBlocks,
         SettingsSection.CommentTranslation, SettingsSection.UserAvatars -> listOf(labels.getValue(SettingsSection.Comments))
         SettingsSection.ReaderMode -> listOf(labels.getValue(SettingsSection.WebLinks))
@@ -44,7 +44,7 @@ internal fun settingsSearchCatalog(
         SettingsSection.CategoryExploration -> listOf(labels.getValue(SettingsSection.AiSummary), labels.getValue(SettingsSection.ArticleCategories))
         SettingsSection.StoriesSpacing, SettingsSection.Frontpages, SettingsSection.ClickedPosts -> listOf(labels.getValue(SettingsSection.Stories))
         SettingsSection.Licenses -> listOf(labels.getValue(SettingsSection.About))
-        SettingsSection.Glass, SettingsSection.DebugLinkPreviews -> listOf(labels.getValue(SettingsSection.Debug))
+        SettingsSection.DebugLinkPreviews -> listOf(labels.getValue(SettingsSection.Debug))
         else -> emptyList()
     } + labels.getValue(section)
 
@@ -70,6 +70,21 @@ internal fun settingsSearchCatalog(
         "Comment text size" to "comments replies font bigger smaller accessibility zoom")
     page(SettingsSection.Font, "typeface typography fonts letters text size comments stories",
         aliases = listOf("font", "fonts", "typeface"))
+    page(SettingsSection.SurfaceEffect, "material glass blur solid transparency presets",
+        aliases = listOf("glass settings"))
+    group(SettingsSection.SurfaceEffect, "", "Base effect" to "solid blur glass material")
+    group(SettingsSection.SurfaceEffect, "Glass presets",
+        "Dialogs" to "modal frosted glass",
+        "Buttons" to "points comments pills category tags chips",
+        "Posts" to "glass story cards",
+        "Post header" to "glass rounded header",
+        "Comments" to "glass replies",
+        "Menus" to "dropdown filter overflow glass")
+    for (section in listOf(SettingsSection.SurfaceEffect, SettingsSection.PaletteTint)) {
+        group(section, "Backgrounds",
+            "Post background" to "solid two color gradient tint repeat story image blurred thumbnail favicon",
+            "Header background" to "solid two color gradient tint repeat story image blurred thumbnail favicon")
+    }
     page(SettingsSection.PaletteTint, "image color colour vibrant muted saturation")
     page(SettingsSection.StoriesHeader, "frontpage selector tabs dropdown compact")
     page(SettingsSection.ClickedPosts, "grey dim fade read stories viewed opacity")
@@ -138,6 +153,8 @@ internal fun settingsSearchCatalog(
         "Text size" to "font bigger smaller accessibility zoom",
         "Display style" to "flat filled raised outlined cards borders elevation",
         "Tint" to "palette colors colours images",
+        "Background" to "post solid gradient repeat image palette tint",
+        "Glass posts" to "story cards translucent frosted",
         "Compact layout" to "dense small minimal list",
         "Summary" to "preview text description excerpt",
         "Thumbnails" to "favicon favicons website icon logo",
@@ -160,6 +177,7 @@ internal fun settingsSearchCatalog(
         "Grayed-out appearance" to "grey dim fade opacity background")
 
     group(SettingsSection.Comments, "Comments display",
+        "Glass comments" to "surface effect translucent presets replies",
         "Display style" to "flat filled raised outlined cards border",
         "Text size" to "font bigger smaller accessibility zoom",
         "Collect links" to "reference links collect references urls expand collapse",
@@ -209,7 +227,8 @@ internal fun settingsSearchCatalog(
         "Thumbnail" to "favicon website logo icon",
         "Points" to "score votes post header indicator")
     group(SettingsSection.HeaderDisplay, "Appearance",
-        "Background tint" to "header palette color colour",
+        "Background tint" to "header palette gradient color colour",
+        "Glass header" to "translucent frosted post background",
         "Bottom edge" to "header shape rounded corners")
 
     if (capabilities.webLinks.integratedWebView) group(SettingsSection.WebLinks, "In-app browser",
@@ -311,7 +330,6 @@ internal fun settingsSearchCatalog(
         "Open Hacker News links in Harmonic" to "default app supported links deep links android")
     if (availability.debug) {
         page(SettingsSection.Debug, "developer tools fixtures sample content test")
-        page(SettingsSection.Glass, "blur haze transparency refraction surface effects")
         page(SettingsSection.DebugLinkPreviews, "debug examples video youtube wikipedia twitter previews")
         group(SettingsSection.Debug, "Debug tools",
             "Fail story loads" to "network error testing",

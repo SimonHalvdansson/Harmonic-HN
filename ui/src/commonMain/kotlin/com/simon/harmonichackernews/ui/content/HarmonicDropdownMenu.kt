@@ -16,6 +16,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.ui.common.GlassPopupBackground
+import com.simon.harmonichackernews.ui.common.currentSharedHazeState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.WindowInsets
@@ -123,6 +127,7 @@ fun HarmonicDropdownMenu(
         val positionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
             MenuAnchorPosition.Below,
         )
+        val backdrop = currentSharedHazeState()
         Popup(
             popupPositionProvider = positionProvider,
             onDismissRequest = onDismiss,
@@ -140,32 +145,35 @@ fun HarmonicDropdownMenu(
                 tonalElevation = 0.dp,
                 shadowElevation = shadowElevation,
             ) {
-                Column(
-                    modifier = modifier
-                        .padding(vertical = 8.dp)
-                        .width(IntrinsicSize.Max)
-                        .verticalScroll(scrollState)
-                        .graphicsLayer { alpha = contentAlpha }
-                        .onPreviewKeyEvent {
-                            if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when (it.key) {
-                                Key.DirectionDown, Key.DirectionUp -> {
-                                    inputModeManager.requestInputMode(InputMode.Keyboard)
-                                    focusManager.moveFocus(
-                                        if (it.key == Key.DirectionDown) FocusDirection.Next
-                                        else FocusDirection.Previous,
-                                    )
-                                    true
+                Box {
+                    GlassPopupBackground(GlassSurface.Menus, RoundedCornerShape(16.dp), containerColor, backdrop)
+                    Column(
+                        modifier = modifier
+                            .padding(vertical = 8.dp)
+                            .width(IntrinsicSize.Max)
+                            .verticalScroll(scrollState)
+                            .graphicsLayer { alpha = contentAlpha }
+                            .onPreviewKeyEvent {
+                                if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (it.key) {
+                                    Key.DirectionDown, Key.DirectionUp -> {
+                                        inputModeManager.requestInputMode(InputMode.Keyboard)
+                                        focusManager.moveFocus(
+                                            if (it.key == Key.DirectionDown) FocusDirection.Next
+                                            else FocusDirection.Previous,
+                                        )
+                                        true
+                                    }
+                                    Key.Escape -> {
+                                        onDismiss()
+                                        true
+                                    }
+                                    else -> false
                                 }
-                                Key.Escape -> {
-                                    onDismiss()
-                                    true
-                                }
-                                else -> false
-                            }
-                        },
-                    content = content,
-                )
+                            },
+                        content = content,
+                    )
+                }
             }
         }
     }

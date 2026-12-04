@@ -1,12 +1,22 @@
 package com.simon.harmonichackernews.ui.settings
 
 import com.simon.harmonichackernews.settings.ExtraSidePadding
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.simon.harmonichackernews.ui.common.TextButton
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_view_agenda
 import com.simon.harmonichackernews.resources.ic_design_services
 import com.simon.harmonichackernews.resources.ic_font_download
+import com.simon.harmonichackernews.resources.ic_layers
 import com.simon.harmonichackernews.resources.ic_open_in_new
 import com.simon.harmonichackernews.resources.ic_palette
 import com.simon.harmonichackernews.resources.ic_style
@@ -46,7 +56,6 @@ fun AppearanceSettingsScreen(
     onStyleRequested: () -> Unit,
     contentVersion: Int = 0,
     onExtraSidePaddingChanged: (ExtraSidePadding) -> Unit = {},
-    onSurfaceEffectChanged: (SurfaceEffectMode) -> Unit = {},
 ) {
     if (state.paletteTintEnabled) PreloadPalettePreviewResources()
     SettingsPage(
@@ -100,7 +109,12 @@ fun AppearanceSettingsScreen(
                     onClick = { onNavigate(SettingsSection.StoriesHeader) },
                 )
                 SettingsDivider()
-                SurfaceEffectSelector(state.surfaceEffectMode, onSurfaceEffectChanged)
+                SettingRow(
+                    title = stringResource(SettingsSection.SurfaceEffect.titleResource),
+                    summary = "${state.surfaceEffectMode.displayLabel} base · Glass presets and tints",
+                    icon = Res.drawable.ic_layers,
+                    onClick = { onNavigate(SettingsSection.SurfaceEffect) },
+                )
             }
         }
         if (state.showExtraSidePadding) {
@@ -120,31 +134,24 @@ fun AppearanceSettingsScreen(
             }
         }
         item {
-            SettingsCategory("Other") {
-                SettingRow(
-                    title = "Preset",
-                    icon = Res.drawable.ic_design_services,
-                    onClick = onStyleRequested,
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Stories settings",
-                    icon = Res.drawable.ic_open_in_new,
-                    onClick = { onNavigate(SettingsSection.Stories) },
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Comments settings",
-                    icon = Res.drawable.ic_open_in_new,
-                    onClick = { onNavigate(SettingsSection.Comments) },
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Post header settings",
-                    icon = Res.drawable.ic_open_in_new,
-                    onClick = { onNavigate(SettingsSection.HeaderDisplay) },
-                )
+            Column {
+                SettingsCategoryHeading("Other")
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    AppearanceShortcut("Preset", Res.drawable.ic_design_services, onStyleRequested)
+                    AppearanceShortcut("Stories settings", Res.drawable.ic_open_in_new) { onNavigate(SettingsSection.Stories) }
+                    AppearanceShortcut("Comments settings", Res.drawable.ic_open_in_new) { onNavigate(SettingsSection.Comments) }
+                    AppearanceShortcut("Post header settings", Res.drawable.ic_open_in_new) { onNavigate(SettingsSection.HeaderDisplay) }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun AppearanceShortcut(title: String, icon: DrawableResource, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.settingsSearchTarget(title)) {
+        Icon(painterResource(icon), null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(title)
     }
 }

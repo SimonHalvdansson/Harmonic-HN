@@ -19,9 +19,8 @@ import com.simon.harmonichackernews.resources.BundledHarmonicResources
 import com.simon.harmonichackernews.ui.comments.LocalCommentTranslation
 import com.simon.harmonichackernews.ui.common.LocalHazeGlassEnabled
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
+import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
-import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
-import com.simon.harmonichackernews.settings.GlassPreferences
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
@@ -122,21 +121,15 @@ fun ProvideHarmonicUiDependencies(
     LaunchedEffect(dependencies.webContent) {
         dependencies.installBundledResources()
     }
-    val surfaceEffects by remember(dependencies.settings) {
-        dependencies.settings.updates.map {
-            SurfaceEffectPreferences(it.appearance.surfaceEffectMode, it.debug.glass)
-        }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = SurfaceEffectPreferences(
-        dependencies.userSettings.appearance.surfaceEffectMode,
-        dependencies.userSettings.debug.glass,
-    ))
-    val activeEffects = if (dependencies.metadata.debugSettingsEnabled) surfaceEffects
-        else surfaceEffects.copy(glass = GlassPreferences())
+    val settings = dependencies.settings
+    val surfaceEffects by remember(settings) {
+        settings.updates.map { it.surfaceEffects }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = remember(settings) { settings.snapshot().surfaceEffects })
     CompositionLocalProvider(
         LocalHarmonicUiDependencies provides dependencies,
         LocalCommentTranslation provides dependencies.platform.commentTranslation,
-        LocalHazeGlassEnabled provides (activeEffects.mode == SurfaceEffectMode.Glass),
-        LocalHazePreferences provides activeEffects,
+        LocalHazeGlassEnabled provides (surfaceEffects.modeFor(GlassSurface.Buttons) == SurfaceEffectMode.Glass),
+        LocalHazePreferences provides surfaceEffects,
         content = content,
     )
 }

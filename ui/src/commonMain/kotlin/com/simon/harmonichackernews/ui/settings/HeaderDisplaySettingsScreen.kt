@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.settings
 
+import com.simon.harmonichackernews.ui.content.LocalAnimatePostBackground
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
@@ -127,6 +128,7 @@ import dev.chrisbanes.haze.rememberHazeState
 fun HeaderDisplaySettingsRoute(
     repository: AppSettingsRepository,
     onBack: () -> Unit,
+    onSurfaceEffectRequested: () -> Unit,
     showArticleCategories: Boolean = true,
     statusBarProtection: @Composable (Color, Dp) -> Unit = { _, _ -> },
 ) {
@@ -223,11 +225,17 @@ fun HeaderDisplaySettingsRoute(
             }
         },
         pinnedContent = {
-            val labels = if (!showArticleCategories || !categoryPreferences.enabled) emptyList() else when (sample) {
-                HeaderPreviewSample.TEXT_POST, HeaderPreviewSample.LINK_PREVIEW -> listOf("Programming")
-                else -> listOf("Science", "Math")
+            val preferredTag = when (sample) {
+                HeaderPreviewSample.TEXT_POST, HeaderPreviewSample.LINK_PREVIEW -> "software"
+                else -> "science"
             }
-            CompositionLocalProvider(LocalCommentStoryCategories provides ArticleCategoryLabelPresentation(labels)) {
+            val labels = if (showArticleCategories) categoryPreferences.previewTags()
+                .sortedByDescending { it.id == preferredTag }.take(minOf(2, categoryPreferences.maxLabels)).map { it.name }
+            else emptyList()
+            CompositionLocalProvider(
+                LocalCommentStoryCategories provides ArticleCategoryLabelPresentation(labels),
+                LocalAnimatePostBackground provides true,
+            ) {
                 HeaderDisplayPreview(displaySettings, settings.general.bookmarksEnabled, onBack, sample,
                     onHeaderColorChanged = { headerColor = it },
                     onButtonsOverflowChanged = { overflowButtons = it },
@@ -334,15 +342,26 @@ fun HeaderDisplaySettingsRoute(
                         summary = if (state.pureBlackDarkMode) "Forced to Off in pure black mode" else null,
                         options = CommentsHeaderTint.entries.map { it to it.label },
                         selected = displaySettings.headerTint,
+                        disabledOptions = if (displaySettings.glassHeader) emptySet() else setOf(CommentsHeaderTint.REPEAT_IMAGE),
                         enabled = !state.pureBlackDarkMode,
                         onSelected = repository::setCommentsHeaderTint,
+                    )
+                    SettingsDivider()
+                    NavigationSwitchSettingRow(
+                        title = "Glass header",
+                        icon = Res.drawable.ic_layers,
+                        checked = displaySettings.glassHeader,
+                        switchEnabled = !state.pureBlackDarkMode,
+                        onClick = onSurfaceEffectRequested,
+                        onCheckedChange = { repository.setCommentBoolean(CommentBooleanPreference.GLASS_HEADER, it) },
                     )
                     SettingsDivider()
                     SegmentedSetting(
                         title = "Bottom edge",
                         options = CommentsHeaderEdge.entries.map { it to it.label },
-                        selected = settings.comments.headerEdge,
-                        enabled = displaySettings.tintHeader,
+                        selected = displaySettings.effectiveHeaderEdge ?: settings.comments.headerEdge,
+                        summary = if (displaySettings.glassHeader) "Glass headers use rounded corners" else null,
+                        enabled = displaySettings.tintHeader && !displaySettings.glassHeader,
                         onSelected = repository::setCommentsHeaderEdge,
                     )
                 }
@@ -568,13 +587,15 @@ internal fun HeaderDisplayPreview(
 }
 
 @Composable
-private fun HeaderDisplayPreviewContent(
+internal fun HeaderDisplayPreviewContent(
     settings: CommentDisplaySettings,
     bookmarksEnabled: Boolean,
     sample: HeaderPreviewSample,
     onHeaderColorChanged: (Color) -> Unit,
     onButtonsOverflowChanged: (List<CommentsHeaderButton>) -> Unit,
     contentWindowInsets: WindowInsets,
+    includeStatusBarSpacer: Boolean = true,
+    linkTitle: String = SettingsStoryPreviewModel.title,
 ) {
     val hasPreviewImage = sample == HeaderPreviewSample.LINK_WITH_IMAGE || sample == HeaderPreviewSample.LINK_PREVIEW
     val imageDisplayed = settings.showHeaderPreviewImage && hasPreviewImage
@@ -582,7 +603,7 @@ private fun HeaderDisplayPreviewContent(
     var inspectedImage by remember(sample) { mutableStateOf<Rect?>(null) }
     var imageDismissRequest by remember(sample) { mutableIntStateOf(0) }
     val actions = remember(sample) { HeaderPreviewActions() }
-    val controller = remember(sample) {
+    val controller = remember(sample, linkTitle) {
         CommentsScreenController.create(
             shouldSmoothScroll = { false },
             story = StoryListItemSnapshot(
@@ -592,7 +613,7 @@ private fun HeaderDisplayPreviewContent(
                     title = when (sample) {
                         HeaderPreviewSample.TEXT_POST -> "Ask HN: What have you built just for yourself?"
                         HeaderPreviewSample.LINK_PREVIEW -> "Show HN: A little reading-list app"
-                        else -> SettingsStoryPreviewModel.title
+                        else -> linkTitle
                     },
                     url = when (sample) {
                         HeaderPreviewSample.TEXT_POST -> null
@@ -663,6 +684,7 @@ private fun HeaderDisplayPreviewContent(
         storyPosterTag = "",
         tintBaseColor = tintBase,
         initialTint = tint,
+        surfacePreviewPainter = image.takeIf { hasPreviewImage },
         headerTopPadding = 24.dp,
         bookmarksEnabled = bookmarksEnabled,
         lastRefreshedText = null,
@@ -672,7 +694,7 @@ private fun HeaderDisplayPreviewContent(
         animateSettingsPreview = true,
         contentWindowInsets = contentWindowInsets,
         onButtonsOverflowChanged = onButtonsOverflowChanged,
-        includeStatusBarSpacer = true,
+        includeStatusBarSpacer = includeStatusBarSpacer,
         headerPreviewImageDisplayed = imageDisplayed,
         headerImageInspected = inspectedImage != null,
         faviconPreview = when (sample) {

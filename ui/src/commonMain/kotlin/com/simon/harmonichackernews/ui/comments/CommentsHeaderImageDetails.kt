@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +35,7 @@ import com.simon.harmonichackernews.settings.CommentsHeaderMetaInfo
 import com.simon.harmonichackernews.ui.common.HarmonicLoadingIndicator
 import com.simon.harmonichackernews.ui.content.compactStoryMetric
 import com.simon.harmonichackernews.ui.content.rememberContentTypography
-import com.simon.harmonichackernews.ui.content.storyImageMetricBackground
+import com.simon.harmonichackernews.ui.content.StoryBadgeSurface
 import dev.chrisbanes.haze.HazeState
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -192,31 +191,33 @@ private fun ImageMetric(
             },
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Row(
-            Modifier.then(
-                if (hazeState != null) Modifier.storyImageMetricBackground(hazeState)
-                else Modifier.background(
-                    lerp(headerColor, MaterialTheme.colorScheme.onSurface, 0.07f), RoundedCornerShape(10.dp),
-                )
-            ).heightIn(min = if (compact) 22.dp else if (onImage) 28.dp else 32.dp)
-                .padding(horizontal = if (compact) 4.dp else 8.dp, vertical = if (compact) 2.dp else 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
+        StoryBadgeSurface(
+            shape = if (onImage) RoundedCornerShape(50) else RoundedCornerShape(10.dp),
+            color = if (onImage) MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.60f)
+                else lerp(headerColor, MaterialTheme.colorScheme.onSurface, 0.07f),
+            imageBackdrop = hazeState,
         ) {
-            AnimatedContent(icon to loading,
-                transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
-                label = "image metric state") { (visibleIcon, busy) ->
-                if (busy) HarmonicLoadingIndicator(Modifier.size(14.dp))
-                else Icon(
-                    painterResource(visibleIcon), null, Modifier.size(14.dp),
-                    tint = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                )
+            Row(
+                Modifier.heightIn(min = if (compact) 22.dp else if (onImage) 28.dp else 32.dp)
+                    .padding(horizontal = if (compact) 4.dp else 8.dp, vertical = if (compact) 2.dp else 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AnimatedContent(icon to loading,
+                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
+                    label = "image metric state") { (visibleIcon, busy) ->
+                    if (busy) HarmonicLoadingIndicator(Modifier.size(14.dp))
+                    else Icon(
+                        painterResource(visibleIcon), null, Modifier.size(14.dp),
+                        tint = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Text(compactStoryMetric(count),
+                    color = MaterialTheme.colorScheme.onSurface, fontFamily = typography.family,
+                    fontWeight = FontWeight.Medium, fontSize = if (compact) 11.sp else 12.sp,
+                    lineHeight = if (compact) 14.sp else androidx.compose.ui.unit.TextUnit.Unspecified, style = textStyle,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(compactStoryMetric(count),
-                color = MaterialTheme.colorScheme.onSurface, fontFamily = typography.family,
-                fontWeight = FontWeight.Medium, fontSize = if (compact) 11.sp else 12.sp,
-                lineHeight = if (compact) 14.sp else androidx.compose.ui.unit.TextUnit.Unspecified, style = textStyle,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

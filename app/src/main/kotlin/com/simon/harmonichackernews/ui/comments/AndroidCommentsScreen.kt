@@ -332,6 +332,7 @@ private fun AndroidCommentsHeader(
         storyPosterTagColor = headerPresentation.posterTagColor,
         tintBaseColor = tintBaseColor,
         initialTint = tintPresentation.initialTintArgb,
+        surfaceImageUrl = tintPresentation.previewImageUrl.takeIf { tintPresentation.previewImageAvailable } ?: tintPresentation.faviconUrl,
         headerTopPadding = dimensionResource(R.dimen.comments_header_top_padding),
         bookmarksEnabled = dependencies.userSettings.general.bookmarksEnabled,
         lastRefreshedText = headerPresentation.lastRefreshedText,
