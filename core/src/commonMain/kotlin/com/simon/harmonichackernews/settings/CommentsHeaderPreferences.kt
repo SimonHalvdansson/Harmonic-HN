@@ -22,7 +22,10 @@ enum class CommentsHeaderEdge(val storedValue: String, val label: String) {
 
 enum class CommentsHeaderTint(val storedValue: String, val label: String) {
     OFF("off", "Off"), THEME("theme", "Theme"), IMAGE("image", "Image"), GRADIENT("gradient", "Gradient"),
-    REPEAT_IMAGE("repeat_image", "Repeat image");
+    REPEAT_IMAGE("repeat_image", "Blurred image");
+
+    fun effective(glass: Boolean, previewImage: Boolean): CommentsHeaderTint =
+        if (this == REPEAT_IMAGE && (!glass || !previewImage)) IMAGE else this
 
     val backgroundStyle: PostBackgroundStyle get() = when (this) {
         GRADIENT -> PostBackgroundStyle.Gradient

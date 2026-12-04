@@ -253,7 +253,7 @@ fun HeaderDisplaySettingsRoute(
                         title = "Preview image",
                         options = CommentsHeaderImage.entries.map { it to it.label },
                         selected = CommentsHeaderImage.from(
-                            state.headerPreviewImage && !displaySettings.minimalisticHeader, displaySettings.headerLayout,
+                            displaySettings.showHeaderPreviewImage, displaySettings.headerLayout,
                         ),
                         enabled = state.storyPreviewEnabled && !displaySettings.minimalisticHeader,
                         onSelected = repository::setCommentsHeaderImage,
@@ -341,10 +341,14 @@ fun HeaderDisplaySettingsRoute(
                 SettingsCategory("Background") {
                     SegmentedSetting(
                         title = "Background tint",
-                        summary = if (state.pureBlackDarkMode) "Forced to Off in pure black mode" else null,
+                        summary = when {
+                            state.pureBlackDarkMode -> "Forced to Off in pure black mode"
+                            !displaySettings.showHeaderPreviewImage -> "Blurred image requires a preview image"
+                            else -> null
+                        },
                         options = CommentsHeaderTint.entries.map { it to it.label },
                         selected = displaySettings.headerTint,
-                        disabledOptions = if (displaySettings.glassHeader) emptySet() else setOf(CommentsHeaderTint.REPEAT_IMAGE),
+                        disabledOptions = if (displaySettings.glassHeader && displaySettings.showHeaderPreviewImage) emptySet() else setOf(CommentsHeaderTint.REPEAT_IMAGE),
                         enabled = !state.pureBlackDarkMode,
                         onSelected = repository::setCommentsHeaderTint,
                     )

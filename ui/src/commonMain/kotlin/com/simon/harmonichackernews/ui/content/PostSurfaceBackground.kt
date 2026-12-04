@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.content
 
+import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.settings.PostBackgroundStyle
 
 import androidx.compose.animation.Crossfade
@@ -103,7 +104,7 @@ internal fun StoryRowSurfaceBackground(
             ?: model.previewImageFallback?.let { painterResource(it) }
     } else if (!model.tintFaviconFallback) painterResource(model.faviconFallback) else null
     PostSurfaceBackground(
-        modifier, shape, background, style.glassPosts, style.backgroundStyle.effective(style.glassPosts, style.tintCard),
+        modifier, shape, background, style.glassPosts, style.backgroundStyle.effective(style.glassPosts, style.tintCard, style.previewImageMode != StoryPreviewMode.OFF),
         url, bundled, baseColorArgb, style.paletteTintConfigKey, pageBackground,
         hasStoryImage = previewAvailable,
         tintOpacity = { if (style.dimClickedBackground) dimAlpha else 1f },
@@ -172,7 +173,7 @@ internal fun PostSurfaceBackground(
     val gradientTarget = if (gradient && endColor != null) 1f else 0f
     val imageTarget = if (repeatImage && painter != null) 0.18f else 0f
     val gradientAlpha = if (animate) animateFloatAsState(gradientTarget, motion.defaultEffectsSpec(), label = "Gradient opacity") else null
-    val imageAlpha = if (animate) animateFloatAsState(imageTarget, motion.defaultEffectsSpec(), label = "Repeated image opacity") else null
+    val imageAlpha = if (animate) animateFloatAsState(imageTarget, motion.defaultEffectsSpec(), label = "Blurred image opacity") else null
     val animatedStart = if (animate && startColor != null) animateColorAsState(startColor, motion.defaultEffectsSpec(), label = "Gradient start") else null
     val animatedEnd = if (animate && endColor != null) animateColorAsState(endColor, motion.defaultEffectsSpec(), label = "Gradient end") else null
     val paint = Modifier.drawWithCache {

@@ -94,7 +94,7 @@ internal fun PostHeaderSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(modifier) {
-        val style = settings.headerTint.backgroundStyle.effective(settings.glassHeader)
+        val style = settings.headerTint.backgroundStyle.effective(settings.glassHeader, previewImage = settings.showHeaderPreviewImage)
         if (LocalAnimatePostBackground.current || settings.glassHeader || style == PostBackgroundStyle.Gradient) {
             PostSurfaceBackground(
                 modifier = Modifier.matchParentSize(),

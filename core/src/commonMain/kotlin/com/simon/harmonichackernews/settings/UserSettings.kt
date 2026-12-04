@@ -135,6 +135,7 @@ data class CommentPreferences(
     val peekStoryHeader: Boolean = true,
     val spacing: Int = RowSpacingPreferences.DEFAULT,
 ) {
+    val displaysHeaderPreviewImage: Boolean get() = showHeaderPreviewImage && !minimalisticHeader
     val cardStyle: Boolean
         get() = displayStyle == DisplayStyle.RAISED || displayStyle == DisplayStyle.OUTLINED
     val fontChoice: AppFont

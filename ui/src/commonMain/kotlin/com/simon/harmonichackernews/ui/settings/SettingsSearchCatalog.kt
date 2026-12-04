@@ -83,8 +83,8 @@ internal fun settingsSearchCatalog(
         "Menus" to "dropdown filter overflow glass")
     for (section in listOf(SettingsSection.SurfaceEffect, SettingsSection.PaletteTint)) {
         group(section, "Backgrounds",
-            "Post background" to "solid two color gradient tint repeat story image blurred thumbnail favicon",
-            "Header background" to "solid two color gradient tint repeat story image blurred thumbnail favicon")
+            "Post background" to "solid two color gradient tint blurred story image thumbnail favicon",
+            "Header background" to "solid two color gradient tint blurred story image thumbnail favicon")
     }
     page(SettingsSection.PaletteTint, "image color colour vibrant muted saturation")
     page(SettingsSection.StoriesHeader, "frontpage selector tabs dropdown compact")
@@ -154,7 +154,7 @@ internal fun settingsSearchCatalog(
         "Text size" to "font bigger smaller accessibility zoom",
         "Display style" to "flat filled raised outlined cards borders elevation",
         "Tint" to "palette colors colours images",
-        "Background" to "post solid gradient repeat image palette tint",
+        "Background" to "post solid gradient blurred image palette tint",
         "Glass posts" to "story cards translucent frosted",
         "Compact layout" to "dense small minimal list",
         "Summary" to "preview text description excerpt",

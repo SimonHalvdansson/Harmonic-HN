@@ -161,9 +161,9 @@ internal fun SurfaceSample(
                 val glassHeader = effects.modeFor(GlassSurface.Header) == SurfaceEffectMode.Glass
                 val comments = remember(preview.comments, effects.pureBlackDarkMode, glassHeader) {
                     CommentDisplaySettings.from(
-                        preview.comments.forPureBlackDarkMode(effects.pureBlackDarkMode),
+                        preview.comments.copy(glassHeader = glassHeader).forPureBlackDarkMode(effects.pureBlackDarkMode),
                         showInvert = false, isTablet = false, hasAccountDetails = false, canProvideSummary = false,
-                    ).copy(glassHeader = glassHeader)
+                    )
                 }
                 when (surface) {
                     GlassSurface.Posts -> SurfaceStorySample(preview)
@@ -251,7 +251,11 @@ private fun SurfaceStorySample(preview: SurfacePreviewState) {
     val style = remember(preview.story, preview.effects.pureBlackDarkMode, glass) {
         StoryDisplaySettings.from(preview.story.forPureBlackDarkMode(preview.effects.pureBlackDarkMode))
             .toStoryRowStyle(StoryRowStyleContext(sample.points, sample.commentCount, false))
-            .copy(previewImageMode = StoryPreviewMode.MEDIUM, showPreviewText = false, glassPosts = glass)
+            .copy(
+                previewImageMode = if (preview.story.previewImageMode == StoryPreviewMode.OFF) StoryPreviewMode.OFF else StoryPreviewMode.MEDIUM,
+                showPreviewText = false,
+                glassPosts = glass,
+            )
     }
     val model = remember(art, style.paletteTintConfigKey, base, preview.sampleTag) {
         sample.copy(

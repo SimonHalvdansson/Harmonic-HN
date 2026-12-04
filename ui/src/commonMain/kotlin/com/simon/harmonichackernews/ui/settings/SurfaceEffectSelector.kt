@@ -3,6 +3,7 @@ package com.simon.harmonichackernews.ui.settings
 import androidx.compose.runtime.Composable
 import com.simon.harmonichackernews.settings.AppSettings
 import com.simon.harmonichackernews.settings.PostBackgroundStyle
+import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
 
 internal val SurfaceEffectMode.displayLabel: String
@@ -29,11 +30,13 @@ internal fun BackgroundStyleSettings(
         BackgroundStyleSetting(
             "Post background", settings.story.backgroundStyle, settings.story.glassPosts,
             settings.pureBlackDarkMode, onPostSelected, tint = settings.story.tintCardsFromImages,
+            previewImage = settings.story.previewImageMode != StoryPreviewMode.OFF,
         )
         SettingsDivider()
         BackgroundStyleSetting(
             "Header background", settings.comments.headerTint.backgroundStyle, settings.comments.glassHeader,
             settings.pureBlackDarkMode, onHeaderSelected,
+            previewImage = settings.comments.displaysHeaderPreviewImage,
         )
         headerPreview?.invoke()
     }
@@ -47,21 +50,19 @@ internal fun BackgroundStyleSetting(
     pureBlack: Boolean,
     onSelected: (PostBackgroundStyle) -> Unit,
     tint: Boolean = true,
+    previewImage: Boolean,
 ) {
     SegmentedSetting(
         title = title,
         summary = when {
             pureBlack -> "Solid in pure black mode"
-            !glass && style == PostBackgroundStyle.RepeatImage -> "Uses solid until glass is on"
-            !glass -> "Repeat image requires glass"
+            !previewImage -> "Blurred image requires a preview image"
+            !glass -> "Blurred image requires glass"
             else -> null
         },
         options = PostBackgroundStyle.entries.map { it to it.label },
-        selected = when {
-            pureBlack || (style == PostBackgroundStyle.Gradient && !tint) -> PostBackgroundStyle.Solid
-            else -> style
-        },
-        disabledOptions = if (glass) emptySet() else setOf(PostBackgroundStyle.RepeatImage),
+        selected = if (pureBlack) PostBackgroundStyle.Solid else style.effective(glass, tint, previewImage),
+        disabledOptions = if (glass && previewImage) emptySet() else setOf(PostBackgroundStyle.RepeatImage),
         optionWeights = mapOf(PostBackgroundStyle.RepeatImage to 1.2f),
         enabled = !pureBlack,
         onSelected = onSelected,
