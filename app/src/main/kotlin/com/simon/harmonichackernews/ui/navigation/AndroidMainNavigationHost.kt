@@ -487,7 +487,6 @@ private fun MainNavigation(
         scenePlan, gesture, gesture?.enterModifier ?: Modifier, gesture?.exitModifier ?: Modifier,
     )
     HarmonicAppRoot(
-        userProfileVisible = navigationSnapshot.userRequest != null,
         plan = scenePlan,
         commentsSwipeBackEnabled = commentsSwipeBackEnabled,
         canStartCommentsSwipeBack = {

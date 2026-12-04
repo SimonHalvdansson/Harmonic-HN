@@ -514,7 +514,6 @@ private fun IosAppContent(
     var lastGestureSource by remember { mutableStateOf<MainNavigationSurfaceKey?>(null) }
     SideEffect { if (preview != null) lastGestureSource = preview.source }
     HarmonicAppRoot(
-        userProfileVisible = navigation.userRequest != null,
         plan = plan,
         preview = preview,
         completedPredictiveBack = if (completedBackTarget != IosBackVisualTarget.None) {

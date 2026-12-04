@@ -45,7 +45,6 @@ import com.simon.harmonichackernews.ui.common.HarmonicLoadingIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import com.simon.harmonichackernews.ui.common.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
@@ -223,8 +222,7 @@ fun AiModelSelectorDialog(
         }
     }
 
-    ModalBottomSheet(
-        scrimColor = com.simon.harmonichackernews.ui.common.DialogScrimColor,
+    SettingsModalBottomSheet(
         onDismissRequest = { dismissWithAnimation() },
         sheetState = sheetState,
         dragHandle = {

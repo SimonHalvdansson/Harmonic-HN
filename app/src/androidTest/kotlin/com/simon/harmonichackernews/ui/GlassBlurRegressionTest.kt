@@ -43,6 +43,8 @@ import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
+import com.simon.harmonichackernews.ui.common.AppDialogBackdropHost
+import com.simon.harmonichackernews.ui.stories.CacheStoriesDialog
 import com.simon.harmonichackernews.ui.common.HazeGlassAppearance
 import com.simon.harmonichackernews.ui.common.HazeHost
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
@@ -55,6 +57,7 @@ import com.simon.harmonichackernews.ui.content.StoryMetricPill
 import com.simon.harmonichackernews.ui.content.StoryRow
 import com.simon.harmonichackernews.ui.content.StoryRowStyle
 import com.simon.harmonichackernews.ui.content.rememberContentTypography
+import com.simon.harmonichackernews.ui.settings.SettingsResetButton
 import com.simon.harmonichackernews.ui.settings.SettingsAlertDialog
 import com.simon.harmonichackernews.ui.settings.SettingsNavigationShell
 import com.simon.harmonichackernews.ui.settings.SettingsNavigationStore
@@ -116,6 +119,73 @@ class GlassBlurRegressionTest {
             val right = glass[3 * glass.width / 4, glass.height / 2]
             left.red > left.blue + 0.1f && right.blue > right.red + 0.1f
         }
+    }
+
+    @Test fun cacheStoriesUsesTheAppBackdropForBlurAndGlass() {
+        val mode = mutableStateOf(SurfaceEffectMode.Solid)
+        compose.setContent {
+            val palette = HarmonicThemeCatalog.resolve("light", false)
+            HarmonicTheme(palette.colorScheme, palette.dark) {
+                CompositionLocalProvider(LocalHazePreferences provides SurfaceEffectPreferences(mode = mode.value)) {
+                    AppDialogBackdropHost {
+                        Canvas(Modifier.fillMaxSize()) {
+                            drawRect(Color.Red)
+                            drawRect(Color.Blue, Offset(size.width / 2, 0f), Size(size.width / 2, size.height))
+                        }
+                        CacheStoriesDialog(initialStoryCount = 20, availableStoryCount = 30,
+                            integratedWebView = true, onDismiss = {}, onConfirm = { _, _ -> })
+                    }
+                }
+            }
+        }
+        val dialog = compose.onNodeWithTag("settings-dialog-animated-content")
+        fun backdropContrast(): Float {
+            val pixels = dialog.captureToImage().toPixelMap()
+            // Sample the empty top padding, clear of the corners and title.
+            val left = pixels[pixels.width / 4, pixels.height / 24]
+            val right = pixels[3 * pixels.width / 4, pixels.height / 24]
+            return (left.red - right.red + right.blue - left.blue) / 2
+        }
+        assertEquals(0f, backdropContrast(), 0.01f)
+        for (effect in listOf(SurfaceEffectMode.Frosted, SurfaceEffectMode.Glass)) {
+            compose.runOnIdle { mode.value = effect }
+            compose.waitUntil(5_000) { backdropContrast() > 0.05f }
+        }
+        compose.runOnIdle { mode.value = SurfaceEffectMode.Solid }
+        compose.waitUntil(5_000) { backdropContrast() < 0.01f }
+    }
+
+    @Test fun resetButtonInterpolatesMaterialWhenBaseEffectChanges() {
+        val mode = mutableStateOf(SurfaceEffectMode.Solid)
+        compose.setContent {
+            val palette = HarmonicThemeCatalog.resolve("light", false)
+            HarmonicTheme(palette.colorScheme, palette.dark) {
+                CompositionLocalProvider(LocalHazePreferences provides SurfaceEffectPreferences(mode.value)) {
+                    HazeHost {
+                        val backdrop = currentSharedHazeState()
+                        Box(Modifier.size(240.dp, 180.dp).testTag("reset scene")) {
+                            Canvas(Modifier.fillMaxSize().sharedHazeSource(backdrop)) {
+                                drawRect(Color.Red)
+                                drawRect(Color.Blue, Offset(size.width / 2, 0f), Size(size.width / 2, size.height))
+                            }
+                            SettingsResetButton("Reset surface effects", backdrop, {}, {})
+                        }
+                    }
+                }
+            }
+        }
+        val scene = compose.onNodeWithTag("reset scene")
+        fun pixels() = scene.captureToImage().asAndroidBitmap()
+        val solid = pixels()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { mode.value = SurfaceEffectMode.Glass }
+        compose.mainClock.advanceTimeBy(64)
+        val during = pixels()
+        compose.mainClock.advanceTimeBy(1_000)
+        val glass = pixels()
+        assertFalse(solid.sameAs(glass))
+        assertFalse(solid.sameAs(during))
+        assertFalse(glass.sameAs(during))
     }
 
     @Test fun mediumStoryWithoutImageUsesButtonsMaterialForMetricsAndCategories() {

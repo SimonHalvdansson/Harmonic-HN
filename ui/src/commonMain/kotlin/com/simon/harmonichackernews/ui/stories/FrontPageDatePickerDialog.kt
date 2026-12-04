@@ -8,9 +8,13 @@ package com.simon.harmonichackernews.ui.stories
 
 import com.simon.harmonichackernews.resources.*
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.ui.graphics.Color
+import com.simon.harmonichackernews.ui.settings.SettingsAlertDialog
 import androidx.compose.material3.Text
 import com.simon.harmonichackernews.ui.common.TextButton
 import androidx.compose.material3.SelectableDates
@@ -41,7 +45,10 @@ internal fun FrontPageDatePickerDialog(
         initialSelectedDateMillis = request.initialDay,
         selectableDates = selectableDates,
     )
-    DatePickerDialog(
+    SettingsAlertDialog(
+        edgeToEdgeContent = true,
+        scrollableContent = true,
+        text = { FrontPageDatePickerContent(state) },
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
@@ -56,9 +63,7 @@ internal fun FrontPageDatePickerDialog(
                 Text("Cancel")
             }
         },
-    ) {
-        FrontPageDatePickerContent(state = state)
-    }
+    )
 }
 
 @Composable
@@ -67,6 +72,8 @@ private fun FrontPageDatePickerContent(
 ) {
     DatePicker(
         state = state,
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
         title = {
             Text(
                 text = "Select front page day",

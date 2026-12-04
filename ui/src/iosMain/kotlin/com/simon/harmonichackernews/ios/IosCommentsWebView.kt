@@ -99,7 +99,7 @@ import com.simon.harmonichackernews.resources.ic_error
 import com.simon.harmonichackernews.resources.ic_refresh
 import com.simon.harmonichackernews.resources.ic_open_in_browser
 import org.jetbrains.compose.resources.painterResource
-import androidx.compose.material3.AlertDialog
+import com.simon.harmonichackernews.ui.settings.SettingsAlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
@@ -762,7 +762,7 @@ internal fun IosCommentsScaffold(
     val dialog = webView.dialog
     if (dialog != null && controller.sheetSlideOffset < 0.5f) {
         var input by remember(dialog) { mutableStateOf(dialog.defaultText) }
-        AlertDialog(
+        SettingsAlertDialog(
             properties = com.simon.harmonichackernews.ui.common.platformDialogProperties(true, true, true),
             onDismissRequest = { webView.finishDialog(null) },
             title = { Text(dialog.origin) },

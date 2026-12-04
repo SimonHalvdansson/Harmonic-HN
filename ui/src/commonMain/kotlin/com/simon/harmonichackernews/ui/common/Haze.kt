@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.common
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeSourceSelection
+import com.simon.harmonichackernews.settings.GlassPreset
 import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
@@ -44,12 +46,27 @@ internal enum class HazeGlassAppearance {
     Dialog,
 }
 
+private val LocalAppDialogBackdrop = compositionLocalOf<HazeState?> { null }
+
+/** Haze records the app only while a dialog requests a backdrop outside its screen-local host. */
+@Composable
+internal fun AppDialogBackdropHost(content: @Composable () -> Unit) {
+    val backdrop = rememberHazeState()
+    CompositionLocalProvider(LocalAppDialogBackdrop provides backdrop) {
+        Box(Modifier.sharedHazeSource(backdrop), propagateMinConstraints = true) { content() }
+    }
+}
+
+@Composable
+internal fun currentDialogBackdrop(): HazeState? = currentSharedHazeState() ?: LocalAppDialogBackdrop.current
+
 /** The selected surface material also follows the dialog's container transform. */
 @Composable
 internal fun Modifier.sharedHazeDialogBackground(
     surfaceColor: Color,
     shape: RoundedCornerShape,
     revealProgress: Float = 1f,
+    sourceSelection: HazeSourceSelection = HazeSourceSelection.Behind,
 ): Modifier {
     val hazeState = currentSharedHazeState()
     val preferences = LocalHazePreferences.current
@@ -77,6 +94,7 @@ internal fun Modifier.sharedHazeDialogBackground(
                 blurRadius = 16.dp,
                 glassAppearance = HazeGlassAppearance.Dialog,
                 effectAlpha = progress,
+                sourceSelection = sourceSelection,
             )
     } else {
         clip(shape).background(surfaceColor)
@@ -118,21 +136,39 @@ internal fun Modifier.sharedHazeBackground(
         HazeGlassAppearance.FloatingButton -> GlassSurface.FloatingButtons
         HazeGlassAppearance.Subtle -> GlassSurface.Buttons
     }
-    val mode = preferences.modeFor(surface)
+    return surfaceMaterialBackground(
+        preferences.modeFor(surface), preferences.glass.preset(surface), hazeState, surfaceColor, shape,
+        blurRadius, effectAlpha, sourceSelection, dialog = surface == GlassSurface.Dialogs,
+    )
+}
+
+/** Paint on a background-only layer when the surface supplies its own backdrop. */
+@Composable
+internal fun Modifier.surfaceMaterialBackground(
+    mode: SurfaceEffectMode,
+    preset: GlassPreset,
+    hazeState: HazeState?,
+    surfaceColor: Color,
+    shape: RoundedCornerShape,
+    blurRadius: Dp = 12.dp,
+    effectAlpha: Float = 1f,
+    sourceSelection: HazeSourceSelection = HazeSourceSelection.Behind,
+    dialog: Boolean = false,
+): Modifier {
     return clip(shape).then(if (mode == SurfaceEffectMode.Solid) {
         Modifier.background(surfaceColor.copy(alpha = 1f))
     } else if (hazeState == null) {
         Modifier.background(surfaceColor)
     } else if (mode == SurfaceEffectMode.Glass) {
         Modifier.presetGlass(
-            preset = preferences.glass.preset(surface),
+            preset = preset,
             shape = shape,
             input = HazeInput.Sources(hazeState, selection = sourceSelection),
             surfaceColor = surfaceColor,
             effectAlpha = effectAlpha,
         )
     } else {
-        val frostedColor = if (glassAppearance == HazeGlassAppearance.Dialog) {
+        val frostedColor = if (dialog) {
             surfaceColor.copy(alpha = surfaceColor.alpha * 0.82f)
         } else surfaceColor
         val currentEffectAlpha = rememberUpdatedState(effectAlpha)

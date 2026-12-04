@@ -463,7 +463,6 @@ private fun DesktopAppContent(
         }
     }
     HarmonicAppRoot(
-        userProfileVisible = navigation.userRequest != null,
         plan = mainNavigationScenePlan(navigation, isTwoPane),
         linkPreview = commentsController
             ?.takeIf {

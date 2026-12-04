@@ -17,6 +17,7 @@ import com.simon.harmonichackernews.platform.LocalCalendarDate
 import com.simon.harmonichackernews.summary.LocalSummarySettingsRuntime
 import com.simon.harmonichackernews.resources.BundledHarmonicResources
 import com.simon.harmonichackernews.ui.comments.LocalCommentTranslation
+import com.simon.harmonichackernews.ui.common.AppDialogBackdropHost
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -126,8 +127,9 @@ fun ProvideHarmonicUiDependencies(
         LocalHarmonicUiDependencies provides dependencies,
         LocalCommentTranslation provides dependencies.platform.commentTranslation,
         LocalHazePreferences provides surfaceEffects,
-        content = content,
-    )
+    ) {
+        AppDialogBackdropHost(content)
+    }
 }
 
 /** Installs large shared assets for Compose and native UI hosts that own this environment. */

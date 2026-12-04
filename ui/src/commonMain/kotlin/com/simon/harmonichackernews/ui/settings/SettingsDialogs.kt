@@ -2,7 +2,18 @@ package com.simon.harmonichackernews.ui.settings
 
 import com.simon.harmonichackernews.resources.*
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.dismiss
+import com.simon.harmonichackernews.ui.common.DialogScrimColor
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -49,14 +60,56 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
-import com.simon.harmonichackernews.ui.common.currentSharedHazeState
-import com.simon.harmonichackernews.ui.common.GlassPopupBackground
-import com.simon.harmonichackernews.settings.GlassSurface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.simon.harmonichackernews.ui.common.HazeHost
+import com.simon.harmonichackernews.ui.common.currentDialogBackdrop
+import com.simon.harmonichackernews.ui.common.sharedHazeDialogBackground
+import dev.chrisbanes.haze.HazeSourceSelection
 import com.simon.harmonichackernews.ui.common.PredictiveBackDialog
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 
 /** Retained Settings screens keep their drafts without displaying windows above another screen. */
 val LocalSettingsDialogsVisible = compositionLocalOf { true }
+
+/** Settings sheets have expanded and hidden states. Keep the material attached to the
+ * moving sheet, including its handle and the area behind the navigation bar. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsModalBottomSheet(
+    onDismissRequest: () -> Unit,
+    sheetState: SheetState,
+    contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.modalWindowInsets },
+    dragHandle: @Composable () -> Unit = { BottomSheetDefaults.DragHandle() },
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val backdrop = currentDialogBackdrop()
+    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val scope = rememberCoroutineScope()
+    fun dismissSheet() {
+        scope.launch {
+            sheetState.hide()
+            if (!sheetState.isVisible) onDismissRequest()
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest, sheetState = sheetState, shape = shape,
+        containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = DialogScrimColor, dragHandle = null, contentWindowInsets = { WindowInsets(0) },
+    ) {
+        HazeHost(backdrop) {
+            Column(Modifier.fillMaxWidth().sharedHazeDialogBackground(
+                BottomSheetDefaults.ContainerColor, shape, sourceSelection = HazeSourceSelection.All,
+            ).windowInsetsPadding(contentWindowInsets())) {
+                Box(Modifier.align(Alignment.CenterHorizontally)
+                    .semantics { dismiss { dismissSheet(); true } }
+                    .clickable(onClickLabel = "Close sheet", onClick = ::dismissSheet)) {
+                    dragHandle()
+                }
+                content()
+            }
+        }
+    }
+}
 
 @Composable
 fun SettingsAlertDialog(
@@ -78,6 +131,7 @@ fun SettingsAlertDialog(
 ) {
     if (!LocalSettingsDialogsVisible.current) return
     val dialogMaxWidth = settingsDialogMaxWidth()
+    val backdrop = currentDialogBackdrop()
     SynchronizedSettingsDialogs {
         PredictiveBackDialog(
             onDismissRequest = onDismissRequest,
@@ -87,24 +141,26 @@ fun SettingsAlertDialog(
                 usePlatformDefaultWidth = false,
             ),
         ) {
-            SettingsAlertDialogLayout(
-                onDismissRequest = onDismissRequest,
-                confirmButton = confirmButton,
-                modifier = modifier,
-                neutralButton = neutralButton,
-                dismissButton = dismissButton,
-                title = title,
-                text = text,
-                edgeToEdgeContent = edgeToEdgeContent,
-                showButtons = showButtons,
-                separateDismissButton = separateDismissButton,
-                dismissOnClickOutside = properties.dismissOnClickOutside,
-                scrollableContent = scrollableContent,
-                compactSpacing = compactSpacing,
-                foreground = foreground,
-                containerColor = containerColor,
-                dialogMaxWidth = dialogMaxWidth,
-            )
+            HazeHost(backdrop) {
+                SettingsAlertDialogLayout(
+                    onDismissRequest = onDismissRequest,
+                    confirmButton = confirmButton,
+                    modifier = modifier,
+                    neutralButton = neutralButton,
+                    dismissButton = dismissButton,
+                    title = title,
+                    text = text,
+                    edgeToEdgeContent = edgeToEdgeContent,
+                    showButtons = showButtons,
+                    separateDismissButton = separateDismissButton,
+                    dismissOnClickOutside = properties.dismissOnClickOutside,
+                    scrollableContent = scrollableContent,
+                    compactSpacing = compactSpacing,
+                    foreground = foreground,
+                    containerColor = containerColor,
+                    dialogMaxWidth = dialogMaxWidth,
+                )
+            }
         }
     }
 }
@@ -129,6 +185,7 @@ private fun SettingsAlertDialogLayout(
     foreground: (@Composable BoxScope.() -> Unit)? = null,
     dialogMaxWidth: Dp,
 ) {
+    val shape = RoundedCornerShape(28.dp)
     val contentWindowInsets = synchronizedSettingsDialogInsets()
     val compactScroll = rememberScrollState()
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -173,7 +230,7 @@ private fun SettingsAlertDialogLayout(
                             while (true) awaitPointerEvent()
                         }
                     },
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = shape,
                 color = containerColor,
                 tonalElevation = 6.dp,
                 shadowElevation = 8.dp,
@@ -183,8 +240,9 @@ private fun SettingsAlertDialogLayout(
                         .animateSettingsDialogContentSize(),
                     propagateMinConstraints = true,
                 ) {
-                    GlassPopupBackground(GlassSurface.Dialogs, androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-                        containerColor, currentSharedHazeState())
+                    Spacer(Modifier.matchParentSize().sharedHazeDialogBackground(
+                        containerColor, shape, sourceSelection = HazeSourceSelection.All,
+                    ))
                     Column(
                         Modifier.then(
                             if (compactHeight) Modifier.verticalScroll(compactScroll)

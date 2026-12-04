@@ -1,12 +1,5 @@
 package com.simon.harmonichackernews.ui.navigation
 
-import com.simon.harmonichackernews.settings.GlassSurface
-import com.simon.harmonichackernews.settings.SurfaceEffectMode
-import com.simon.harmonichackernews.ui.common.HazeHost
-import com.simon.harmonichackernews.ui.common.LocalHazePreferences
-import com.simon.harmonichackernews.ui.common.currentSharedHazeState
-import com.simon.harmonichackernews.ui.common.sharedHazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import com.simon.harmonichackernews.ui.common.LocalStatusBarScrollToTopEnabled
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -46,7 +39,6 @@ fun HarmonicAppRoot(
     welcome: @Composable (MainWelcomeRequest) -> Unit,
     foreground: @Composable BoxScope.() -> Unit,
     modifier: Modifier = Modifier,
-    userProfileVisible: Boolean = false,
     preview: MainNavigationBackPreview? = null,
     completedPredictiveBack: Set<MainNavigationSurfaceKey> = emptySet(),
     linkPreview: (@Composable () -> Unit)? = null,
@@ -103,10 +95,6 @@ fun HarmonicAppRoot(
             }
         }
     }
-    // App-level profile dialogs are siblings of the navigation stack, outside screen-local haze hosts.
-    val profileBackdrop = if (userProfileVisible &&
-        LocalHazePreferences.current?.modeFor(GlassSurface.Dialogs) == SurfaceEffectMode.Glass
-    ) rememberHazeState() else null
     val root = plan.surfaces.first()
     Box(modifier.fillMaxSize().commentsSwipeBack(swipe, swipeEnabled, canStartCommentsSwipeBack) {
         completedSwipe = plan.current.key
@@ -114,7 +102,6 @@ fun HarmonicAppRoot(
     }) {
         key(root.key) {
             ActivityNavigationStack(
-                modifier = Modifier.sharedHazeSource(profileBackdrop),
                 entries = plan.surfaces.drop(1),
                 entryKey = { it.key },
                 completedExitKeys = completedPredictiveBack + setOfNotNull(completedSwipe),
@@ -135,6 +122,6 @@ fun HarmonicAppRoot(
             )
         }
         linkPreview?.invoke()
-        HazeHost(profileBackdrop ?: currentSharedHazeState()) { foreground() }
+        foreground()
     }
 }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -39,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import com.simon.harmonichackernews.settings.GlassPreset
 import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
-import com.simon.harmonichackernews.ui.common.DialogScrimColor
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import com.simon.harmonichackernews.ui.theme.pageBackground
 import com.simon.harmonichackernews.resources.Res
@@ -81,7 +79,7 @@ internal fun SurfacePresetSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, scrimColor = DialogScrimColor) {
+    SettingsModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(if (LocalDensity.current.fontScale > 1.4f) 224.dp else 150.dp),
             modifier = Modifier.weight(1f, fill = false).fillMaxWidth().selectableGroup(),
