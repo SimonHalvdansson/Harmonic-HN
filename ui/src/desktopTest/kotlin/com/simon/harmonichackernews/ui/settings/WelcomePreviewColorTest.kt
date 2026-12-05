@@ -57,7 +57,7 @@ class WelcomePreviewColorTest {
                 fun allNodes() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
                 fun sample(): List<Color> = scene.render(time.also { time += 16_666_667L }).use { image ->
                     val pixels = image.toComposeImageBitmap().toPixelMap()
-                    listOf("welcome-story-preview", "welcome-comment-preview").map { tag ->
+                    listOf("welcome-story-preview", "welcome-comment-preview", "welcome-action").map { tag ->
                         val bounds = allNodes().single {
                             it.config.getOrNull(SemanticsProperties.TestTag) == tag
                         }.boundsInRoot
@@ -79,6 +79,34 @@ class WelcomePreviewColorTest {
                 val simple = sample()
                 choose("Expressive")
                 val incoming = List(20) { sample() }
+                fun buttonDistance(a: Color, b: Color) =
+                    kotlin.math.abs(a.red - b.red) + kotlin.math.abs(a.green - b.green) + kotlin.math.abs(a.blue - b.blue)
+                fun assertButtonTransition(from: Color, frames: List<List<Color>>, to: Color) {
+                    val change = buttonDistance(from, to)
+                    assertTrue(change > .05f, "Preset must change the action surface (dark=$dark)")
+                    assertTrue(frames.any {
+                        buttonDistance(it.last(), from) > change * .2f && buttonDistance(it.last(), to) > change * .2f
+                    }, "The action surface must have intermediate frames (dark=$dark)")
+                }
+                assertButtonTransition(expressive.last(), outgoing, simple.last())
+                assertButtonTransition(simple.last(), incoming, expressive.last())
+                choose("Glass")
+                val toGlass = List(36) { sample() }
+                val glass = toGlass.last().last()
+                choose("Expressive")
+                val toExpressive = List(36) { sample() }
+                for ((start, frames) in listOf(expressive.last() to toGlass, glass to toExpressive)) {
+                    val end = frames.last().last()
+                    assertButtonTransition(start, frames, end)
+                    for (frame in frames) {
+                        val color = frame.last()
+                        for (channel in listOf(Color::red, Color::green, Color::blue)) {
+                            val low = minOf(channel(start), channel(end)) - .012f
+                            val high = maxOf(channel(start), channel(end)) + .012f
+                            assertTrue(channel(color) in low..high, "Glass finish flashed outside its endpoints (dark=$dark)")
+                        }
+                    }
+                }
                 for ((frameIndex, frame) in (outgoing + incoming).withIndex()) {
                     for (row in frame.indices) {
                         fun channels(color: Color) = listOf(color.red, color.green, color.blue)

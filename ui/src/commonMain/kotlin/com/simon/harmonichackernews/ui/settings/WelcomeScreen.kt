@@ -3,6 +3,7 @@ package com.simon.harmonichackernews.ui.settings
 import com.simon.harmonichackernews.settings.PostBackgroundStyle
 
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,8 +23,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FabPosition
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -71,11 +74,13 @@ import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.settings.PreviewTintPolicy
 import com.simon.harmonichackernews.settings.StoryPreferences
 import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
+import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import com.simon.harmonichackernews.settings.WelcomePreset
 import com.simon.harmonichackernews.settings.forPureBlackDarkMode
 import com.simon.harmonichackernews.ui.common.HarmonicFilterButton
 import com.simon.harmonichackernews.ui.common.HarmonicFilterButtonColors
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
+import com.simon.harmonichackernews.ui.common.sharedHazeSource
 import com.simon.harmonichackernews.ui.content.CommentRow
 import com.simon.harmonichackernews.ui.content.CommentRowModel
 import com.simon.harmonichackernews.ui.content.CommentRowStyle
@@ -89,6 +94,9 @@ import com.simon.harmonichackernews.ui.theme.AppHeadlineFontFamily
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import com.simon.harmonichackernews.ui.theme.cardBackground
 import kotlin.math.roundToInt
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.rememberHazeState
+import com.simon.harmonichackernews.ui.theme.onFloatingContainer
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -131,101 +139,131 @@ internal fun WelcomeScreenContent(
     launcherIcon: @Composable () -> Unit,
 ) {
     var preset by rememberSaveable(initialPreset) { mutableStateOf(initialPreset) }
-    val welcomeTextStyle = LocalSettingsPlatformStyle.current.textStyle
     val layoutDirection = LocalLayoutDirection.current
 
     val density = LocalDensity.current
     var actionHeight by remember { mutableStateOf(56.dp) }
 
-    Box(Modifier.fillMaxSize()) {
-        WelcomeBackground(entranceTime, Modifier.matchParentSize())
-        Scaffold(
-            modifier = Modifier.fillMaxSize().testTag("welcome-surface"),
-            contentWindowInsets = contentWindowInsets,
-            containerColor = Color.Transparent,
-            floatingActionButtonPosition = FabPosition.Center,
-            floatingActionButton = {
-                ExtendedFloatingActionButton(
-                    onClick = { onApplyPreset(preset) },
-                    modifier = Modifier
-                        .widthIn(min = 180.dp, max = 320.dp)
-                        .onSizeChanged { actionHeight = with(density) { it.height.toDp() } }
-                        .welcomeEntrance(entranceTime, order = 3)
-                        .testTag("welcome-action"),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) {
-                    if (styleChooser) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_check),
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 12.dp).size(24.dp),
+    val hazeState = rememberHazeState()
+    Scaffold(
+        modifier = Modifier.fillMaxSize().testTag("welcome-surface"),
+        contentWindowInsets = contentWindowInsets,
+        containerColor = Color.Transparent,
+        floatingActionButtonPosition = FabPosition.Center,
+        floatingActionButton = {
+            WelcomeActionButton(
+                preset = preset,
+                styleChooser = styleChooser,
+                hazeState = hazeState,
+                onClick = { onApplyPreset(preset) },
+                modifier = Modifier.widthIn(min = 180.dp, max = 320.dp)
+                    .onSizeChanged { actionHeight = with(density) { it.height.toDp() } }
+                    .welcomeEntrance(entranceTime, order = 3),
+            )
+        },
+    ) { insets ->
+        BoxWithConstraints(Modifier.fillMaxSize().sharedHazeSource(hazeState), contentAlignment = Alignment.TopCenter) {
+            WelcomeBackground(entranceTime, Modifier.matchParentSize())
+            val topSpacing = if (maxWidth >= 600.dp) 48.dp else 24.dp
+            LazyColumn(
+                modifier = Modifier.fillMaxSize()
+                    .consumeWindowInsets(insets).testTag("welcome-content"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                contentPadding = PaddingValues(
+                    start = insets.calculateStartPadding(layoutDirection),
+                    end = insets.calculateEndPadding(layoutDirection),
+                    top = insets.calculateTopPadding() + topSpacing,
+                    bottom = insets.calculateBottomPadding() + actionHeight + 40.dp,
+                ),
+            ) {
+                item {
+                    Column(Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                        .testTag("welcome-content-column").padding(horizontal = 16.dp)) {
+                        WelcomeAnimatedHeader(
+                            time = entranceTime,
+                            title = if (styleChooser) "Choose your style" else "Welcome to Harmonic",
+                            subtitle = if (styleChooser) {
+                                "Preview how stories and comments will look."
+                            } else {
+                                "Choose a style to get started."
+                            },
+                            launcherIcon = launcherIcon,
                         )
                     }
-                    Text(
-                        text = if (styleChooser) "Apply" else "Get started",
-                        fontFamily = AppHeadlineFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        style = welcomeTextStyle,
+                }
+                item {
+                    WelcomePreviewArea(
+                        preset = preset,
+                        storyPreferences = storyPreferences,
+                        commentPreferences = commentPreferences,
+                        entranceTime = entranceTime,
                     )
-                    if (!styleChooser) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_arrow_forward),
-                            contentDescription = null,
-                            modifier = Modifier.padding(start = 12.dp).size(24.dp),
-                        )
-                    }
                 }
-            },
-        ) { insets ->
-            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                val topSpacing = if (maxWidth >= 600.dp) 48.dp else 24.dp
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize()
-                        .consumeWindowInsets(insets).testTag("welcome-content"),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    contentPadding = PaddingValues(
-                        start = insets.calculateStartPadding(layoutDirection),
-                        end = insets.calculateEndPadding(layoutDirection),
-                        top = insets.calculateTopPadding() + topSpacing,
-                        bottom = insets.calculateBottomPadding() + actionHeight + 40.dp,
-                    ),
-                ) {
-                    item {
-                        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth()
-                            .testTag("welcome-content-column").padding(horizontal = 16.dp)) {
-                            WelcomeAnimatedHeader(
-                                time = entranceTime,
-                                title = if (styleChooser) "Choose your style" else "Welcome to Harmonic",
-                                subtitle = if (styleChooser) {
-                                    "Preview how stories and comments will look."
-                                } else {
-                                    "Choose a style to get started."
-                                },
-                                launcherIcon = launcherIcon,
-                            )
-                        }
-                    }
-                    item {
-                        WelcomePreviewArea(
-                            preset = preset,
-                            storyPreferences = storyPreferences,
-                            commentPreferences = commentPreferences,
-                            entranceTime = entranceTime,
-                        )
-                    }
-                    item {
-                        WelcomePresetSelector(
-                            preset = preset,
-                            colors = filterButtonColors,
-                            onSelect = { preset = it },
-                            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
-                                .padding(horizontal = 16.dp).padding(top = 16.dp)
-                                .welcomeEntrance(entranceTime, order = 2).testTag("welcome-presets"),
-                        )
-                    }
+                item {
+                    WelcomePresetSelector(
+                        preset = preset,
+                        colors = filterButtonColors,
+                        onSelect = { preset = it },
+                        modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                            .padding(horizontal = 16.dp).padding(top = 16.dp)
+                            .welcomeEntrance(entranceTime, order = 2).testTag("welcome-presets"),
+                    )
+                }
 
-                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WelcomeActionButton(
+    preset: WelcomePreset,
+    styleChooser: Boolean,
+    hazeState: HazeState,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val colors = MaterialTheme.colorScheme
+    val contentColor by animateColorAsState(
+        if (preset.surfaceMode == SurfaceEffectMode.Solid) colors.onPrimary else colors.onFloatingContainer,
+        MaterialTheme.motionScheme.defaultEffectsSpec(), label = "Welcome action content",
+    )
+    AnimatedFloatingButtonSurface(
+        mode = preset.surfaceMode,
+        preset = GlassSurface.FloatingButtons.defaultPreset,
+        hazeState = hazeState,
+        shape = shape,
+        modifier = modifier,
+        solidColor = colors.primary,
+    ) {
+        ExtendedFloatingActionButton(
+            onClick = onClick,
+            modifier = Modifier.testTag("welcome-action"),
+            shape = shape,
+            containerColor = Color.Transparent,
+            contentColor = contentColor,
+            elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+        ) {
+            if (styleChooser) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_check),
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 12.dp).size(24.dp),
+                )
+            }
+            Text(
+                text = if (styleChooser) "Apply" else "Get started",
+                fontFamily = AppHeadlineFontFamily,
+                fontWeight = FontWeight.Bold,
+                style = LocalSettingsPlatformStyle.current.textStyle,
+            )
+            if (!styleChooser) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_arrow_forward),
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 12.dp).size(24.dp),
+                )
             }
         }
     }
