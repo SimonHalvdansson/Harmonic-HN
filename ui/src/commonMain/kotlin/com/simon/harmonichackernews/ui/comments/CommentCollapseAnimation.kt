@@ -20,6 +20,7 @@ internal data class CommentCollapsePlan(
     val rows: List<PortableVisibleComment>,
     val exitingIds: Set<Int> = emptySet(),
     val exitingGroups: List<List<Int>> = emptyList(),
+    val collapseAnchorIndex: Int? = null,
 )
 
 /** Retain only removed rows already on screen, regardless of the full subtree's size. */
@@ -91,8 +92,22 @@ internal data class AnimatedCommentRows(
     val rows: List<PortableVisibleComment>,
     val exitingIds: Set<Int>,
     val exitGeometry: Map<Int, CollapsingCommentRow>,
+    val collapseAnchorIndex: Int?,
     val exitProgress: () -> Float,
 )
+
+/** Keep the newly collapsed header at the reading edge, with its next sibling below it. */
+internal fun collapsedReadingRowIndex(
+    previous: List<PortableVisibleComment>,
+    current: List<PortableVisibleComment>,
+    readingRowId: Int,
+): Int? {
+    if (previous === current) return null
+    val index = current.indexOfFirst { it.comment.id == readingRowId }
+    if (index < 0 || current[index].comment.expanded) return null
+    if (previous.firstOrNull { it.comment.id == readingRowId }?.comment?.expanded != true) return null
+    return index
+}
 
 /** Compare immutable row snapshots without allocating a boxed triple for every comment. */
 internal class CommentTreeStructure(
@@ -123,6 +138,8 @@ internal fun rememberAnimatedCommentRows(
     current: List<PortableVisibleComment>,
     listState: LazyListState,
     enabled: Boolean,
+    collapseParent: Boolean = false,
+    readingTopPx: Int = 0,
 ): AnimatedCommentRows {
     var previous by remember { mutableStateOf(current) }
     // Metadata refreshes must not discard retained children or restart their animation.
@@ -130,8 +147,19 @@ internal fun rememberAnimatedCommentRows(
     val structure = remember(current) {
         CommentTreeStructure(current)
     }
-    val (plan, geometry, plannedCurrent) = remember(structure, enabled) {
-        val heights = listState.layoutInfo.visibleItemsInfo.mapNotNull {
+    val (plan, geometry, plannedCurrent) = remember(structure, enabled, collapseParent, readingTopPx) {
+        val visible = listState.layoutInfo.visibleItemsInfo
+        val clippedRowId = if (collapseParent) visible.firstOrNull {
+            it.offset < readingTopPx && it.offset + it.size > readingTopPx
+        }?.key as? Int else null
+        val anchorIndex = clippedRowId?.let { collapsedReadingRowIndex(previous, current, it) }
+        // Apply the final row sizes and the new anchor together. Retaining an outgoing body
+        // here lets its old, potentially multi-screen scroll offset carry into later comments.
+        if (anchorIndex != null) {
+            val plan = CommentCollapsePlan(current, collapseAnchorIndex = anchorIndex)
+            return@remember Triple(plan, emptyMap(), current)
+        }
+        val heights = visible.mapNotNull {
             (it.key as? Int)?.let { id -> id to it.size }
         }.toMap()
         val plan = if (enabled) commentCollapsePlan(
@@ -155,6 +183,6 @@ internal fun rememberAnimatedCommentRows(
         if (plan.exitingIds.isNotEmpty()) progress.animateTo(0f, contentTween())
     }
     val finished by remember(progress) { derivedStateOf { progress.value == 0f } }
-    return if (finished) AnimatedCommentRows(current, emptySet(), emptyMap()) { 0f }
-    else AnimatedCommentRows(rows, plan.exitingIds, geometry) { progress.value }
+    return if (finished) AnimatedCommentRows(current, emptySet(), emptyMap(), null) { 0f }
+    else AnimatedCommentRows(rows, plan.exitingIds, geometry, plan.collapseAnchorIndex) { progress.value }
 }

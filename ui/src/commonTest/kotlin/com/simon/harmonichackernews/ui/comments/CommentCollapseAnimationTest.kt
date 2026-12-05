@@ -6,6 +6,7 @@ import com.simon.harmonichackernews.presentation.PortableCommentItem
 import com.simon.harmonichackernews.presentation.PortableVisibleComment
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
@@ -14,6 +15,21 @@ class CommentCollapseAnimationTest {
     private fun row(id: Int, depth: Int, expanded: Boolean = true) = PortableVisibleComment(
         id, PortableCommentItem(CommentSnapshot(id), CommentPresentationSnapshot(expanded = expanded, depth = depth)), 0,
     )
+
+    @Test
+    fun collapseKeepsTheClippedRowHeaderAtTheReadingEdge() {
+        val before = listOf(row(1, 0), row(2, 1), row(3, 2), row(4, 1))
+        val after = listOf(before[0], row(2, 1, false), before[3])
+        assertEquals(1, collapsedReadingRowIndex(before, after, 2))
+        assertNull(collapsedReadingRowIndex(before, after, 1))
+        assertNull(collapsedReadingRowIndex(before, after, 3))
+        assertNull(collapsedReadingRowIndex(after, before, 2))
+        assertNull(collapsedReadingRowIndex(after, after.toList(), 2))
+
+        val leaves = listOf(row(5, 0), row(6, 0))
+        assertEquals(0, collapsedReadingRowIndex(leaves, listOf(row(5, 0, false), leaves[1]), 5))
+        assertEquals(1, collapsedReadingRowIndex(leaves, listOf(leaves[0], row(6, 0, false)), 6))
+    }
 
     @Test
     fun collapsingChildrenKeepTheirSpacingAndShrinkAsOneBottomAlignedBlock() {

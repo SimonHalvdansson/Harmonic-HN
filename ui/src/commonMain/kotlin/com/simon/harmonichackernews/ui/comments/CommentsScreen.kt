@@ -245,7 +245,16 @@ fun CommentsScreen(
         hasComments = visibleComments.isNotEmpty(),
         animateComments = animateComments,
     )
-    val animatedRows = rememberAnimatedCommentRows(visibleComments, listState, animateComments)
+    val density = LocalDensity.current
+    val topInsetPx = WindowInsets.statusBars.getTop(density)
+    val navigationTopOffsetPx = topInsetPx + if (reserveUpButtonInset) {
+        with(density) { COMMENTS_UP_BUTTON_NAVIGATION_INSET.roundToPx() }
+    } else {
+        0
+    }
+    val animatedRows = rememberAnimatedCommentRows(
+        visibleComments, listState, animateComments, settings.collapseParent, navigationTopOffsetPx,
+    )
     val translationTarget = translationTarget(settings.translation)
     val mode = settings.translation.mode
     if (translationTarget != null && mode == CommentTranslationMode.Automatic) {
@@ -258,15 +267,8 @@ fun CommentsScreen(
         collectLinks = settings.collectReferenceLinks,
         headerItems = 1,
     )
-    val density = LocalDensity.current
-    val topInsetPx = WindowInsets.statusBars.getTop(density)
     val peekHeader = remember(listState, controller.story.id, topInsetPx, density) {
         CommentsPeekHeaderState(listState, topInsetPx, with(density) { 8.dp.toPx() })
-    }
-    val navigationTopOffsetPx = topInsetPx + if (reserveUpButtonInset) {
-        with(density) { COMMENTS_UP_BUTTON_NAVIGATION_INSET.roundToPx() }
-    } else {
-        0
     }
     val statusBarInset = with(density) { topInsetPx.toDp() }
     val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -286,6 +288,15 @@ fun CommentsScreen(
         commentTextSize = itemStyle.textSize,
     )
     val resumedAt = rememberTimeOnResume()
+
+    val collapseAnchorIndex = animatedRows.collapseAnchorIndex
+    LaunchedEffect(collapseAnchorIndex) {
+        if (collapseAnchorIndex != null) {
+            peekHeader.dismissForNavigation(toHeader = false)
+            // The story header occupies the first lazy-list item.
+            listState.requestScrollToItem(collapseAnchorIndex + 1, -navigationTopOffsetPx)
+        }
+    }
 
     LaunchedEffect(listState, visibleComments, animatedRows.exitingIds, peekHeader) {
         snapshotFlow {
@@ -530,7 +541,7 @@ fun CommentsScreen(
                     headerAction = if (key != null) {
                         { TranslationButton(key, controller.translations) }
                     } else null,
-                    style = itemStyle,
+                    style = if (index == collapseAnchorIndex) itemStyle.copy(animateChanges = false) else itemStyle,
                     typography = rowTypography,
                     age = remember(item.comment.time, resumedAt) {
                         ItemTimeFormatter.formatNow(item.comment.time)
@@ -575,7 +586,7 @@ fun CommentsScreen(
                         // Otherwise follow animated header/body bounds directly without a second
                         // spring making rows lag behind the header when cached threads reopen.
                         .then(if (animateComments) Modifier.animateItem(
-                            placementSpec = if (animateCommentPlacement && animatedRows.exitingIds.isEmpty()) {
+                            placementSpec = if (animateCommentPlacement && animatedRows.exitingIds.isEmpty() && collapseAnchorIndex == null) {
                                 contentTween()
                             } else {
                                 null
