@@ -12,7 +12,8 @@ data class StoryCategoryAvailability(val canEnable: Boolean = true, val reason: 
 
 @Composable
 internal fun ArticleCategoryNavigationSetting(onClick: () -> Unit) {
-    val repository = LocalHarmonicUiDependencies.current.articleCategorySettings
+    val app = LocalHarmonicUiDependencies.current
+    val repository = app.articleCategorySettings
     val preferences = repository.updates.collectAsStateWithLifecycle(initialValue = repository.snapshot()).value
     val availability = storyCategoryAvailability()
     NavigationSwitchSettingRow(
@@ -20,6 +21,7 @@ internal fun ArticleCategoryNavigationSetting(onClick: () -> Unit) {
         summary = availability.reason ?: "Tag stories using embeddings",
         icon = Res.drawable.ic_label,
         checked = preferences.enabled && availability.canEnable,
+        enabled = app.articleCategories.isIncluded,
         switchEnabled = availability.canEnable,
         onClick = onClick,
         onCheckedChange = repository::setEnabled,
@@ -29,6 +31,7 @@ internal fun ArticleCategoryNavigationSetting(onClick: () -> Unit) {
 @Composable
 fun storyCategoryAvailability(): StoryCategoryAvailability {
     val app = LocalHarmonicUiDependencies.current
+    if (!app.articleCategories.isIncluded) return StoryCategoryAvailability(false, "Unavailable in this build")
     val preferences = app.articleCategorySettings.updates.collectAsStateWithLifecycle(initialValue = app.articleCategorySettings.snapshot()).value
     val native = app.articleCategories.state.collectAsStateWithLifecycle().value.native
     val models = app.localModels

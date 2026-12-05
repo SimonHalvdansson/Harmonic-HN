@@ -4,6 +4,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.app.DesktopHarmonicAppBootstrap
@@ -20,6 +21,32 @@ import javax.swing.SwingUtilities
 import kotlin.test.*
 
 class ArticleEmbeddingProviderSettingsTest {
+    @Test fun buildWithoutEmbeddingProvidersDisablesCategoryNavigationAndSwitch() = SwingUtilities.invokeAndWait {
+        val bootstrap = DesktopHarmonicAppBootstrap.inMemory("ArticleCategoryNavigation")
+        try {
+            bootstrap.app.articleCategorySettings.setEnabled(true)
+            val scene = ImageComposeScene(420, 100) {
+                val palette = HarmonicThemeCatalog.scheme("dynamic", false)
+                HarmonicTheme(palette.colorScheme, false) {
+                    CompositionLocalProvider(LocalHarmonicUiDependencies provides HarmonicUiDependencies(bootstrap.app, bootstrap.scene)) {
+                        ArticleCategoryNavigationSetting { fail("Disabled row opened category settings") }
+                    }
+                }
+            }
+            try {
+                scene.render(0L).close()
+                fun descendants(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::descendants)
+                val nodes = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
+                val row = nodes.single { it.config.getOrNull(SemanticsProperties.Role) == Role.Button }
+                assertTrue(row.config[SemanticsProperties.Text].any { it.text == "Unavailable in this build" })
+                assertTrue(row.config.contains(SemanticsProperties.Disabled))
+                val toggle = nodes.single { it.config.getOrNull(SemanticsProperties.Role) == Role.Switch }
+                assertTrue(toggle.config.contains(SemanticsProperties.Disabled))
+                assertEquals(ToggleableState.Off, toggle.config[SemanticsProperties.ToggleableState])
+            } finally { scene.close() }
+        } finally { bootstrap.close() }
+    }
+
     private data class Preview(
         val name: String, val native: NativeEmbeddingProgress,
         val preferSystem: Boolean = true, val downloaded: Boolean = false,

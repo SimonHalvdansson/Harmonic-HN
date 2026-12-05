@@ -111,7 +111,9 @@ class ArticleCategoryRuntime(
         if (preferSystemEmbeddings && native?.state?.value?.model != null) native.state.value.spaceKey else null
     private val mutableState = MutableStateFlow(ArticleCategoryRuntimeState(native = NativeEmbeddingProgress(checked = native == null)))
     val state = mutableState.asStateFlow()
-    val supported: Boolean get() = usingNative || (engine != null && models?.isIncluded == true)
+    private val includesEmbeddingGemma: Boolean get() = engine != null && models?.isIncluded == true
+    val isIncluded: Boolean get() = native != null || includesEmbeddingGemma
+    val supported: Boolean get() = usingNative || includesEmbeddingGemma
     val modelReady: Boolean get() = usingNative || models?.let { service ->
         val model = LocalModelCatalog.embeddingModel
         supported && service.isSupported(model) && service.isDownloaded(model) && service.isRuntimeInstalled(model.runtime)
