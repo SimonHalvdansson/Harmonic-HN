@@ -79,13 +79,13 @@ class AiModelDefaultsUseCaseTest {
     private class DeferredCatalog : AiModelCatalogRepository {
         val requests = mutableListOf<String>()
         val result = CompletableDeferred<List<AiModel>>()
-        override suspend fun fetchModels(provider: AiSummaryProviders.Provider, sort: AiModelCatalogSort): List<AiModel> {
-            requests += provider.id
+        override suspend fun fetchModels(provider: AiSummaryProviders.Provider?, sort: AiModelCatalogSort): List<AiModel> {
+            requests += requireNotNull(provider).id
             return result.await()
         }
-        override suspend fun resolveModel(provider: AiSummaryProviders.Provider, enteredModelId: String?): AiModel =
+        override suspend fun resolveModel(provider: AiSummaryProviders.Provider?, enteredModelId: String?): AiModel =
             error("Not used")
-        override suspend fun fetchUptimeLastDay(provider: AiSummaryProviders.Provider, openRouterModelId: String): Double? =
+        override suspend fun fetchUptimeLastDay(provider: AiSummaryProviders.Provider?, openRouterModelId: String): Double? =
             error("Not used")
     }
 }

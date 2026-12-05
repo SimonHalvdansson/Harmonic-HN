@@ -20,6 +20,43 @@ import kotlin.test.assertFalse
 @OptIn(ExperimentalCoroutinesApi::class)
 class CloudSummaryRequestTest {
     @Test
+    fun customEndpointUsesTheBareModelIdFromTheCatalogAndFromOlderSettings() = runTest {
+        val catalogId = "deepseek/deepseek-v4-pro"
+        val customUrl = "https://api.deepseek.com/v1"
+        val sentModels = mutableListOf<String>()
+        val transport = HttpClient(MockEngine { request ->
+            if (request.url.host == "openrouter.ai") {
+                respond("""{"data":[{"id":"$catalogId"}]}""")
+            } else {
+                assertEquals("$customUrl/chat/completions", request.url.toString())
+                val body = (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+                sentModels += Json.parseToJsonElement(body).jsonObject.getValue("model").jsonPrimitive.content
+                respond("""{"choices":[{"message":{"content":"Summary"}}]}""")
+            }
+        })
+        try {
+            val client = KtorHttpClient(transport)
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val catalog = KtorAiModelCatalogRepository(client, dispatcher)
+            val routerModel = catalog.fetchModels(AiSummaryProviders.defaultProvider, AiModelCatalogSort.POPULAR).single()
+            val provider = AiSummaryProviders.getProviderForBaseUrl(customUrl)
+            val customModel = catalog.fetchModels(provider, AiModelCatalogSort.POPULAR).single()
+            assertEquals(catalogId, routerModel.requestId)
+            assertEquals(catalogId, customModel.openRouterId)
+            assertEquals("deepseek-v4-pro", customModel.requestId)
+            assertEquals(customModel, catalog.resolveModel(provider, customModel.requestId))
+            assertEquals(customModel, catalog.resolveModel(provider, catalogId))
+            val summaries = KtorCloudSummaryRepository(client, "test", dispatcher)
+            for (id in listOf(customModel.requestId, catalogId)) {
+                summaries.summarize(CloudSummaryConfig(customUrl, "fixture", id, streamResponses = false), "Article").toList()
+            }
+            assertEquals(listOf("deepseek-v4-pro", "deepseek-v4-pro"), sentModels)
+        } finally {
+            transport.close()
+        }
+    }
+
+    @Test
     fun invalidKeysProduceReadableErrorsForEveryProviderInBothModes() = runTest {
         // Response shapes observed from real requests with the deliberately invalid key 234673.
         val cases = listOf(

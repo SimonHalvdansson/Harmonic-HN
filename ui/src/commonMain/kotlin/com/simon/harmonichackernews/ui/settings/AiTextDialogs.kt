@@ -222,7 +222,7 @@ fun AiSummaryBaseUrlDialog(
                     fontSize = 14.sp,
                 )
                 LazyRow(
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(presets, key = { it.id }, contentType = { "provider-preset" }) { provider ->

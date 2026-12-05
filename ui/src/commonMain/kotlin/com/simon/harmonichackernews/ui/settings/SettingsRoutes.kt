@@ -184,7 +184,7 @@ fun AiSummarySettingsRoute(
             mode = persistedSettings.mode,
             baseUrl = persistedSettings.baseUrl,
             apiKeyPreview = persistedSettings.apiKeyPreview,
-            model = persistedSettings.model,
+            model = persistedSettings.requestModel,
             systemPrompt = persistedSettings.systemPrompt,
             discussionSystemPrompt = persistedSettings.discussionSystemPrompt,
             streamResponses = persistedSettings.streamResponses,

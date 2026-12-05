@@ -42,9 +42,9 @@ object AiSummaryProviders {
     )
 
     val PROVIDERS: List<Provider> = listOf(
+        defaultProvider,
         OPENAI,
         ANTHROPIC,
-        defaultProvider,
         GOOGLE
     )
 
@@ -59,34 +59,28 @@ object AiSummaryProviders {
 
         PROVIDERS.firstOrNull { normalizeUrl(it.baseUrl) == normalizedUrl }?.let { return it }
 
-        val lowerUrl = normalizedUrl.lowercase()
-        return when {
-            "api.openai.com" in lowerUrl -> OPENAI
-            "api.anthropic.com" in lowerUrl -> ANTHROPIC
-            "openrouter.ai" in lowerUrl -> defaultProvider
-            "generativelanguage.googleapis.com" in lowerUrl -> GOOGLE
-            else -> null
+        val host = normalizedUrl.toNetworkUrlOrNull()?.host?.lowercase() ?: return null
+        return when (host) {
+            "api.openai.com" -> OPENAI
+            "api.anthropic.com" -> ANTHROPIC
+            "openrouter.ai" -> defaultProvider
+            "generativelanguage.googleapis.com" -> GOOGLE
+            else -> if (host.endsWith(".openrouter.ai")) defaultProvider else null
         }
     }
 
-    fun getModelForRequest(baseUrl: String?, model: String?): String {
-        val provider = getProviderForBaseUrl(baseUrl)
-        val requestModel = model.orEmpty().trim { it <= ' ' }
-        if (provider == null || PROVIDER_OPENROUTER == provider.id) {
-            return requestModel
-        }
-        return toProviderModelId(provider, requestModel)
-    }
+    fun getModelForRequest(baseUrl: String?, model: String?): String =
+        toProviderModelId(getProviderForBaseUrl(baseUrl), model)
 
-    fun toProviderModelId(provider: Provider, openRouterModelId: String?): String {
+    fun toProviderModelId(provider: Provider?, openRouterModelId: String?): String {
         var modelId = openRouterModelId.orEmpty().trim { it <= ' ' }
-        if (PROVIDER_OPENROUTER == provider.id || provider.catalogAuthor == null) {
-            return modelId
-        }
+        if (provider == defaultProvider) return modelId
 
-        val prefix = provider.catalogAuthor + "/"
-        if (modelId.startsWith(prefix)) {
-            modelId = modelId.substring(prefix.length)
+        if (provider == null) {
+            // Custom endpoints use the model portion of an OpenRouter author/model ID.
+            if (modelId.count { it == '/' } == 1) modelId = modelId.substringAfter('/')
+        } else {
+            modelId = modelId.removePrefix("${provider.catalogAuthor}/")
         }
 
         // OpenRouter routing variants are not part of direct-provider model IDs. Match only
@@ -99,17 +93,15 @@ object AiSummaryProviders {
         }
         // Anthropic's own IDs are fully dash-delimited ("claude-haiku-5-5"), whereas OpenRouter
         // uses dots in version numbers ("claude-haiku-5.5").
-        if (PROVIDER_ANTHROPIC == provider.id) {
+        if (provider == ANTHROPIC) {
             modelId = modelId.replace('.', '-')
         }
         return modelId
     }
 
-    fun toOpenRouterModelId(provider: Provider, providerModelId: String?): String {
+    fun toOpenRouterModelId(provider: Provider?, providerModelId: String?): String {
         val modelId = providerModelId.orEmpty().trim { it <= ' ' }
-        if (modelId.isEmpty() || PROVIDER_OPENROUTER == provider.id
-            || provider.catalogAuthor == null || modelId.contains("/")
-        ) {
+        if (modelId.isEmpty() || provider?.catalogAuthor == null || modelId.contains("/")) {
             return modelId
         }
         if (PROVIDER_ANTHROPIC == provider.id) {

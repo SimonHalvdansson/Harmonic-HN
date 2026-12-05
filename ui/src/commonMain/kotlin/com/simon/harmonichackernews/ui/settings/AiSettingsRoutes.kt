@@ -74,7 +74,6 @@ fun AiModelSelectorRoute(
     val app = LocalHarmonicUiDependencies.current
     val repository = app.aiSummarySettings
     val provider = AiSummaryProviders.getProviderForBaseUrl(repository.snapshot().baseUrl)
-        ?: AiSummaryProviders.defaultProvider
     AiModelSelectorDialog(
         initialModel = repository.modelForPicker(),
         provider = provider,

@@ -69,6 +69,8 @@ data class AiSummarySettingsSnapshot(
     val showAdditionalInfo: Boolean,
     val credentialsLoaded: Boolean = true,
 ) {
+    val requestModel: String get() = AiSummaryProviders.getModelForRequest(baseUrl, model)
+
     val cloudConfigurationComplete: Boolean
         get() = baseUrl.isNotBlank() && apiKey.isNotBlank() && model.isNotBlank() &&
             systemPrompt.isNotBlank()
@@ -266,18 +268,13 @@ class AiSummarySettingsRepository(
         )
     }
 
-    fun modelForPicker(): String {
-        val current = snapshot()
-        return AiSummaryProviders.getModelForRequest(current.baseUrl, current.model)
-    }
+    fun modelForPicker(): String = snapshot().requestModel
 
     fun setModelForCurrentProvider(openRouterModelId: String) {
         val current = snapshot()
-        val provider = AiSummaryProviders.getProviderForBaseUrl(current.baseUrl)
-            ?: AiSummaryProviders.defaultProvider
         store.putString(
             AiSummaryPreferenceKeys.MODEL,
-            AiSummaryProviders.toProviderModelId(provider, openRouterModelId),
+            AiSummaryProviders.getModelForRequest(current.baseUrl, openRouterModelId),
         )
     }
 

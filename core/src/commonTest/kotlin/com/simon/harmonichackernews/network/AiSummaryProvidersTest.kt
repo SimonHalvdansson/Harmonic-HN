@@ -5,6 +5,17 @@ import kotlin.test.assertEquals
 
 class AiSummaryProvidersTest {
     @Test
+    fun customEndpointsUseDirectModelIdsAndOpenRouterKeepsTheCatalogId() {
+        val customUrl = "https://api.deepseek.com/v1"
+        val catalogId = "deepseek/deepseek-v4-pro"
+        for (id in listOf(catalogId, "$catalogId:free", "deepseek-v4-pro")) {
+            assertEquals("deepseek-v4-pro", AiSummaryProviders.getModelForRequest(customUrl, id))
+        }
+        assertEquals(catalogId, AiSummaryProviders.getModelForRequest(AiSummaryProviders.defaultBaseUrl, catalogId))
+        assertEquals("deepseek-v4-pro", AiSummaryProviders.getModelForRequest("https://proxy.example/openrouter.ai", catalogId))
+    }
+
+    @Test
     fun anthropicModelIdsAreFullyDashDelimited() {
         assertEquals(
             "claude-haiku-5-5",

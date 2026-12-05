@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui
 
+import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
@@ -8,8 +9,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import com.simon.harmonichackernews.network.AiModel
 import com.simon.harmonichackernews.network.AiModelCatalogRepository
 import com.simon.harmonichackernews.network.AiModelCatalogSort
@@ -111,16 +115,40 @@ class AiDialogStateTest {
                 )
             }
         }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("ai-model-catalog").fetchSemanticsNodes().size == 1 }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Fixture model 0").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("ai-model-input").performTextReplacement("fixture/unsaved-model")
         compose.onNodeWithTag("ai-model-filter-Free").performScrollTo().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("ai-model-catalog").fetchSemanticsNodes().size == 1 }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Fixture model 0").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("ai-model-catalog").performScrollToIndex(10)
         restoration.emulateSavedInstanceStateRestore()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("ai-model-catalog").fetchSemanticsNodes().size == 1 }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Fixture model 10").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("ai-model-input").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("fixture/unsaved-model")))
         compose.onNodeWithTag("ai-model-filter-Free").assertIsSelected()
-        compose.onNodeWithText("Fixture model 10").assertExists()
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
+    fun modelFieldKeepsFocusAndAcceptsInputWithTheKeyboardOpen() {
+        var saved: String? = null
+        compose.setContent {
+            Theme {
+                AiModelSelectorDialog(
+                    initialModel = "", provider = null, catalogRepository = FixtureModels,
+                    onSave = { saved = it }, onDismiss = {}, providerIcon = {},
+                )
+            }
+        }
+        val field = compose.onNodeWithTag("ai-model-input")
+        field.performTouchInput { click() }
+        compose.waitUntil(5_000) {
+            WindowInspector.getGlobalWindowViews().any { view ->
+                view.hasWindowFocus() && ViewCompat.getRootWindowInsets(view)
+                    ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            }
+        }
+        field.assertIsFocused().performTextInput("deepseek-v4-pro")
+        field.performImeAction()
+        compose.waitUntil(5_000) { saved == "deepseek-v4-pro" }
     }
 
     @Test
@@ -148,13 +176,13 @@ class AiDialogStateTest {
         val models = List(30) { index ->
             AiModel("fixture/model-$index", "fixture/model-$index", "Fixture model $index", 0, 0.0, 0.0, 8192)
         }
-        override suspend fun fetchModels(provider: AiSummaryProviders.Provider, sort: AiModelCatalogSort): List<AiModel> {
+        override suspend fun fetchModels(provider: AiSummaryProviders.Provider?, sort: AiModelCatalogSort): List<AiModel> {
             delay(25)
             return models
         }
-        override suspend fun resolveModel(provider: AiSummaryProviders.Provider, enteredModelId: String?) =
+        override suspend fun resolveModel(provider: AiSummaryProviders.Provider?, enteredModelId: String?) =
             models.firstOrNull { it.requestId == enteredModelId } ?: models.first().copy(requestId = enteredModelId.orEmpty())
-        override suspend fun fetchUptimeLastDay(provider: AiSummaryProviders.Provider, openRouterModelId: String) = 99.9
+        override suspend fun fetchUptimeLastDay(provider: AiSummaryProviders.Provider?, openRouterModelId: String) = 99.9
     }
 
     @Composable

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -27,14 +26,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -105,15 +103,15 @@ private sealed interface AiModelPriceState {
 @Composable
 fun AiModelSelectorDialog(
     initialModel: String,
-    provider: AiSummaryProviders.Provider,
+    provider: AiSummaryProviders.Provider?,
     catalogRepository: AiModelCatalogRepository,
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,
     providerIcon: @Composable (providerSlug: String) -> Unit,
 ) {
-    var modelInput by rememberSaveable(provider.id, initialModel) { mutableStateOf(initialModel) }
-    var modelError by rememberSaveable(provider.id) { mutableStateOf<String?>(null) }
-    var filterName by rememberSaveable(provider.id) { mutableStateOf(AiModelFilter.Popular.name) }
+    var modelInput by rememberSaveable(provider?.id, initialModel) { mutableStateOf(initialModel) }
+    var modelError by rememberSaveable(provider?.id) { mutableStateOf<String?>(null) }
+    var filterName by rememberSaveable(provider?.id) { mutableStateOf(AiModelFilter.Popular.name) }
     val filter = AiModelFilter.entries.firstOrNull { it.name == filterName } ?: AiModelFilter.Popular
     val popularList = rememberLazyListState()
     val freeList = rememberLazyListState()
@@ -196,7 +194,7 @@ fun AiModelSelectorDialog(
         }
     }
 
-    LaunchedEffect(provider.id, modelInput) {
+    LaunchedEffect(provider?.id, modelInput) {
         val requestedModel = modelInput.trim()
         if (requestedModel.isEmpty()) {
             priceState = AiModelPriceState.Empty
@@ -246,11 +244,14 @@ fun AiModelSelectorDialog(
             var headerHeight by remember { mutableIntStateOf(0) }
             var footerHeight by remember { mutableIntStateOf(with(density) { 77.dp.roundToPx() }) }
             val screenHeight = LocalWindowInfo.current.containerSize.height
-            val availableHeight = with(density) { maxHeight.roundToPx() }
-            val scrollWholePage = headerHeight + footerHeight > availableHeight - screenHeight * 0.25f
-            val currentHeader by rememberUpdatedState<@Composable () -> Unit>({
-                Column(Modifier.fillMaxWidth().wrapContentHeight(unbounded = true)
-                    .onSizeChanged { headerHeight = it.height }.testTag("ai-model-picker-header")) {
+            val catalogHeight = with(density) {
+                (maxHeight - headerHeight.toDp() - footerHeight.toDp())
+                    .coerceAtLeast(screenHeight.toDp() * 0.25f)
+            }
+            // Keep the editor attached while IME insets resize the sheet. The outer column
+            // scrolls once the header, minimum catalog viewport and actions no longer fit.
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("ai-model-picker-body")) {
+                Column(Modifier.fillMaxWidth().onSizeChanged { headerHeight = it.height }.testTag("ai-model-picker-header")) {
                     Text(
                         text = stringResource(Res.string.ai_model_choose_title),
                         modifier = Modifier.padding(start = 24.dp, top = 18.dp, end = 24.dp),
@@ -340,49 +341,12 @@ fun AiModelSelectorDialog(
                             )
                         }
                     }
-
                 }
-            })
-
-            val header = remember { movableContentOf { currentHeader() } }
-            val currentFooter by rememberUpdatedState<@Composable () -> Unit>({
-                Column(Modifier.onSizeChanged { footerHeight = it.height }) {
-
-                    HorizontalDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SettingsDialogTextButton(
-                            onClick = { dismissWithAnimation() },
-                            enabled = !dismissing,
-                            modifier = Modifier.height(56.dp).widthIn(min = 94.dp),
-                        ) {
-                            Text(stringResource(Res.string.ai_model_cancel))
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Button(
-                            onClick = { saveAndDismiss() },
-                            enabled = !dismissing,
-                            modifier = Modifier.height(56.dp).widthIn(min = 123.dp),
-                        ) {
-                            Text(stringResource(Res.string.ai_model_save))
-                        }
-                    }
-                }
-            })
-            val footer = remember { movableContentOf { currentFooter() } }
-            Column(Modifier.fillMaxWidth().fillMaxHeight().testTag("ai-model-picker-body")) {
-                if (!scrollWholePage) header()
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f)
-                        .testTag(if (scrollWholePage) "ai-model-whole-page" else "ai-model-catalog"),
-                    state = catalogListState,
+                    modifier = Modifier.fillMaxWidth().height(catalogHeight).testTag("ai-model-catalog"),
+                    // A one-row loading placeholder would clamp a restored catalog position to zero.
+                    state = if (catalogState is AiModelCatalogState.Loaded) catalogListState else rememberLazyListState(),
                 ) {
-                    if (scrollWholePage) item(key = "header") { header() }
                     when (val state = catalogState) {
                         AiModelCatalogState.Loading -> item(key = "loading") {
                             Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -415,10 +379,33 @@ fun AiModelSelectorDialog(
                             }
                         }
                     }
-                    if (scrollWholePage) item(key = "footer") { footer() }
                 }
-                if (!scrollWholePage) footer()
-
+                Column(Modifier.onSizeChanged { footerHeight = it.height }) {
+                    HorizontalDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SettingsDialogTextButton(
+                            onClick = { dismissWithAnimation() },
+                            enabled = !dismissing,
+                            modifier = Modifier.height(56.dp).widthIn(min = 94.dp),
+                        ) {
+                            Text(stringResource(Res.string.ai_model_cancel))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = { saveAndDismiss() },
+                            enabled = !dismissing,
+                            modifier = Modifier.height(56.dp).widthIn(min = 123.dp),
+                        ) {
+                            Text(stringResource(Res.string.ai_model_save))
+                        }
+                    }
+                }
             }
         }
     }
@@ -487,17 +474,17 @@ private fun AiModelPrice(state: AiModelPriceState) {
 @Composable
 private fun AiModelRow(
     model: AiModel,
-    provider: AiSummaryProviders.Provider,
+    provider: AiSummaryProviders.Provider?,
     catalogRepository: AiModelCatalogRepository,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
     providerIcon: @Composable (String) -> Unit,
 ) {
-    var uptimeLastDay by remember(provider.id, model.openRouterId) {
+    var uptimeLastDay by remember(provider?.id, model.openRouterId) {
         mutableStateOf<Double?>(null)
     }
-    LaunchedEffect(provider.id, model.openRouterId) {
+    LaunchedEffect(provider?.id, model.openRouterId) {
         uptimeLastDay = try {
             catalogRepository.fetchUptimeLastDay(provider, model.openRouterId)
         } catch (error: CancellationException) {

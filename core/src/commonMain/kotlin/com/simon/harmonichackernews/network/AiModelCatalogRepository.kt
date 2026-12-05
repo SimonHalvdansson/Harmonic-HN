@@ -67,17 +67,17 @@ data class AiModel(
 
 interface AiModelCatalogRepository {
     suspend fun fetchModels(
-        provider: AiSummaryProviders.Provider,
+        provider: AiSummaryProviders.Provider?,
         sort: AiModelCatalogSort,
     ): List<AiModel>
 
     suspend fun resolveModel(
-        provider: AiSummaryProviders.Provider,
+        provider: AiSummaryProviders.Provider?,
         enteredModelId: String?,
     ): AiModel
 
     suspend fun fetchUptimeLastDay(
-        provider: AiSummaryProviders.Provider,
+        provider: AiSummaryProviders.Provider?,
         openRouterModelId: String,
     ): Double?
 }
@@ -86,22 +86,22 @@ class KtorAiModelCatalogRepository(
     private val client: KtorHttpClient,
     private val requestDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : AiModelCatalogRepository {
-    private val cache = mutableMapOf<String, List<AiModel>>()
+    private val cache = mutableMapOf<Pair<String?, AiModelCatalogSort>, List<AiModel>>()
     private val uptimeCache = mutableMapOf<String, Double?>()
     private val cacheMutex = Mutex()
 
     override suspend fun fetchModels(
-        provider: AiSummaryProviders.Provider,
+        provider: AiSummaryProviders.Provider?,
         sort: AiModelCatalogSort,
     ): List<AiModel> = withContext(requestDispatcher) {
-        val cacheKey = "${provider.id}:${sort.apiValue}"
+        val cacheKey = provider?.id to sort
         cacheMutex.withLock { cache[cacheKey] }?.let { return@withContext it }
 
         val url = MODELS_URL.toNetworkUrl().newBuilder()
             .addQueryParameter("output_modalities", "text")
             .addQueryParameter("sort", sort.apiValue)
             .apply {
-                provider.catalogProvider?.let { addQueryParameter("providers", it) }
+                provider?.catalogProvider?.let { addQueryParameter("providers", it) }
             }
             .build()
         val body = requestBody(HttpRequest.Builder().url(url).get().build()) { code ->
@@ -122,18 +122,28 @@ class KtorAiModelCatalogRepository(
     }
 
     override suspend fun resolveModel(
-        provider: AiSummaryProviders.Provider,
+        provider: AiSummaryProviders.Provider?,
         enteredModelId: String?,
     ): AiModel = withContext(requestDispatcher) {
         val openRouterId = AiSummaryProviders.toOpenRouterModelId(provider, enteredModelId)
         if (
-            provider.catalogAuthor != null &&
+            provider?.catalogAuthor != null &&
             '/' in openRouterId &&
             !openRouterId.startsWith("${provider.catalogAuthor}/")
         ) {
             throw AiModelCatalogException("That OpenRouter ID belongs to a different provider")
         }
-        findCachedModel(openRouterId)?.let { return@withContext it }
+        cacheMutex.withLock {
+            cache.asSequence()
+                .filter { it.key.first == provider?.id }
+                .flatMap { it.value.asSequence() }
+                .firstOrNull { it.openRouterId == openRouterId || it.requestId == openRouterId }
+        }?.let { return@withContext it }
+        if (provider == null && '/' !in openRouterId) {
+            return@withContext fetchModels(null, AiModelCatalogSort.POPULAR)
+                .firstOrNull { it.requestId == openRouterId }
+                ?: throw AiModelCatalogException("Price not found on OpenRouter")
+        }
 
         val author = openRouterId.substringBefore('/', "")
         val modelName = openRouterId.substringAfter('/', "")
@@ -155,10 +165,10 @@ class KtorAiModelCatalogRepository(
     }
 
     override suspend fun fetchUptimeLastDay(
-        provider: AiSummaryProviders.Provider,
+        provider: AiSummaryProviders.Provider?,
         openRouterModelId: String,
     ): Double? = withContext(requestDispatcher) {
-        val cacheKey = "${provider.id}:$openRouterModelId"
+        val cacheKey = "${provider?.id}:$openRouterModelId"
         cacheMutex.withLock {
             if (uptimeCache.containsKey(cacheKey)) return@withContext uptimeCache[cacheKey]
         }
@@ -184,7 +194,7 @@ class KtorAiModelCatalogRepository(
             val samples = endpoints.mapNotNull { element ->
                 val endpoint = element as? JsonObject ?: return@mapNotNull null
                 if (
-                    provider.catalogProvider != null &&
+                    provider?.catalogProvider != null &&
                     endpoint.string("provider_name") != provider.catalogProvider
                 ) {
                     return@mapNotNull null
@@ -227,14 +237,14 @@ class KtorAiModelCatalogRepository(
 
     private fun parseModels(
         data: JsonArray,
-        provider: AiSummaryProviders.Provider,
+        provider: AiSummaryProviders.Provider?,
     ): List<AiModel> {
         val uniqueModels = linkedMapOf<String, AiModel>()
         data.forEach { element ->
             val item = element as? JsonObject ?: return@forEach
             val model = parseModel(item, provider)
             if (
-                provider.catalogAuthor != null &&
+                provider?.catalogAuthor != null &&
                 !model.openRouterId.startsWith("${provider.catalogAuthor}/")
             ) {
                 return@forEach
@@ -246,7 +256,7 @@ class KtorAiModelCatalogRepository(
 
     private fun parseModel(
         item: JsonObject,
-        provider: AiSummaryProviders.Provider,
+        provider: AiSummaryProviders.Provider?,
     ): AiModel {
         val openRouterId = item.string("id").orEmpty()
         val requestId = AiSummaryProviders.toProviderModelId(provider, openRouterId)
@@ -260,10 +270,6 @@ class KtorAiModelCatalogRepository(
             outputPrice = pricing.price("completion"),
             contextLength = item.long("context_length"),
         )
-    }
-
-    private suspend fun findCachedModel(openRouterId: String): AiModel? = cacheMutex.withLock {
-        cache.values.asSequence().flatten().firstOrNull { it.openRouterId == openRouterId }
     }
 
     private companion object {
