@@ -6,27 +6,27 @@ import kotlin.test.assertTrue
 
 class CommentsHeaderStatusTest {
     @Test
-    fun uncachedInitialLoadShowsLoading() {
+    fun initialLoadShowsLoadingOnceTheQuickCacheReadWindowEnds() {
         assertTrue(
             shouldShowCommentsHeaderLoading(
                 loadingFailed = false,
                 pullToRefreshInProgress = false,
                 headerRefreshInProgress = false,
                 commentsLoaded = false,
-                initialThreadCached = false,
+                awaitingQuickCacheRead = false,
             ),
         )
     }
 
     @Test
-    fun cachedInitialLoadAndBackgroundRefreshesDoNotShowLoading() {
+    fun quickCacheReadsAndBackgroundRefreshesDoNotShowLoading() {
         assertFalse(
             shouldShowCommentsHeaderLoading(
                 loadingFailed = false,
                 pullToRefreshInProgress = false,
                 headerRefreshInProgress = false,
                 commentsLoaded = false,
-                initialThreadCached = true,
+                awaitingQuickCacheRead = true,
             ),
         )
         assertFalse(
@@ -35,7 +35,7 @@ class CommentsHeaderStatusTest {
                 pullToRefreshInProgress = false,
                 headerRefreshInProgress = false,
                 commentsLoaded = true,
-                initialThreadCached = false,
+                awaitingQuickCacheRead = false,
             ),
         )
     }
@@ -48,7 +48,7 @@ class CommentsHeaderStatusTest {
                 pullToRefreshInProgress = false,
                 headerRefreshInProgress = true,
                 commentsLoaded = true,
-                initialThreadCached = true,
+                awaitingQuickCacheRead = true,
             ),
         )
     }
@@ -61,7 +61,7 @@ class CommentsHeaderStatusTest {
                 pullToRefreshInProgress = true,
                 headerRefreshInProgress = false,
                 commentsLoaded = true,
-                initialThreadCached = false,
+                awaitingQuickCacheRead = false,
             ),
         )
     }

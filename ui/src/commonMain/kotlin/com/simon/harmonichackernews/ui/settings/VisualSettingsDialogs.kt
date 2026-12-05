@@ -85,24 +85,25 @@ fun CommentsProviderDialog(
         onDismissRequest = onDismiss,
         title = { SettingsDialogTitle("Comments provider") },
         edgeToEdgeContent = true,
+        compactSpacing = true,
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp)
+                    .padding(top = 8.dp)
                     .selectableGroup(),
             ) {
                 providers.forEach { provider ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 76.dp)
+                            .defaultMinSize(minHeight = 56.dp)
                             .selectable(
                                 selected = provider == selected,
                                 role = Role.RadioButton,
                                 onClick = { onProviderSelected(provider) },
                             )
-                            .padding(horizontal = 24.dp, vertical = 8.dp),
+                            .padding(horizontal = 24.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ProviderBrandMark(provider)

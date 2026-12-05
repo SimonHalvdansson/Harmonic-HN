@@ -64,6 +64,50 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class CommentsPresenterTest {
     @Test
+    fun algoliaCacheRemainsReadableWhileOfficialCommentsLoad() = runTest {
+        val response = """{"id":42,"title":"Cached","children":[{"id":7,"parent_id":42,"author":"alice","text":"Saved reply"}]}"""
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val parser = AlgoliaCommentsParser(parsingDispatcher = dispatcher)
+        val prepared = parser.prepare(response, listOf(7))
+        for (offline in listOf(false, true)) {
+            val liveStory = CompletableDeferred<Story?>()
+            val official = object : HackerNewsRepository by UnusedHackerNewsRepository {
+                override suspend fun getStory(id: Int): Story? = liveStory.await()
+                override suspend fun getComment(id: Int) = Comment().also {
+                    it.id = id
+                    it.parent = 42
+                    it.by = "alice"
+                    it.text = "Live reply"
+                }
+            }
+            val presenter = CommentsPresenter(
+                backgroundScope, CommentsSessionState(),
+                CommentThreadRepository(FakeAlgoliaRepository("{}"), official, parser),
+                UnusedPollOptions, savedItemActions(), UnusedVotingService,
+            )
+            presenter.dispatch(CommentsAction.LoadThread(
+                story = Story("Cached", 42, true, false), useAlgolia = false, filteredUsers = emptySet(),
+                sorting = "Default", collapseTopLevel = false, previousResponse = response,
+                restoreScrollFromCache = true, loadPreparedThread = { if (offline) null else prepared },
+            ))
+            runCurrent()
+            assertEquals(listOf(7), presenter.state.value.thread.visibleComments.map { it.comment.id })
+            assertEquals(CommentThreadCacheStatus.PROVISIONAL, presenter.state.value.cacheStatus)
+            assertTrue(presenter.state.value.loadingOfficialBranches)
+
+            if (offline) liveStory.completeExceptionally(IllegalStateException("Offline"))
+            else liveStory.complete(Story("Live", 42, true, false).apply { kids = intArrayOf(7, 8) })
+            runCurrent()
+            assertFalse(presenter.state.value.loadingOfficialBranches)
+            assertNull(presenter.state.value.failure)
+            assertEquals(if (offline) CommentThreadCacheStatus.FALLBACK else CommentThreadCacheStatus.NONE,
+                presenter.state.value.cacheStatus)
+            assertEquals(if (offline) listOf(7) else listOf(7, 8),
+                presenter.state.value.thread.visibleComments.map { it.comment.id })
+        }
+    }
+
+    @Test
     fun officialProgressAndTargetedRetryPreserveReaderExpansionAndClearOnNavigation() = runTest {
         val releaseSecond = CompletableDeferred<Unit>()
         var recovered = false

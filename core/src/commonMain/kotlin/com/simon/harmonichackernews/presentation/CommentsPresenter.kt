@@ -752,6 +752,7 @@ class CommentsPresenter(
                     publish(
                         loaded = true,
                         refreshing = false,
+                        loadingOfficialBranches = false,
                         cacheStatus = if (state.value.showingCached) CommentThreadCacheStatus.FALLBACK else CommentThreadCacheStatus.NONE,
                         failure = if (state.value.showingCached && !action.userInitiated && result.noInternet) {
                             null
@@ -967,6 +968,7 @@ class CommentsPresenter(
             },
             refreshing = if (networkCompleted) false else state.value.refreshing,
             failure = null,
+            loadingOfficialBranches = fromCache && !action.useAlgolia,
         )
         mutableEffects.emit(
             CommentsPresenterEffect.ThreadApplied(

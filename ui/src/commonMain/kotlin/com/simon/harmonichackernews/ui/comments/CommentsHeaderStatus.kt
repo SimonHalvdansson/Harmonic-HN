@@ -19,6 +19,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,7 @@ import androidx.compose.material3.IconButton
 import com.simon.harmonichackernews.ui.common.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -59,6 +61,7 @@ import com.simon.harmonichackernews.presentation.CommentsMoreAction
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import org.jetbrains.compose.resources.painterResource
+import kotlinx.coroutines.delay
 
 @Composable
 fun OpFilterBanner(controller: CommentsScreenController) {
@@ -119,18 +122,28 @@ internal fun shouldShowCommentsHeaderLoading(
     pullToRefreshInProgress: Boolean,
     headerRefreshInProgress: Boolean,
     commentsLoaded: Boolean,
-    initialThreadCached: Boolean,
+    awaitingQuickCacheRead: Boolean,
 ): Boolean = !pullToRefreshInProgress &&
-    (headerRefreshInProgress || (!loadingFailed && !commentsLoaded && !initialThreadCached))
+    (headerRefreshInProgress || (!loadingFailed && !commentsLoaded && !awaitingQuickCacheRead))
 
 @Composable
 fun CommentsHeaderStatus(controller: CommentsScreenController, lastRefreshedText: String?) {
+    // A cache index hit usually resolves before the page opens. A slow or unusable entry
+    // still needs loading feedback until either cached or live comments reach the screen.
+    val expectingCache = controller.initialThreadCached && !controller.commentsLoaded
+    var awaitingQuickCacheRead by remember(controller.story.id, expectingCache) { mutableStateOf(expectingCache) }
+    LaunchedEffect(controller.story.id, expectingCache) {
+        if (expectingCache) {
+            delay(250)
+            awaitingQuickCacheRead = false
+        }
+    }
     val showLoading = !controller.refreshButtonInProgress && shouldShowCommentsHeaderLoading(
         loadingFailed = controller.loadingFailed,
         pullToRefreshInProgress = controller.pullToRefreshInProgress,
         headerRefreshInProgress = controller.headerRefreshInProgress,
         commentsLoaded = controller.commentsLoaded,
-        initialThreadCached = controller.initialThreadCached,
+        awaitingQuickCacheRead = awaitingQuickCacheRead,
     )
     val showEmpty = !controller.loadingFailed && controller.commentsLoaded &&
         controller.comments.size <= 1
@@ -160,12 +173,21 @@ fun CommentsHeaderStatus(controller: CommentsScreenController, lastRefreshedText
         label = "comments header status",
     ) { state ->
         when (state) {
-            HeaderStatusState.LoadingBranches -> Text(
-                "Loading more comments…",
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HeaderStatusState.LoadingBranches -> Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!controller.pullToRefreshInProgress && !controller.refreshButtonInProgress) {
+                    HarmonicLoadingIndicator(Modifier.size(20.dp))
+                }
+                Text(
+                    "Loading more comments…",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = AppUiFontFamily,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             HeaderStatusState.MissingBranches -> Column(
                 Modifier.fillMaxWidth().padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

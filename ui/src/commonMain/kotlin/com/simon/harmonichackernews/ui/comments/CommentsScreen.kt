@@ -444,13 +444,13 @@ fun CommentsScreen(
                 .fillMaxSize()
                 .nestedScroll(peekHeader)
                 .background(MaterialTheme.colorScheme.pageBackground)
-                // Hide the provisional position while a saved reading position is applied.
+                // Keep available replies visible while waiting for the saved position's branch.
                 .graphicsLayer {
                     alpha = if (
                         controller.initialScrollRestorationPending &&
                         !controller.loadingFailed &&
                         visibleComments.isNotEmpty() &&
-                        scrollToCommentRequest?.animate != true
+                        scrollToCommentRequest?.animate == false
                     ) 0f else 1f
                 }
                 .then(listModifier),
