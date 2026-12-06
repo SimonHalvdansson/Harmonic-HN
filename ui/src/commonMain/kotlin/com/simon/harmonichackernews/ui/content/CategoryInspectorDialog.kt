@@ -134,6 +134,7 @@ internal fun CategoryInspectorDialog(
             Box(Modifier.semantics { paneTitle = "$name category inspector" }) {
                 TransformOverlay(
                     contentKey = source,
+                    fadeContentAfterExpansion = true,
                     sourceBounds = source.geometry.bounds.takeIf { hasSourceChip },
                     // A renamed/removed chip must never replay the old label on return.
                     sourceContentLayer = source.geometry.layer.takeIf { hasSourceChip && name == originalName },

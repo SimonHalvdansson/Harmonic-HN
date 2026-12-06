@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.ui.common
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -103,6 +104,7 @@ fun TransformOverlay(
     onDismissRequest: () -> Unit,
     onDismissAnimationFinished: () -> Unit,
     onScrimAlphaChanged: (Float) -> Unit = {},
+    fadeContentAfterExpansion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val clipPaths = remember { SharedTransitionDrawCache() }
@@ -178,28 +180,25 @@ fun TransformOverlay(
             onSourceReadyToCover()
             withFrameNanos { }
         }
-        if (dismissRequestVersion > 0) {
-            transformProgress.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(280, easing = FastOutSlowInEasing),
-            )
-            if (!dismissalFinished) {
-                dismissalFinished = true
-                // A dialog has a separate window. Restore the live source and let both
-                // windows draw the final source-sized frame before removing the overlay.
-                // Otherwise WindowManager can briefly expose the still-hidden source row.
-                if (onSourceReadyToReveal != null) {
-                    onSourceReadyToReveal()
-                    withFrameNanos { }
-                    withFrameNanos { }
-                }
-                onDismissAnimationFinished()
-            }
+        val closing = dismissRequestVersion > 0
+        val end = if (closing) 0f else 1f
+        val spec = if (fadeContentAfterExpansion) {
+            val duration = if (closing) 260 else 340
+            tween<Float>((duration * abs(end - transformProgress.value)).roundToInt(), easing = LinearEasing)
         } else {
-            transformProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(280, easing = FastOutSlowInEasing),
-            )
+            tween(280, easing = FastOutSlowInEasing)
+        }
+        transformProgress.animateTo(end, spec)
+        if (closing && !dismissalFinished) {
+            dismissalFinished = true
+            // A dialog has a separate window. Restore the live source and let both
+            // windows draw the final source-sized frame before removing the overlay.
+            if (onSourceReadyToReveal != null) {
+                onSourceReadyToReveal()
+                withFrameNanos { }
+                withFrameNanos { }
+            }
+            onDismissAnimationFinished()
         }
     }
 
@@ -237,8 +236,10 @@ fun TransformOverlay(
         )
         else -> localSource
     }
+    val fade = if (fadeContentAfterExpansion && localSource != null) SurfaceFade(progress) else null
+    val surfaceProgress = fade?.expansion ?: progress
     val container = if (transitionSource != null && localTarget != null) {
-        lerpRect(transitionSource, localTarget, progress)
+        lerpRect(transitionSource, localTarget, surfaceProgress)
     } else {
         localTarget
     }
@@ -253,14 +254,14 @@ fun TransformOverlay(
     val contentAtRest = progress == 1f && predictiveVisualProgress == 0f && verticalSwipeVisualOffset == 0f
     val sourceRadiusPx = with(density) { sourceCornerRadius.toPx() }
     val targetRadiusPx = with(density) { targetCornerRadius.toPx() }
-    val containerRadiusPx = sourceRadiusPx + (targetRadiusPx - sourceRadiusPx) * progress
+    val containerRadiusPx = sourceRadiusPx + (targetRadiusPx - sourceRadiusPx) * surfaceProgress
     val visualRadiusPx = containerRadiusPx * backScale * verticalSwipeScale
     val movingShape = RoundedCornerShape(with(density) { visualRadiusPx.toDp() })
     val inlineSource = sourceAnchorSize != null
     val containerRevealProgress = if (inlineSource) {
         ((progress - 0.16f) / 0.84f).coerceIn(0f, 1f)
     } else {
-        progress
+        surfaceProgress
     }
     val movingColor = lerp(sourceContainerColor, containerColor, containerRevealProgress)
     val movingBorderColor = sourceBorderColor.copy(
@@ -519,7 +520,7 @@ fun TransformOverlay(
                             val current = container
                             scaleX = contentMorphScaleX * backScale * verticalSwipeScale
                             scaleY = contentMorphScaleY * backScale * verticalSwipeScale
-                            translationX = if (target != null && current != null) {
+                            translationX = if (fade == null && target != null && current != null) {
                                 val sharedTranslation = if (scaleContentWithContainer) {
                                     current.center.x - target.center.x
                                 } else {
@@ -529,7 +530,7 @@ fun TransformOverlay(
                             } else {
                                 backTranslationX
                             }
-                            translationY = if (target != null && current != null) {
+                            translationY = if (fade == null && target != null && current != null) {
                                 val sharedTranslation = if (scaleContentWithContainer) {
                                     current.center.y - target.center.y
                                 } else {
@@ -541,6 +542,7 @@ fun TransformOverlay(
                             }
                             alpha = when {
                                 !targetReady -> 0f
+                                fade != null -> fade.contentAlpha
                                 sourceBounds == null -> progress
                                 preserveContentAspectRatio -> 1f
                                 sourceSnapshotRequired ->
@@ -583,7 +585,7 @@ fun TransformOverlay(
         }
 
         sourceSnapshot?.let { snapshot ->
-            val snapshotAlpha = ((0.62f - progress) / 0.62f).coerceIn(0f, 1f)
+            val snapshotAlpha = fade?.sourceAlpha ?: ((0.62f - progress) / 0.62f).coerceIn(0f, 1f)
             if (snapshotAlpha > 0f && visualContainer != null) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     clipPath(roundedRectPath(visualContainer, visualRadiusPx, path = clipPaths.image)) {
@@ -621,6 +623,17 @@ fun TransformOverlay(
         }
         }
     }
+}
+
+/** A reversible timeline keeps the dialog content stationary and hidden until the surface settles. */
+internal class SurfaceFade(progress: Float) {
+    private val expandedAt = 0.65f
+    val expansion = phase(progress, 0f, expandedAt)
+    val sourceAlpha = 1f - phase(progress, 0f, 0.26f)
+    val contentAlpha = phase(progress, expandedAt, 1f)
+
+    private fun phase(progress: Float, start: Float, end: Float): Float =
+        FastOutSlowInEasing.transform(((progress - start) / (end - start)).coerceIn(0f, 1f))
 }
 
 /** Records a source composable without changing its live rendering. */
