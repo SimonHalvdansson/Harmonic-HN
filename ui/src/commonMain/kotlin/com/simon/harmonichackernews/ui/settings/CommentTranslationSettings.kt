@@ -2,17 +2,21 @@ package com.simon.harmonichackernews.ui.settings
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simon.harmonichackernews.resources.Res
+import com.simon.harmonichackernews.resources.ic_info
 import com.simon.harmonichackernews.resources.ic_translate
 import com.simon.harmonichackernews.resources.ic_visibility
 import kotlinx.coroutines.delay
@@ -37,6 +41,8 @@ import com.simon.harmonichackernews.ui.common.PlatformDialogDimHost
 import com.simon.harmonichackernews.ui.common.PlatformDisableDialogWindowAnimations
 import com.simon.harmonichackernews.ui.common.PlatformDialogBackgroundDimAmount
 import com.simon.harmonichackernews.ui.common.platformDialogProperties
+import com.simon.harmonichackernews.ui.common.TextButton
+import org.jetbrains.compose.resources.painterResource
 import kotlin.time.Clock
 
 @Composable
@@ -106,8 +112,12 @@ fun CommentTranslationSettingsRoute(repository: AppSettingsRepository, onBack: (
                 else "Comments are translated on this device. iOS may ask you to download a language."
                 Text(explanation,
                     style = MaterialTheme.typography.bodySmall)
-                if (service.requiresGoogleAttribution) TextButton(onClick = { showDisclaimer = true }, contentPadding = PaddingValues(vertical = 4.dp)) {
-                    Text("Translation disclaimer", style = MaterialTheme.typography.labelMedium)
+                if (service.requiresGoogleAttribution) {
+                    TextButton(onClick = { showDisclaimer = true }) {
+                        Icon(painterResource(Res.drawable.ic_info), null, Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text("Translation disclaimer")
+                    }
                 }
             }
         }
