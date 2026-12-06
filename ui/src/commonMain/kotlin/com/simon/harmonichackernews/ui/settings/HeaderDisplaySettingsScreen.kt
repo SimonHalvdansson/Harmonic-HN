@@ -69,6 +69,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simon.harmonichackernews.adapters.CommentDisplaySettings
+import com.simon.harmonichackernews.data.CommentPresentationSnapshot
+import com.simon.harmonichackernews.data.CommentSnapshot
 import com.simon.harmonichackernews.data.StoryPresentationSnapshot
 import com.simon.harmonichackernews.data.StorySnapshot
 import com.simon.harmonichackernews.data.RepoInfo
@@ -648,13 +650,23 @@ internal fun HeaderDisplayPreviewContent(
                     ) else null,
                 ),
             ),
-            // A ready preview has no comment-loading or empty-thread status beneath the header.
-            initialThreadCached = true,
             showWebsite = false,
             accountUser = null,
             savedItemState = actions,
             listener = actions,
-        ).also { it.updateContent(it.screenState.copy(integratedWebView = true)) }
+        ).also { controller ->
+            // A loaded thread contains its header row followed by replies, even though
+            // this preview only renders the header.
+            val comments = listOf(
+                PortableCommentItem(CommentSnapshot(id = controller.story.id), CommentPresentationSnapshot()),
+                PortableCommentItem(CommentSnapshot(id = -2, parentId = controller.story.id), CommentPresentationSnapshot()),
+            )
+            controller.updateContent(controller.screenState.copy(
+                integratedWebView = true,
+                commentsLoaded = true,
+                comments = comments,
+            ))
+        }
     }
     LaunchedEffect(actions.refreshVersion) {
         if (actions.refreshVersion > 0) {

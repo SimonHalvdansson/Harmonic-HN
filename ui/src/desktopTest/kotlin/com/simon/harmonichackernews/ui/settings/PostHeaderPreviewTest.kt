@@ -58,7 +58,10 @@ import com.simon.harmonichackernews.ui.comments.CommentsHazeHost
 import com.simon.harmonichackernews.ui.comments.commentsHazeSource
 import dev.chrisbanes.haze.HazeState
 import com.simon.harmonichackernews.ui.comments.CommentsUpButton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import javax.swing.SwingUtilities
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -837,13 +840,15 @@ class PostHeaderPreviewTest {
         } finally { scene.close() }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun roundedShadowTransitionNeverFlashesBeyondTheSettledShadow() = SwingUtilities.invokeAndWait {
         val settings = mutableStateOf(CommentDisplaySettings.from(
             AppSettingsRepository(InMemoryKeyValueStore(), emptyFlow()).snapshot().comments,
             false, false, false, false,
         ).copy(headerEdge = CommentsHeaderEdge.ROUNDED, headerTint = CommentsHeaderTint.THEME))
         var previewBounds = Rect.Zero
-        val scene = ImageComposeScene(600, 900, Density(1f)) {
+        val scheduler = TestCoroutineScheduler()
+        val scene = ImageComposeScene(600, 900, Density(1f), coroutineContext = StandardTestDispatcher(scheduler)) {
             val palette = HarmonicThemeCatalog.resolve("material_light", false)
             HarmonicTheme(palette.colorScheme, palette.dark) {
                 Box(Modifier.onGloballyPositioned { previewBounds = it.boundsInRoot() }) {
@@ -852,12 +857,16 @@ class PostHeaderPreviewTest {
             }
         }
         try {
-            var time = 0L
-            fun frame() = scene.render(time.also { time += 16_666_667L }).use { image ->
-                val pixels = image.toComposeImageBitmap().toPixelMap()
-                // Both modes reserve the same 16dp edge below the header surface.
-                val surfaceBottom = previewBounds.bottom.toInt() - 16
-                (surfaceBottom until surfaceBottom + 16).sumOf { pixels[300, it].alpha.toDouble() }
+            fun frame(): Double {
+                // Advance delayed effects along with animation frames, regardless of render speed.
+                scheduler.advanceTimeBy(16)
+                scheduler.runCurrent()
+                return scene.render(scheduler.currentTime * 1_000_000L).use { image ->
+                    val pixels = image.toComposeImageBitmap().toPixelMap()
+                    // Both modes reserve the same 16dp edge below the header surface.
+                    val surfaceBottom = previewBounds.bottom.toInt() - 16
+                    (surfaceBottom until surfaceBottom + 16).sumOf { pixels[300, it].alpha.toDouble() }
+                }
             }
             repeat(60) { frame() }
             val rounded = frame()
