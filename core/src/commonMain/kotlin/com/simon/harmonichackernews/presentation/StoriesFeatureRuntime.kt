@@ -572,15 +572,20 @@ class StoriesFeatureRuntime(
         changed()
     }
 
-    private fun eligibleCacheStoryIds(): List<Int> {
+    private fun eligibleCacheStories(): Sequence<Story> {
         val includeUnloaded = requests.canCacheUnloadedStories(currentType)
         val hidden = hiddenReadIds
         return activeStories.asSequence().filter { story ->
             story.id > 0 && !story.isComment && !story.isFrontpageLink && !story.loadingFailed &&
                 (story.loaded || includeUnloaded) && story.id !in hidden &&
                 !requests.shouldHideStory(story, currentType)
-        }.map(Story::id).distinct().take(StoryCachePreferences.MAX_COUNT).toList()
+        }
     }
+
+    private fun eligibleCacheStoryIds(): List<Int> =
+        eligibleCacheStories().map(Story::id).distinct().take(StoryCachePreferences.MAX_COUNT).toList()
+
+    internal fun hasEligibleCacheStories(): Boolean = eligibleCacheStories().any()
 
     fun availableStoriesToCache(): Int = (sessionState.storyCacheSelection ?: eligibleCacheStoryIds()).size
 
@@ -1095,7 +1100,9 @@ class StoriesFeatureRuntime(
 
     fun handleMenuAction(action: StoriesMenuAction) {
         if (action == StoriesMenuAction.CACHE) {
-            sessionState.storyCacheSelection = eligibleCacheStoryIds()
+            val selection = eligibleCacheStoryIds()
+            if (selection.isEmpty()) return
+            sessionState.storyCacheSelection = selection
         }
         if (action == StoriesMenuAction.CLEAR_HISTORY) {
             scope.launch {

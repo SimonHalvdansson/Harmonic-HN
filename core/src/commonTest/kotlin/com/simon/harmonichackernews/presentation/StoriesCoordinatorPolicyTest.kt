@@ -119,13 +119,23 @@ class StoriesCoordinatorPolicyTest {
             shellInput(
                 storyCount = 3,
                 visibleStoryCount = 3,
-            ),
+            ).copy(hasEligibleCacheStories = true),
         )
 
         assertTrue(search.showEmptySearch)
         assertFalse(search.showLoading)
         assertTrue(filteredSaved.showEmptySavedList)
         assertTrue(onlineStories.canCacheStories)
+    }
+
+    @Test
+    fun cacheMenuRequiresAnEligibleStoryAndAnOnlineLiveFeed() {
+        val liveFeed = shellInput(storyCount = 3, visibleStoryCount = 3)
+        assertFalse(StoriesShellPresentationPolicy.present(liveFeed).canCacheStories)
+        val eligible = liveFeed.copy(hasEligibleCacheStories = true)
+        assertTrue(StoriesShellPresentationPolicy.present(eligible).canCacheStories)
+        assertFalse(StoriesShellPresentationPolicy.present(eligible.copy(online = false)).canCacheStories)
+        assertFalse(StoriesShellPresentationPolicy.present(eligible.copy(showingCached = true)).canCacheStories)
     }
 
     @Test

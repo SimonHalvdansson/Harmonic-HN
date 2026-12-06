@@ -107,6 +107,7 @@ internal fun storiesScreenPresentation(
             cacheInProgress = storyCache.isCaching,
             visibleStoryCount = state.activeVisibleItemCount,
             feedLoadCompleted = listState.hasCompletedLoad,
+            hasEligibleCacheStories = state.hasEligibleCacheStories,
         ),
     )
     val savedKind = when {

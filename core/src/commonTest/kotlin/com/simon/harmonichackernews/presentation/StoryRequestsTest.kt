@@ -1602,6 +1602,24 @@ class StoryRequestsTest {
         )
 
     @Test
+    fun commentOnlyFeedCannotOpenTheCacheDialog() = runTest {
+        val session = StoriesSessionState().apply { mainStoryType = StoryType.BEST_COMMENTS }
+        val saved = SavedItemsRepository(MemoryKeyValueStore())
+        val runtime = cacheRuntime(backgroundScope, session, saved, storyRequests(session, saved, backgroundScope),
+            QueuedCacheDispatcher())
+        val effects = mutableListOf<StoriesFeatureEffect>()
+        backgroundScope.launch { runtime.effects.collect { effects += it } }
+        runtime.mainStore.replace(listOf(Story("Comment", 22, true, false).apply { isComment = true }))
+        runCurrent()
+
+        assertFalse(runtime.hasEligibleCacheStories())
+        runtime.handleMenuAction(StoriesMenuAction.CACHE)
+        runCurrent()
+
+        assertFalse(StoriesFeatureEffect.Platform(StoriesPlatformEffect.ShowCacheDialog) in effects)
+    }
+
+    @Test
     fun cacheConfirmationUsesTheCapturedEligibleRankingEvenAfterTheFeedChanges() = runTest {
         val session = StoriesSessionState().apply { mainStoryType = StoryType.ASK_HN }
         val saved = SavedItemsRepository(MemoryKeyValueStore())
@@ -1613,6 +1631,7 @@ class StoryRequestsTest {
             Story("Comment", 22, true, false).apply { isComment = true },
             Story("Another Ask", 15, true, false),
         ))
+        assertTrue(runtime.hasEligibleCacheStories())
         runtime.handleMenuAction(StoriesMenuAction.CACHE)
         assertEquals(2, runtime.availableStoriesToCache())
         runtime.mainStore.replace(listOf(Story("New ranking", 17, true, false)))

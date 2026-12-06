@@ -18,6 +18,7 @@ data class StoriesShellPresentationInput(
     val cacheInProgress: Boolean,
     val visibleStoryCount: Int,
     val feedLoadCompleted: Boolean = false,
+    val hasEligibleCacheStories: Boolean = false,
 )
 
 data class StoriesShellPresentation(
@@ -56,7 +57,7 @@ object StoriesShellPresentationPolicy {
                 !input.online -> "No internet connection"
                 else -> "Loading failed"
             },
-            canCacheStories = input.visibleStoryCount > 0 &&
+            canCacheStories = input.visibleStoryCount > 0 && input.hasEligibleCacheStories &&
                 !input.showingCached && !input.cacheInProgress && input.online,
             showEmptyFeed = regularFeed && empty && input.feedLoadCompleted && !failed && !input.refreshIndicatorShowing,
         )

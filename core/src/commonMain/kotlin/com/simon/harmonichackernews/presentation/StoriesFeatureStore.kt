@@ -76,6 +76,7 @@ data class StoriesState(
     val commentedStoryIds: Set<Int> = emptySet(),
     val cache: StoryCacheState = StoryCacheState(),
     val lastUpdatedMillis: Long? = null,
+    val hasEligibleCacheStories: Boolean = false,
 ) {
     val activeList: PortableStoryListState get() = if (searching) searchList else mainList
     val activeItems: List<StoryListItemSnapshot> get() = activeList.items
@@ -418,6 +419,7 @@ class StoriesFeatureStore internal constructor(
             commentedStoryIds = commentedStories?.ids?.value.orEmpty(),
             cache = storyCache.state.value,
             lastUpdatedMillis = runtime.lastUpdatedMillisForHeader(),
+            hasEligibleCacheStories = runtime.hasEligibleCacheStories(),
         )
     }
 }
