@@ -11,6 +11,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,6 +56,9 @@ import com.simon.harmonichackernews.resources.ic_comment
 import com.simon.harmonichackernews.resources.ic_comment_filled
 import com.simon.harmonichackernews.resources.ic_whatshot
 import com.simon.harmonichackernews.settings.StoryPreviewMode
+import com.simon.harmonichackernews.settings.SurfaceEffectMode
+import com.simon.harmonichackernews.ui.common.LocalHazePreferences
+import com.simon.harmonichackernews.ui.common.frostedBackground
 import com.simon.harmonichackernews.ui.common.onSecondaryClick
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
@@ -83,20 +89,13 @@ internal fun StoryMetricPill(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val container = colors.surfaceContainerHighest
     // Fading the material exposes the unfiltered thumbnail beneath it. Indicate read state
     // with the ink color on image overlays so bright logos cannot bleed through the numbers.
     val foreground = if (hazeState != null) lerp(colors.onSurfaceVariant, colors.onSurface, dimAlpha) else colors.onSurface
     val iconTint = if (highlighted) {
         if (hazeState != null) lerp(colors.onSurfaceVariant, colors.primary, dimAlpha) else colors.primary
     } else foreground
-    StoryBadgeSurface(
-        shape = StoryMetricPillShape,
-        color = container.copy(alpha = if (hazeState == null) 0.92f else 0.60f),
-        modifier = if (hazeState == null) modifier.graphicsLayer(alpha = dimAlpha) else modifier,
-        imageBackdrop = hazeState,
-        flatBorder = if (hazeState == null) BorderStroke(1.dp, colors.outlineVariant) else null,
-    ) {
+    StoryMetricSurface(hazeState, dimAlpha, modifier) {
         Row(
             modifier = Modifier
                 .then(if (animateSize) Modifier.animateContentSize(
@@ -138,6 +137,42 @@ internal fun StoryMetricPill(
             }
         }
     }
+}
+
+@Composable
+private fun StoryMetricSurface(
+    image: HazeState?,
+    dimAlpha: Float,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val container = colors.surfaceContainerHighest
+    if (image == null) {
+        StoryBadgeSurface(
+            shape = StoryMetricPillShape,
+            color = container.copy(alpha = 0.92f),
+            modifier = modifier.graphicsLayer(alpha = dimAlpha),
+            flatBorder = BorderStroke(1.dp, colors.outlineVariant),
+            content = content,
+        )
+        return
+    }
+
+    val mode = LocalHazePreferences.current?.mode ?: SurfaceEffectMode.Frosted
+    val material = if (mode == SurfaceEffectMode.Solid) {
+        Modifier.background(container)
+    } else {
+        val glass = mode == SurfaceEffectMode.Glass
+        // On small thumbnails the wider blur reaches past the image. An opaque base
+        // prevents sharp artwork underneath from showing through the blur at that edge.
+        Modifier.frostedBackground(
+            image, container.copy(alpha = 0.60f),
+            radius = if (glass) 20.dp else 4.dp,
+            base = if (glass) container else Color.Transparent,
+        )
+    }
+    Box(modifier.clip(StoryMetricPillShape).then(material), propagateMinConstraints = true) { content() }
 }
 
 internal fun compactStoryMetric(value: Int): String {

@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -55,6 +56,7 @@ import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
 import com.simon.harmonichackernews.settings.forPureBlackDarkMode
 import com.simon.harmonichackernews.ui.comments.CommentNavigationButtons
+import com.simon.harmonichackernews.ui.comments.HeaderImageMetric
 import com.simon.harmonichackernews.ui.common.GlassPopupBackground
 import com.simon.harmonichackernews.ui.common.HazeHost
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
@@ -178,7 +180,7 @@ internal fun SurfaceSample(
                         onHeaderColorChanged = {}, onButtonsOverflowChanged = {},
                         contentWindowInsets = WindowInsets(0), includeStatusBarSpacer = false,
                     )
-                    GlassSurface.Buttons -> InlineButtonSample(preview)
+                    GlassSurface.Buttons -> InlineButtonSample(comments)
                     GlassSurface.Comments, GlassSurface.FloatingButtons -> {
                         val withButtons = surface == GlassSurface.FloatingButtons
                         Column(
@@ -226,18 +228,17 @@ internal fun SurfaceSample(
 }
 
 @Composable
-private fun InlineButtonSample(preview: SurfacePreviewState) {
+private fun InlineButtonSample(settings: CommentDisplaySettings) {
     val story = SkylinePreviewStory
     val backdrop = currentSharedHazeState()
-    val typography = rememberContentTypography(preview.story.font)
     Box(Modifier.size(width = 180.dp, height = 96.dp).clip(RoundedCornerShape(12.dp))) {
         Image(painterResource(requireNotNull(story.previewImageFallback)), null,
             Modifier.matchParentSize().sharedHazeSource(backdrop), contentScale = ContentScale.Crop)
         Row(Modifier.align(Alignment.BottomEnd).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            StoryMetricPill(Res.drawable.ic_arrow_drop_up, story.points.toString(), "${story.points} points",
-                typography, 1f, backdrop, iconSize = 24.dp, iconSlotWidth = 14.dp, startPadding = 2.dp)
-            StoryMetricPill(Res.drawable.ic_comment, story.commentCount.toString(), "${story.commentCount} comments",
-                typography, 1f, backdrop, iconSize = 14.dp)
+            HeaderImageMetric(Res.drawable.ic_thumb_up, story.points, "${story.points} points",
+                settings, backdrop, TextStyle.Default, MaterialTheme.colorScheme.surface, compact = true)
+            HeaderImageMetric(Res.drawable.ic_comment, story.commentCount, "${story.commentCount} comments",
+                settings, backdrop, TextStyle.Default, MaterialTheme.colorScheme.surface, compact = true)
         }
     }
 }

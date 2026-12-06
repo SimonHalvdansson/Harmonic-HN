@@ -171,19 +171,29 @@ internal fun Modifier.surfaceMaterialBackground(
         val frostedColor = if (dialog) {
             surfaceColor.copy(alpha = surfaceColor.alpha * 0.82f)
         } else surfaceColor
-        val currentEffectAlpha = rememberUpdatedState(effectAlpha)
-        val blurStyle = remember(blurRadius, frostedColor) {
-            HazeBlurStyle {
-                alpha(currentEffectAlpha.value)
-                blurRadius(blurRadius)
-                colorEffects(listOf(HazeColorEffect.tint(frostedColor)))
-                noiseFactor(0f)
-                fallbackColorEffect(HazeColorEffect.tint(frostedColor))
-            }
-        }
-        Modifier.hazeBlur(
-            input = HazeInput.Sources(hazeState, selection = sourceSelection),
-            style = blurStyle,
-        )
+        Modifier.frostedBackground(hazeState, frostedColor, blurRadius, effectAlpha, sourceSelection)
     })
+}
+
+@Composable
+internal fun Modifier.frostedBackground(
+    hazeState: HazeState,
+    tint: Color,
+    radius: Dp,
+    effectAlpha: Float = 1f,
+    sourceSelection: HazeSourceSelection = HazeSourceSelection.Behind,
+    base: Color = Color.Transparent,
+): Modifier {
+    val currentEffectAlpha = rememberUpdatedState(effectAlpha)
+    val style = remember(radius, tint, base) {
+        HazeBlurStyle {
+            alpha(currentEffectAlpha.value)
+            backgroundColor(base)
+            blurRadius(radius)
+            colorEffects(listOf(HazeColorEffect.tint(tint)))
+            noiseFactor(0f)
+            fallbackColorEffect(HazeColorEffect.tint(tint))
+        }
+    }
+    return hazeBlur(input = HazeInput.Sources(hazeState, selection = sourceSelection), style = style)
 }

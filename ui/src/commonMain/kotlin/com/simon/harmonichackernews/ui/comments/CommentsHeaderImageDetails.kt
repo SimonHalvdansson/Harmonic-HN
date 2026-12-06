@@ -138,7 +138,7 @@ private fun HeaderMetricItems(
         vertical = vertical,
         clip = false,
     ) { modifier ->
-        ImageMetric(
+        HeaderImageMetric(
             icon = if (upvoted) Res.drawable.ic_thumb_up_filled else Res.drawable.ic_thumb_up,
             count = story.score,
             description = "${story.score} points",
@@ -153,7 +153,7 @@ private fun HeaderMetricItems(
         )
     }
     val commented = controller.storyCommented
-    ImageMetric(
+    HeaderImageMetric(
         icon = if (commented) Res.drawable.ic_comment_filled else Res.drawable.ic_comment,
         count = story.descendants,
         description = "${story.descendants} comments" + if (commented) ", you commented" else "",
@@ -165,7 +165,7 @@ private fun HeaderMetricItems(
 }
 
 @Composable
-private fun ImageMetric(
+internal fun HeaderImageMetric(
     icon: DrawableResource,
     count: Int,
     description: String,
