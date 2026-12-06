@@ -36,6 +36,8 @@ object UserPreferenceKeys {
     const val GLASS_POSTS = "pref_glass_posts"
     const val GRADIENT_POSTS = "pref_gradient_posts"
     const val REPEAT_STORY_IMAGE = "pref_glass_repeat_story_image"
+    const val POST_BLUR_RADIUS = "pref_glass_post_blur_radius"
+    const val HEADER_BLUR_RADIUS = "pref_glass_header_blur_radius"
     const val GLASS_HEADER = "pref_glass_header"
     const val TINT_CARD_USING_PREVIEW = "pref_tint_card_using_preview"
     const val PALETTE_TINT_MODE = "pref_palette_tint_mode"
@@ -462,6 +464,10 @@ class StoredUserSettings(
                         .associateWith { store.getBoolean(it.enabledKey, false) },
                     presets = GlassSurface.entries.filter { store.contains(it.presetKey) }
                         .associateWith { GlassPreset.fromStored(store.getString(it.presetKey), it.defaultPreset) },
+                    postBlurRadius = store.getInt(UserPreferenceKeys.POST_BLUR_RADIUS, GlassPreferences.DEFAULT_BLUR_RADIUS)
+                        .coerceIn(GlassPreferences.BLUR_RADIUS_RANGE),
+                    headerBlurRadius = store.getInt(UserPreferenceKeys.HEADER_BLUR_RADIUS, GlassPreferences.DEFAULT_BLUR_RADIUS)
+                        .coerceIn(GlassPreferences.BLUR_RADIUS_RANGE),
                 ),
                 extraSidePadding = ExtraSidePadding.fromStored(
                     store.getString(UserPreferenceKeys.EXTRA_SIDE_PADDING),

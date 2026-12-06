@@ -88,6 +88,42 @@ class SurfaceEffectPreferencesTest {
         assertFalse(repository.snapshot().comments.glassHeader)
     }
 
+    @Test fun resetKeepsGlassAndRestoresItsSwitchesPresetsAndBackgrounds() {
+        val repository = AppSettingsRepository(store, emptyFlow())
+        repository.setSurfaceEffectMode(SurfaceEffectMode.Glass)
+        val defaults = repository.snapshot()
+        for (surface in GlassSurface.entries) {
+            repository.setGlassPreset(surface, GlassPreset.Ripple)
+            repository.setGlassEnabled(surface, false)
+        }
+        repository.setPostBackgroundStyle(PostBackgroundStyle.RepeatImage)
+        repository.setHeaderBackgroundStyle(PostBackgroundStyle.RepeatImage)
+        repository.setPostBlurRadius(8)
+        repository.setHeaderBlurRadius(40)
+
+        repository.resetSurfaceEffects()
+
+        val reset = repository.snapshot()
+        assertEquals(defaults.surfaceEffects, reset.surfaceEffects)
+        assertEquals(defaults.story.backgroundStyle, reset.story.backgroundStyle)
+        assertEquals(defaults.comments.headerTint, reset.comments.headerTint)
+        assertEquals(24, reset.appearance.glass.postBlurRadius)
+        assertEquals(24, reset.appearance.glass.headerBlurRadius)
+    }
+
+    @Test fun blurRadiiClampAndSurviveBackupIndependently() {
+        repository.setPostBlurRadius(2)
+        repository.setHeaderBlurRadius(60)
+        assertEquals(8, read().glass.postBlurRadius)
+        assertEquals(40, read().glass.headerBlurRadius)
+
+        val destination = InMemoryKeyValueStore()
+        SettingsTransfer(destination, InMemoryKeyValueStore()).import(SettingsTransfer(store, InMemoryKeyValueStore()).export())
+        val restored = AppSettingsRepository(destination, emptyFlow()).snapshot().appearance.glass
+        assertEquals(8, restored.postBlurRadius)
+        assertEquals(40, restored.headerBlurRadius)
+    }
+
     @Test fun backgroundChoicesAreExclusivePerSurfaceAndSurviveBackup() {
         repository.setStoryBoolean(StoryBooleanPreference.TINT_CARD_USING_PREVIEW, false)
         repository.setStoryString(StoryStringPreference.DISPLAY_STYLE, DisplayStyle.FLAT.storedValue)

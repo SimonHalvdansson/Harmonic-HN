@@ -53,8 +53,15 @@ enum class GlassSurface(val label: String, internal val enabledKey: String, val 
 data class GlassPreferences(
     val enabled: Map<GlassSurface, Boolean> = emptyMap(),
     val presets: Map<GlassSurface, GlassPreset> = emptyMap(),
+    val postBlurRadius: Int = DEFAULT_BLUR_RADIUS,
+    val headerBlurRadius: Int = DEFAULT_BLUR_RADIUS,
 ) {
     fun preset(surface: GlassSurface): GlassPreset = presets[surface] ?: surface.defaultPreset
+
+    companion object {
+        const val DEFAULT_BLUR_RADIUS = 24
+        val BLUR_RADIUS_RANGE = 8..40
+    }
 }
 
 data class SurfaceEffectPreferences(

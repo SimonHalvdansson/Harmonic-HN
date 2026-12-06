@@ -263,6 +263,8 @@ class SettingsTransfer(private val store: KeyValueStore, private val scheduleSto
             put(SurfaceEffectMode.STORAGE_KEY, choice(SurfaceEffectMode.entries.map { it.storedValue }))
             put(UserPreferenceKeys.GRADIENT_POSTS, booleanRule)
             put(UserPreferenceKeys.REPEAT_STORY_IMAGE, booleanRule)
+            put(UserPreferenceKeys.POST_BLUR_RADIUS, intRule(GlassPreferences.BLUR_RADIUS_RANGE))
+            put(UserPreferenceKeys.HEADER_BLUR_RADIUS, intRule(GlassPreferences.BLUR_RADIUS_RANGE))
             GlassSurface.entries.forEach { surface ->
                 put(surface.enabledKey, booleanRule)
                 put(surface.presetKey, choice(GlassPreset.entries.map { it.name }))

@@ -54,6 +54,7 @@ import coil3.request.ImageRequest
 import com.simon.harmonichackernews.ui.common.presetGlass
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.settings.GlassPreferences
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.rememberStoryTintColor
 import dev.chrisbanes.haze.HazeInput
@@ -160,6 +161,8 @@ internal fun PostSurfaceBackground(
 ) {
     val animate = LocalAnimatePostBackground.current
     val glassPreferences = LocalHazePreferences.current?.glass
+    val blurRadius = (if (header) glassPreferences?.headerBlurRadius else glassPreferences?.postBlurRadius)
+        ?: GlassPreferences.DEFAULT_BLUR_RADIUS
     val repeatRequested = glass && style == PostBackgroundStyle.RepeatImage
     val repeatImage = repeatRequested && hasStoryImage
     val gradient = style == PostBackgroundStyle.Gradient || (repeatRequested && !hasStoryImage)
@@ -218,7 +221,7 @@ internal fun PostSurfaceBackground(
                 Image(
                     painter = painter,
                     contentDescription = null,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha?.value ?: imageTarget }.blur(24.dp),
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha?.value ?: imageTarget }.blur(blurRadius.dp),
                     contentScale = ContentScale.Crop,
                     colorFilter = if (HarmonicTheme.isDark) null else lightBlurredImageFilter,
                 )

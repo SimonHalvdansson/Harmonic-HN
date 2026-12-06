@@ -39,6 +39,12 @@ class StoredSettingsMutator(
         store.update { writeHeaderBackgroundStyle(style) }
     }
 
+    fun setPostBlurRadius(radius: Int) =
+        store.putInt(UserPreferenceKeys.POST_BLUR_RADIUS, radius.coerceIn(GlassPreferences.BLUR_RADIUS_RANGE))
+
+    fun setHeaderBlurRadius(radius: Int) =
+        store.putInt(UserPreferenceKeys.HEADER_BLUR_RADIUS, radius.coerceIn(GlassPreferences.BLUR_RADIUS_RANGE))
+
     private fun KeyValueStore.Editor.writeHeaderBackgroundStyle(style: PostBackgroundStyle) {
         val tint = when (style) {
             PostBackgroundStyle.Gradient -> CommentsHeaderTint.GRADIENT
@@ -347,15 +353,17 @@ class StoredSettingsMutator(
     }
 
     fun setSurfaceEffectMode(value: SurfaceEffectMode) {
-        store.update {
-            writeSurfaceEffectMode(value)
-            val background = when (value) {
-                SurfaceEffectMode.Solid -> PostBackgroundStyle.Solid
-                SurfaceEffectMode.Frosted, SurfaceEffectMode.Glass -> PostBackgroundStyle.Gradient
-            }
-            writePostBackgroundStyle(background)
-            writeHeaderBackgroundStyle(background)
+        store.update { applySurfaceEffectMode(value) }
+    }
+
+    private fun KeyValueStore.Editor.applySurfaceEffectMode(value: SurfaceEffectMode) {
+        writeSurfaceEffectMode(value)
+        val background = when (value) {
+            SurfaceEffectMode.Solid -> PostBackgroundStyle.Solid
+            SurfaceEffectMode.Frosted, SurfaceEffectMode.Glass -> PostBackgroundStyle.Gradient
         }
+        writePostBackgroundStyle(background)
+        writeHeaderBackgroundStyle(background)
     }
 
     private fun KeyValueStore.Editor.writeSurfaceEffectMode(value: SurfaceEffectMode) {
@@ -393,12 +401,16 @@ class StoredSettingsMutator(
 
     fun resetSurfaceEffects() {
         store.update {
-            remove(SurfaceEffectMode.STORAGE_KEY)
-            clearBackgroundStyles()
-            GlassSurface.entries.forEach {
-                remove(it.enabledKey)
-                remove(it.presetKey)
+            if (store.getString(SurfaceEffectMode.STORAGE_KEY) == SurfaceEffectMode.Glass.storedValue) {
+                applySurfaceEffectMode(SurfaceEffectMode.Glass)
+            } else {
+                remove(SurfaceEffectMode.STORAGE_KEY)
+                clearBackgroundStyles()
+                GlassSurface.entries.forEach { remove(it.enabledKey) }
             }
+            GlassSurface.entries.forEach { remove(it.presetKey) }
+            remove(UserPreferenceKeys.POST_BLUR_RADIUS)
+            remove(UserPreferenceKeys.HEADER_BLUR_RADIUS)
         }
     }
 

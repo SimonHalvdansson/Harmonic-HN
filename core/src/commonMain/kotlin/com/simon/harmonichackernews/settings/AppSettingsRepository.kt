@@ -292,6 +292,8 @@ class AppSettingsRepository(
     fun setGlassPresetAndEnable(surface: GlassSurface, preset: GlassPreset) = mutator.setGlassPresetAndEnable(surface, preset)
     fun resetGlassPreset(surface: GlassSurface) = mutator.resetGlassPreset(surface)
     fun setPostBackgroundStyle(style: PostBackgroundStyle) = mutator.setPostBackgroundStyle(style)
+    fun setPostBlurRadius(radius: Int) = mutator.setPostBlurRadius(radius)
+    fun setHeaderBlurRadius(radius: Int) = mutator.setHeaderBlurRadius(radius)
     fun setHeaderBackgroundStyle(style: PostBackgroundStyle) = mutator.setHeaderBackgroundStyle(style)
     fun resetSurfaceEffects() = mutator.resetSurfaceEffects()
 

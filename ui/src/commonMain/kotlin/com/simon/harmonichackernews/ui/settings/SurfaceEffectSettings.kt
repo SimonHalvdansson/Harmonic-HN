@@ -89,6 +89,14 @@ fun SurfaceEffectSettingsRoute(
                         previewSurface = GlassSurface.Header
                         repository.setHeaderBackgroundStyle(it)
                     },
+                    onPostBlurRadiusChanged = {
+                        previewSurface = GlassSurface.Posts
+                        repository.setPostBlurRadius(it)
+                    },
+                    onHeaderBlurRadiusChanged = {
+                        previewSurface = GlassSurface.Header
+                        repository.setHeaderBlurRadius(it)
+                    },
                 )
             }
         }
