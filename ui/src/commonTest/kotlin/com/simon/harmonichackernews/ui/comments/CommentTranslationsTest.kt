@@ -29,6 +29,27 @@ class CommentTranslationsTest {
         assertEquals(false, hidden.copy(enabled = false).waitingToShowTranslation(null))
     }
 
+    @Test fun pendingDeliveryShowsNoticeAndResumesTheSameComment() = runTest {
+        val installed = CompletableDeferred<Unit>()
+        val translations = CommentTranslations()
+        val key = TranslationKey(1, "Hello", "fr")
+        val service = object : CommentTranslationService {
+            override suspend fun languageOptions() = TranslationLanguages("fr", mapOf("fr" to "French"))
+            override suspend fun prepare(onDownloading: () -> Unit) {
+                onDownloading()
+                installed.await()
+            }
+            override suspend fun translate(html: String, targetLanguage: String) =
+                CommentTranslationResult.Translated("Bonjour")
+        }
+        val request = launch(start = CoroutineStart.UNDISPATCHED) { translations.toggle(key, service) }
+        assertEquals("Downloading comment translation…", translations[key]?.notice)
+        installed.complete(Unit)
+        request.join()
+        assertEquals("Bonjour", translations[key]?.visibleHtml)
+        assertNull(translations[key]?.notice)
+    }
+
     @Test fun rowAndDialogShareOneRequestAndKeepExplicitOriginal() = runTest {
         val translations = CommentTranslations()
         val key = TranslationKey(1, "Hello", "fr")

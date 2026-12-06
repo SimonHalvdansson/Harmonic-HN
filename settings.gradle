@@ -20,7 +20,7 @@ dependencyResolutionManagement {
 // the Android application/dynamic feature (which installs the Android NDK).
 if (providers.gradleProperty('harmonicAndroidHostEnabled').getOrElse('true').toBoolean()) {
     include ':app'
-    include ':local_ai_runtime'
+    include ':local_ai_runtime', ':translation_runtime'
     include ':benchmark'
 }
 include ':resources'

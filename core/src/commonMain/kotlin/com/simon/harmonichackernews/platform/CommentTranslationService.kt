@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.platform
 
 interface CommentTranslationService {
     val requiresGoogleAttribution: Boolean get() = false
+    suspend fun prepare(onDownloading: () -> Unit) {}
     suspend fun languageOptions(): TranslationLanguages
     suspend fun translate(html: String, targetLanguage: String): CommentTranslationResult
 }

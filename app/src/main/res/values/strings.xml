@@ -15,6 +15,7 @@
     <string name="startup_retrying">Trying again…</string>
     <string name="startup_app_settings">App settings</string>
     <string name="download_file">Download file</string>
+    <string name="translation_feature_title">Comment translation</string>
     <string name="local_ai_runtime_feature_title">Local AI runtimes</string>
     <string name="widget_app_icon_content_description">Harmonic app icon</string>
     <string name="widget_could_not_load_stories">Couldn’t load stories</string>

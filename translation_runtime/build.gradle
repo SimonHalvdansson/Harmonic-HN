@@ -1,0 +1,83 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+
+plugins {
+    alias(libs.plugins.android.dynamic.feature)
+}
+
+android {
+    namespace = "com.simon.harmonichackernews.translation.runtime"
+    ndkVersion = "29.0.13113456"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+    testBuildType = providers.gradleProperty("harmonic.testBuildType").getOrElse("debug")
+
+    defaultConfig {
+        minSdk = 26
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    buildTypes {
+        debugFast {
+            initWith(release)
+            matchingFallbacks.add("release")
+        }
+
+        debugLLM {
+            initWith(debug)
+            matchingFallbacks.add("debug")
+        }
+
+        debugLLMFast {
+            initWith(debugFast)
+            matchingFallbacks.add("release")
+        }
+
+        benchmark {
+            initWith(release)
+            matchingFallbacks.add("release")
+        }
+        nonMinifiedBenchmark {
+            initWith(benchmark)
+            matchingFallbacks.add("benchmark")
+            matchingFallbacks.add("release")
+        }
+
+        fossRelease {
+            initWith(release)
+            matchingFallbacks.add("release")
+        }
+
+        playRelease {
+            initWith(release)
+            matchingFallbacks.add("release")
+        }
+    }
+
+    sourceSets.playRelease.kotlin.srcDir("src/engine/kotlin")
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variantBuilder ->
+        variantBuilder.enable = false
+    }
+}
+
+kotlin {
+    compilerOptions {
+        languageVersion = KotlinVersion.KOTLIN_2_4
+        jvmTarget = JvmTarget.JVM_11
+    }
+}
+
+dependencies {
+    implementation project(":app")
+    implementation project(":core")
+    playReleaseImplementation(libs.mlkit.translate)
+    playReleaseImplementation(libs.mlkit.language.id)
+}

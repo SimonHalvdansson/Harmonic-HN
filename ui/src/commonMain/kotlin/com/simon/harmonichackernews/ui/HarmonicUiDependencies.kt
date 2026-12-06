@@ -120,6 +120,20 @@ fun ProvideHarmonicUiDependencies(
         dependencies.installBundledResources()
     }
     val settings = dependencies.settings
+    LaunchedEffect(settings, dependencies.platform.commentTranslation) {
+        val service = dependencies.platform.commentTranslation ?: return@LaunchedEffect
+        settings.updates.map { it.comments.translation.enabled }.distinctUntilChanged().collect { enabled ->
+            if (enabled) {
+                try {
+                    service.prepare { dependencies.userMessages.show("Downloading comment translation…") }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    dependencies.userMessages.show("Could not download comment translation. Translate a comment to retry.")
+                }
+            }
+        }
+    }
     val surfaceEffects by remember(settings) {
         settings.updates.map { it.surfaceEffects }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = remember(settings) { settings.snapshot().surfaceEffects })

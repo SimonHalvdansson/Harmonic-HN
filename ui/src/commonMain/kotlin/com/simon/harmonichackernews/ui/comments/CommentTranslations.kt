@@ -94,6 +94,10 @@ internal class CommentTranslations {
         if (prior != null && !prior.retry) return
         entries[key] = TranslationDisplay(loading = true)
         try {
+            service.prepare {
+                entries[key] = TranslationDisplay(loading = true, notice = "Downloading comment translation…")
+            }
+            entries[key] = TranslationDisplay(loading = true)
             entries[key] = when (val result = service.translate(key.html, key.language)) {
                 is CommentTranslationResult.Translated -> TranslationDisplay(translated = result.html)
                 CommentTranslationResult.SameLanguage -> TranslationDisplay(notice = "Already in the selected language")

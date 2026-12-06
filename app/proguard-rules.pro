@@ -64,3 +64,7 @@
 -keep class com.simon.harmonichackernews.AndroidSystemArticleEmbeddingEngine {
     public <init>();
 }
+
+-keep class com.simon.harmonichackernews.platform.InstalledCommentTranslation {
+    public <init>(android.content.Context);
+}

@@ -11,7 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
-internal val androidCommentTranslation: CommentTranslationService = object : CommentTranslationService {
+class MlKitCommentTranslation : CommentTranslationService {
     override val requiresGoogleAttribution = true
 
     override suspend fun languageOptions() = TranslationLanguages(

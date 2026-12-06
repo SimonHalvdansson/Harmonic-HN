@@ -212,7 +212,7 @@ fun createAndroidPlatformDependencies(
         timeFormatting = AndroidTimeFormatter(context),
         credentialDispatcher = Dispatchers.IO,
         replyNotifications = AndroidReplyNotificationPlatform(context),
-        commentTranslation = androidCommentTranslation,
+        commentTranslation = androidCommentTranslation(context, currentActivity),
         localSummary = createAndroidLocalSummaryEngine(context, localModels),
     )
 }

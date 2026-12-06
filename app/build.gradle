@@ -18,7 +18,7 @@ android {
     }
     ndkVersion = "29.0.13113456"
     testBuildType = providers.gradleProperty("harmonic.testBuildType").getOrElse("debug")
-    dynamicFeatures = [":local_ai_runtime"]
+    dynamicFeatures = [":local_ai_runtime", ":translation_runtime"]
 
     defaultConfig {
         applicationId = "com.simon.harmonichackernews"
@@ -131,6 +131,14 @@ android {
         }
     }
 
+    def bundledTranslationTypes = ["debugLLM", "debugLLMFast"]
+    if (benchmarkLocalAi) bundledTranslationTypes.add("benchmark")
+    bundledTranslationTypes.each { variant ->
+        sourceSets.getByName(variant).kotlin.srcDirs += [
+                "src/bundledTranslation/kotlin", "../translation_runtime/src/engine/kotlin"
+        ]
+    }
+
     // Explicit source inclusion also covers the non-debuggable development variants.
     ["debug", "debugFast", "debugLLM", "debugLLMFast"].each { variant ->
         sourceSets.getByName(variant).kotlin.srcDir("src/development/kotlin")
@@ -220,8 +228,6 @@ dependencies {
     playReleaseImplementation(libs.mlkit.genai.prompt)
     playReleaseImplementation(libs.mlkit.genai.embedding)
     playReleaseImplementation(libs.mlkit.genai.tts)
-    playReleaseImplementation(libs.mlkit.translate)
-    playReleaseImplementation(libs.mlkit.language.id)
     kspPlayRelease(libs.mlkit.genai.schema.compiler)
     playReleaseImplementation(libs.play.feature.delivery)
     if (benchmarkLocalAi) {

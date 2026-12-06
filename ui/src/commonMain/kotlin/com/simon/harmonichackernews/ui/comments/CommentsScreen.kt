@@ -536,7 +536,7 @@ fun CommentsScreen(
                     comment = item.comment,
                     translatedHtml = translation?.visibleHtml,
                     waitingForTranslation = key != null && settings.translation.waitingToShowTranslation(translation),
-                    translationNotice = translation?.notice.takeIf { mode == CommentTranslationMode.Button },
+                    translationNotice = translation?.notice.takeIf { mode == CommentTranslationMode.Button || translation?.loading == true },
                     translationEnabled = key != null,
                     headerAction = if (key != null) {
                         { TranslationButton(key, controller.translations) }

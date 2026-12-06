@@ -1,3 +1,6 @@
 package com.simon.harmonichackernews.platform
 
-internal val androidCommentTranslation: CommentTranslationService? = null
+import android.app.Activity
+import android.content.Context
+
+internal fun androidCommentTranslation(context: Context, currentActivity: () -> Activity?): CommentTranslationService? = null
