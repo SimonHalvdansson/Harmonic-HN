@@ -146,9 +146,9 @@ class AiDialogStateTest {
                     ?.isVisible(WindowInsetsCompat.Type.ime()) == true
             }
         }
-        field.assertIsFocused().performTextInput("deepseek-v4-pro")
+        field.assertIsFocused().performTextInput("openai/gpt-oss-120b:free")
         field.performImeAction()
-        compose.waitUntil(5_000) { saved == "deepseek-v4-pro" }
+        compose.waitUntil(5_000) { saved == "openai/gpt-oss-120b:free" }
     }
 
     @Test

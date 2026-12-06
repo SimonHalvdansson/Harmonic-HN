@@ -73,15 +73,11 @@ object AiSummaryProviders {
         toProviderModelId(getProviderForBaseUrl(baseUrl), model)
 
     fun toProviderModelId(provider: Provider?, openRouterModelId: String?): String {
+        if (provider == null) return openRouterModelId.orEmpty()
         var modelId = openRouterModelId.orEmpty().trim { it <= ' ' }
         if (provider == defaultProvider) return modelId
 
-        if (provider == null) {
-            // Custom endpoints use the model portion of an OpenRouter author/model ID.
-            if (modelId.count { it == '/' } == 1) modelId = modelId.substringAfter('/')
-        } else {
-            modelId = modelId.removePrefix("${provider.catalogAuthor}/")
-        }
+        modelId = modelId.removePrefix("${provider.catalogAuthor}/")
 
         // OpenRouter routing variants are not part of direct-provider model IDs. Match only
         // known suffixes so direct IDs such as OpenAI fine-tunes beginning with "ft:" survive.
@@ -97,6 +93,16 @@ object AiSummaryProviders {
             modelId = modelId.replace('.', '-')
         }
         return modelId
+    }
+
+    fun usesDeepSeekCatalogIds(baseUrl: String?): Boolean =
+        normalizeUrl(baseUrl).toNetworkUrlOrNull()?.host.equals("api.deepseek.com", ignoreCase = true)
+
+    fun deepSeekCatalogSelection(model: AiModel): AiModel {
+        if (!model.openRouterId.startsWith("deepseek/")) return model
+        val directId = model.openRouterId.removePrefix("deepseek/")
+        val suffix = ROUTING_VARIANTS.firstOrNull { directId.endsWith(it) }
+        return model.copy(requestId = if (suffix == null) directId else directId.removeSuffix(suffix))
     }
 
     fun toOpenRouterModelId(provider: Provider?, providerModelId: String?): String {

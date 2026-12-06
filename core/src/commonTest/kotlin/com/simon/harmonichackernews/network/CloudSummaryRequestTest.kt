@@ -20,9 +20,9 @@ import kotlin.test.assertFalse
 @OptIn(ExperimentalCoroutinesApi::class)
 class CloudSummaryRequestTest {
     @Test
-    fun customEndpointUsesTheBareModelIdFromTheCatalogAndFromOlderSettings() = runTest {
-        val catalogId = "deepseek/deepseek-v4-pro"
-        val customUrl = "https://api.deepseek.com/v1"
+    fun customEndpointSendsLiteralCatalogAndManuallyEnteredIds() = runTest {
+        val catalogId = "openai/gpt-oss-120b"
+        val customUrl = "https://api.groq.com/openai/v1"
         val sentModels = mutableListOf<String>()
         val transport = HttpClient(MockEngine { request ->
             if (request.url.host == "openrouter.ai") {
@@ -43,14 +43,13 @@ class CloudSummaryRequestTest {
             val customModel = catalog.fetchModels(provider, AiModelCatalogSort.POPULAR).single()
             assertEquals(catalogId, routerModel.requestId)
             assertEquals(catalogId, customModel.openRouterId)
-            assertEquals("deepseek-v4-pro", customModel.requestId)
+            assertEquals(catalogId, customModel.requestId)
             assertEquals(customModel, catalog.resolveModel(provider, customModel.requestId))
-            assertEquals(customModel, catalog.resolveModel(provider, catalogId))
             val summaries = KtorCloudSummaryRepository(client, "test", dispatcher)
-            for (id in listOf(customModel.requestId, catalogId)) {
+            for (id in listOf(customModel.requestId, "$catalogId:free")) {
                 summaries.summarize(CloudSummaryConfig(customUrl, "fixture", id, streamResponses = false), "Article").toList()
             }
-            assertEquals(listOf("deepseek-v4-pro", "deepseek-v4-pro"), sentModels)
+            assertEquals(listOf(catalogId, "$catalogId:free"), sentModels)
         } finally {
             transport.close()
         }

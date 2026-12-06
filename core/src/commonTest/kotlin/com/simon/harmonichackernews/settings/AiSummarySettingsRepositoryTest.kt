@@ -17,6 +17,26 @@ import kotlinx.coroutines.test.runTest
 
 class AiSummarySettingsRepositoryTest {
     @Test
+    fun customModelIdsRoundTripThroughPickerAndCloudConfiguration() = runTest {
+        for (url in listOf("https://api.groq.com/openai/v1", "https://api.deepseek.com/v1")) {
+            val legacyId = "deepseek/deepseek-v4-pro"
+            val store = TestKeyValueStore(mapOf(
+                AiSummaryPreferenceKeys.BASE_URL to url,
+                AiSummaryPreferenceKeys.MODEL to legacyId,
+            ))
+            val repository = AiSummarySettingsRepository(store, TestCredentialStore(), emptyFlow())
+            assertEquals(legacyId, repository.modelForPicker())
+            assertEquals(legacyId, repository.cloudConfig().model)
+            for (id in listOf("openai/gpt-oss-120b", "team/private-model:free", " padded ")) {
+                repository.setModelForCurrentProvider(id)
+                assertEquals(id, store.getString(AiSummaryPreferenceKeys.MODEL))
+                assertEquals(id, repository.modelForPicker())
+                assertEquals(id, repository.cloudConfig().model)
+            }
+        }
+    }
+
+    @Test
     fun observingModesReadsOnlyModeChangesAndLeavesCredentialsUnloaded() = runTest {
         val store = TestKeyValueStore()
         val changes = flow {

@@ -103,6 +103,7 @@ private sealed interface AiModelPriceState {
 @Composable
 fun AiModelSelectorDialog(
     initialModel: String,
+    deepSeekCatalog: Boolean = false,
     provider: AiSummaryProviders.Provider?,
     catalogRepository: AiModelCatalogRepository,
     onSave: (String) -> Unit,
@@ -167,15 +168,15 @@ fun AiModelSelectorDialog(
 
     fun saveAndDismiss() {
         if (dismissing) return
-        val selected = modelInput.trim()
-        if (selected.isEmpty()) {
+        val selected = if (provider == null) modelInput else modelInput.trim()
+        if (selected.isBlank()) {
             modelError = requiredModelMessage
             return
         }
         dismissWithAnimation { onSave(selected) }
     }
 
-    LaunchedEffect(provider, filter, catalogReload) {
+    LaunchedEffect(provider, deepSeekCatalog, filter, catalogReload) {
         catalogState = AiModelCatalogState.Loading
         val sort = if (filter == AiModelFilter.Price) {
             AiModelCatalogSort.PRICE_LOW_TO_HIGH
@@ -183,7 +184,8 @@ fun AiModelSelectorDialog(
             AiModelCatalogSort.POPULAR
         }
         catalogState = try {
-            val models = catalogRepository.fetchModels(provider, sort)
+            val catalog = catalogRepository.fetchModels(provider, sort)
+            val models = if (deepSeekCatalog) catalog.map(AiSummaryProviders::deepSeekCatalogSelection) else catalog
             AiModelCatalogState.Loaded(
                 if (filter == AiModelFilter.Free) models.filter(AiModel::isFree) else models,
             )
@@ -194,7 +196,7 @@ fun AiModelSelectorDialog(
         }
     }
 
-    LaunchedEffect(provider?.id, modelInput) {
+    LaunchedEffect(provider?.id, modelInput, catalogState) {
         val requestedModel = modelInput.trim()
         if (requestedModel.isEmpty()) {
             priceState = AiModelPriceState.Empty

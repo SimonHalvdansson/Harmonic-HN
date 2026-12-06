@@ -73,10 +73,11 @@ fun AiModelSelectorRoute(
 ) {
     val app = LocalHarmonicUiDependencies.current
     val repository = app.aiSummarySettings
-    val provider = AiSummaryProviders.getProviderForBaseUrl(repository.snapshot().baseUrl)
+    val baseUrl = repository.snapshot().baseUrl
     AiModelSelectorDialog(
         initialModel = repository.modelForPicker(),
-        provider = provider,
+        provider = AiSummaryProviders.getProviderForBaseUrl(baseUrl),
+        deepSeekCatalog = AiSummaryProviders.usesDeepSeekCatalogIds(baseUrl),
         catalogRepository = app.network.aiModelCatalogRepository,
         onSave = repository::setModelForCurrentProvider,
         onDismiss = onDismiss,
