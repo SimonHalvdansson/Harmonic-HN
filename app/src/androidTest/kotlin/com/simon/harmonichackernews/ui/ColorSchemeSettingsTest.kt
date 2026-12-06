@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.Color
@@ -145,25 +146,54 @@ class ColorSchemeSettingsTest {
 
     @Test
     fun nighttimePureBlackSwitchIsIndependentAndPreservesNighttimeSelection() = showSettings {
-        click("Use a nighttime color scheme")
+        fun clickSetting(matcher: SemanticsMatcher) {
+            rootList().performScrollToNode(matcher)
+            compose.onNode(matcher).assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick) { it() }
+        }
+
+        fun setNightSchedule(expected: Boolean) {
+            clickSetting(hasText("Use a nighttime color scheme"))
+            compose.runOnIdle {
+                assertEquals("Night schedule preference", expected, repository.snapshot().general.specialNighttimeTheme)
+            }
+        }
+
+        compose.runOnIdle { repository.setPureBlackTint("orange", nighttime = false) }
+        clickSetting(hasText("Light"))
+        compose.runOnIdle {
+            assertFalse("Daytime appearance should be manual", appearance().followSystem)
+            assertFalse("Daytime appearance should be Light", appearance().manualDark)
+        }
+        setNightSchedule(true)
         select("Nighttime color scheme", "teal")
-        style("Nighttime color scheme", "Vibrant")
+        clickSetting(hasText("Vibrant") and hasAnyAncestor(hasTestTag("Nighttime color scheme style")))
         rootList().performScrollToNode(hasTestTag("Nighttime color scheme pure black"))
-        pureBlackSwitch("Nighttime color scheme").assertIsEnabled().performClick()
+        pureBlackSwitch("Nighttime color scheme").assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
         assertTrue(appearance().colorSchemes.nighttimePureBlackDarkMode)
         assertFalse(appearance().colorSchemes.pureBlackDarkMode)
         assertEquals("teal", appearance().colorSchemes.nighttime)
         assertEquals(ColorSchemeStyle.Vibrant, appearance().colorSchemes.nighttimeStyle)
         assertPickerEnabled("Nighttime color scheme", false)
-        click("Dark")
-        assertPickerEnabled("Nighttime color scheme", false)
-        click("Light")
-        assertPickerEnabled("Nighttime color scheme", false)
+
+        val defaultNighttimeTint = hasText("Pure black tint") and hasText("None")
+        clickSetting(defaultNighttimeTint)
+        compose.onNode(hasContentDescription("Rose color scheme") and hasAnyAncestor(hasTestTag("Pure black tint")))
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        assertEquals("rose", appearance().colorSchemes.nighttimePureBlackTint)
+        assertEquals("orange", appearance().colorSchemes.pureBlackTint)
+
+        setNightSchedule(false)
         rootList().performScrollToNode(hasTestTag("Nighttime color scheme pure black"))
         pureBlackSwitch("Nighttime color scheme").assertIsNotEnabled().assertIsOn()
-        click("System")
+        val savedNighttimeTint = hasText("Pure black tint") and hasText("Rose")
+        rootList().performScrollToNode(savedNighttimeTint)
+        compose.onNode(savedNighttimeTint).assertIsNotEnabled()
+
+        setNightSchedule(true)
         rootList().performScrollToNode(hasTestTag("Nighttime color scheme pure black"))
-        pureBlackSwitch("Nighttime color scheme").performClick()
+        pureBlackSwitch("Nighttime color scheme").assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
         assertPickerEnabled("Nighttime color scheme", true)
         assertEquals("teal", appearance().colorSchemes.nighttime)
         assertEquals(ColorSchemeStyle.Vibrant, appearance().colorSchemes.nighttimeStyle)

@@ -173,15 +173,14 @@ fun ThemeSettingsScreen(
                 PureBlackSetting(
                     tag = "Nighttime color scheme",
                     checked = state.schemes.nighttimePureBlackDarkMode,
-                    enabled = state.specialNighttime && (state.followSystem || state.manualDark),
+                    enabled = state.specialNighttime,
                     onCheckedChange = onNighttimePureBlackDarkModeChanged,
                     title = "Pure black",
                     summary = null,
                 )
                 PureBlackTintSetting(
                     tint = state.schemes.nighttimePureBlackTint,
-                    enabled = state.specialNighttime && state.schemes.nighttimePureBlackDarkMode &&
-                        (state.followSystem || state.manualDark),
+                    enabled = state.specialNighttime && state.schemes.nighttimePureBlackDarkMode,
                     dynamicColorAvailable = state.dynamicColorAvailable,
                     resolveScheme = resolvePreviewScheme,
                     onSelected = { onPureBlackTintSelected(it, true) },
