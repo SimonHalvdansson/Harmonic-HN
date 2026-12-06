@@ -1,5 +1,5 @@
 (function() {
-    if (window.HarmonicReaderMode && window.HarmonicReaderMode.version === 19) {
+    if (window.HarmonicReaderMode && window.HarmonicReaderMode.version === 20) {
         return;
     }
 
@@ -891,6 +891,33 @@
         setTimeout(complete, TRANSITION_FALLBACK_MS);
     }
 
+    function hideSourceBody(body) {
+        var style = body.style;
+        var display;
+        var priority;
+        function hide() {
+            var value = style.getPropertyValue("display");
+            var importance = style.getPropertyPriority("display");
+            if (value === "none" && importance === "important") return;
+            display = value;
+            priority = importance;
+            style.setProperty("display", "none", "important");
+        }
+
+        // Inline importance takes precedence over the site's display rules. If the live
+        // page changes its inline display, remember that new value for when Reader closes.
+        hide();
+        var changes = new MutationObserver(hide);
+        changes.observe(body, { attributes: true, attributeFilter: ["style"] });
+        return function() {
+            changes.disconnect();
+            if (display !== undefined && style.getPropertyValue("display") === "none" &&
+                    style.getPropertyPriority("display") === "important") {
+                style.setProperty("display", display, priority);
+            }
+        };
+    }
+
     function enable() {
         try {
             if (window[STATE_KEY] && window[STATE_KEY].enabled) {
@@ -915,6 +942,7 @@
                 page: null,
                 viewport: null,
                 bodyTransition: captureTransitionStyles(document.body),
+                restoreBodyDisplay: null,
                 title: originalTitle,
                 scrollX: window.pageXOffset || 0,
                 scrollY: window.pageYOffset || 0
@@ -946,6 +974,7 @@
                 state.page.id = "harmonic-reader-page";
                 state.page.innerHTML = html;
                 document.body.parentNode.insertBefore(state.page, document.body);
+                state.restoreBodyDisplay = hideSourceBody(document.body);
                 // Desktop-width or absent viewport metadata otherwise scales down the entire reader.
                 state.viewport = setReaderViewport();
                 correctReaderContrast(document.getElementById("harmonic-reader-mode"));
@@ -973,6 +1002,7 @@
                 }
                 if (currentState.page) {
                     currentState.page.remove();
+                    if (currentState.restoreBodyDisplay) currentState.restoreBodyDisplay();
                 } else {
                     restoreTransitionStyles(document.body, currentState.bodyTransition);
                 }
@@ -1168,7 +1198,7 @@
     }
 
     window.HarmonicReaderMode = {
-        version: 19,
+        version: 20,
         clearReadAloud: function() {
             speechCommand = null;
             var host = document.querySelector("harmonic-listen");

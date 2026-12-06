@@ -479,6 +479,40 @@ test('reader keeps live site components and embedded documents connected', async
     } finally { await page.close(); }
 });
 
+for (const source of ['inline style', 'stylesheet']) {
+    test(`reader hides a body with an important display from its ${source}`, async () => {
+        const page = await article(true);
+        try {
+            if (source === 'stylesheet') {
+                await page.addStyleTag({ content: 'body.article-page { display: grid !important; }' });
+            }
+            const readBody = () => page.evaluate(() => ({
+                display: getComputedStyle(document.body).display,
+                inlineDisplay: document.body.style.getPropertyValue('display'),
+                priority: document.body.style.getPropertyPriority('display'),
+            }));
+            await page.evaluate(source => {
+                document.body.classList.add('article-page');
+                if (source === 'inline style') document.body.style.setProperty('display', 'flex', 'important');
+                document.body.insertAdjacentHTML('beforeend', '<footer id="source-footer">Live page footer</footer>');
+                window.sourceBody = document.body;
+            }, source);
+            const originalDisplay = await readBody();
+            assert.equal(originalDisplay.display, source === 'inline style' ? 'flex' : 'grid');
+
+            await enable(page);
+            assert.equal(await page.evaluate(() => document.body === sourceBody && sourceBody.isConnected), true);
+            assert.equal((await readBody()).display, 'none');
+            assert.equal(await page.locator('#source-footer').isVisible(), false);
+
+            await disable(page);
+            assert.equal(await page.evaluate(() => document.body === sourceBody), true);
+            assert.deepEqual(await readBody(), originalDisplay);
+            assert.equal(await page.locator('#source-footer').isVisible(), true);
+        } finally { await page.close(); }
+    });
+}
+
 test('cancelling reader entry before its transition commits retains the original page', async () => {
     const page = await article();
     try {
@@ -491,6 +525,24 @@ test('cancelling reader entry before its transition commits retains the original
             clicks,
             opacity: getComputedStyle(document.body).opacity,
         })), { original: true, reader: false, clicks: 1, opacity: '1' });
+    } finally { await page.close(); }
+});
+
+test('reader keeps the live body hidden and restores its latest display', async () => {
+    const page = await article(true);
+    try {
+        await enable(page);
+        await page.evaluate(() => {
+            document.body.style.setProperty('display', 'grid', 'important');
+            document.body.style.setProperty('margin-block-start', '12px');
+        });
+        assert.equal(await page.locator('body').evaluate(body => getComputedStyle(body).display), 'none');
+        await disable(page);
+        assert.deepEqual(await page.locator('body').evaluate(body => ({
+            display: getComputedStyle(body).display,
+            priority: body.style.getPropertyPriority('display'),
+            margin: body.style.getPropertyValue('margin-block-start'),
+        })), { display: 'grid', priority: 'important', margin: '12px' });
     } finally { await page.close(); }
 });
 
