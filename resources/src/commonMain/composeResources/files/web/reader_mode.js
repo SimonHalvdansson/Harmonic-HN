@@ -1,5 +1,5 @@
 (function() {
-    if (window.HarmonicReaderMode && window.HarmonicReaderMode.version === 18) {
+    if (window.HarmonicReaderMode && window.HarmonicReaderMode.version === 19) {
         return;
     }
 
@@ -513,31 +513,6 @@
         return getMetaContent("meta[name='author']");
     }
 
-    function getAttributes(element) {
-        var attrs = {};
-        if (!element) {
-            return attrs;
-        }
-        for (var i = 0; i < element.attributes.length; i++) {
-            attrs[element.attributes[i].name] = element.attributes[i].value;
-        }
-        return attrs;
-    }
-
-    function restoreAttributes(element, attrs) {
-        if (!element) {
-            return;
-        }
-        for (var i = element.attributes.length - 1; i >= 0; i--) {
-            element.removeAttribute(element.attributes[i].name);
-        }
-        for (var name in attrs) {
-            if (Object.prototype.hasOwnProperty.call(attrs, name)) {
-                element.setAttribute(name, attrs[name]);
-            }
-        }
-    }
-
     function setReaderViewport() {
         var nodes = document.querySelectorAll("meta[name='viewport' i]");
         var originals = [];
@@ -643,8 +618,9 @@
         return [
             "<style id=\"harmonic-reader-style\">",
             theme.fontFaceCss,
-            "html[data-harmonic-reader='true']{width:100%!important;min-width:0!important;overflow-x:hidden!important;}",
-            "body[data-harmonic-reader='true']{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:hidden!important;margin:0!important;background:" + theme.backgroundColor + "!important;color:" + theme.textColor + "!important;font-family:" + theme.fontFamily + "!important;line-height:" + theme.lineHeight + "!important;font-size:" + bodyFontSize + "px!important;-webkit-text-size-adjust:100%!important;visibility:visible!important;opacity:1!important;}",
+            "html{width:100%!important;min-width:0!important;overflow-x:hidden!important;}",
+            "html > body{display:none!important;}",
+            "#harmonic-reader-page{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:100vh!important;margin:0!important;background:" + theme.backgroundColor + "!important;color:" + theme.textColor + "!important;font-family:" + theme.fontFamily + "!important;line-height:" + theme.lineHeight + "!important;font-size:" + bodyFontSize + "px!important;-webkit-text-size-adjust:100%!important;visibility:visible!important;opacity:1!important;}",
             "#harmonic-reader-mode{display:block!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:760px!important;margin:0 auto!important;padding:32px 20px 96px!important;background:" + theme.backgroundColor + "!important;color:" + theme.textColor + "!important;visibility:visible!important;opacity:1!important;}",
             "#harmonic-reader-mode *{box-sizing:border-box!important;min-width:0!important;max-width:100%!important;}",
             "#harmonic-reader-kicker{font:600 13px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif!important;letter-spacing:.04em!important;text-transform:uppercase!important;color:" + theme.linkColor + "!important;margin-bottom:14px!important;}",
@@ -936,10 +912,9 @@
 
             window[STATE_KEY] = {
                 enabled: true,
-                bodyNodes: null,
+                page: null,
                 viewport: null,
-                bodyAttrs: getAttributes(document.body),
-                htmlAttrs: getAttributes(document.documentElement),
+                bodyTransition: captureTransitionStyles(document.body),
                 title: originalTitle,
                 scrollX: window.pageXOffset || 0,
                 scrollY: window.pageYOffset || 0
@@ -963,15 +938,14 @@
                 if (!state || !state.enabled || !isCurrentTransition(transitionId)) {
                     return;
                 }
-                // Keep the live nodes (including listeners and form state) for restoration.
-                // Detach only when the transition commits so a cancelled open leaves them intact.
-                state.bodyNodes = document.createDocumentFragment();
-                while (document.body.firstChild) {
-                    state.bodyNodes.appendChild(document.body.firstChild);
-                }
-                document.body.innerHTML = html;
-                document.documentElement.setAttribute("data-harmonic-reader", "true");
-                restoreAttributes(document.body, {"data-harmonic-reader": "true"});
+                // Disconnecting a page's custom elements runs their teardown and unloads iframes.
+                // Keep the source body in place. Put the reader first so its fragment links resolve
+                // to the visible copy when the source contains the same anchors.
+                restoreTransitionStyles(document.body, state.bodyTransition);
+                state.page = document.createElement("div");
+                state.page.id = "harmonic-reader-page";
+                state.page.innerHTML = html;
+                document.body.parentNode.insertBefore(state.page, document.body);
                 // Desktop-width or absent viewport metadata otherwise scales down the entire reader.
                 state.viewport = setReaderViewport();
                 correctReaderContrast(document.getElementById("harmonic-reader-mode"));
@@ -997,14 +971,11 @@
                 if (!currentState || !currentState.enabled || !isCurrentTransition(transitionId)) {
                     return;
                 }
-                if (currentState.bodyNodes) {
-                    while (document.body.firstChild) {
-                        document.body.removeChild(document.body.firstChild);
-                    }
-                    document.body.appendChild(currentState.bodyNodes);
+                if (currentState.page) {
+                    currentState.page.remove();
+                } else {
+                    restoreTransitionStyles(document.body, currentState.bodyTransition);
                 }
-                restoreAttributes(document.body, currentState.bodyAttrs || {});
-                restoreAttributes(document.documentElement, currentState.htmlAttrs || {});
                 restoreViewport(currentState.viewport);
                 document.title = currentState.title || document.title;
                 var scrollX = currentState.scrollX || 0;
@@ -1197,7 +1168,7 @@
     }
 
     window.HarmonicReaderMode = {
-        version: 18,
+        version: 19,
         clearReadAloud: function() {
             speechCommand = null;
             var host = document.querySelector("harmonic-listen");

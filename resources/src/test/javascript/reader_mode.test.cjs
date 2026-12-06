@@ -410,7 +410,7 @@ test('contrast correction uses the code background and handles an insufficient t
             document.querySelector('article').insertAdjacentHTML('beforeend', '<pre id="code-contrast">code sample</pre>');
         });
         await enable(page);
-        const color = await page.locator('#code-contrast').evaluate(node => getComputedStyle(node).color.match(/\d+/g).map(Number));
+        const color = await page.locator('#harmonic-reader-article #code-contrast').evaluate(node => getComputedStyle(node).color.match(/\d+/g).map(Number));
         assert.ok(contrast(color, [136, 136, 136]) >= 4.5, String(color));
     } finally { await page.close(); }
 });
@@ -420,10 +420,11 @@ for (const useReadability of [false, true]) {
         const page = await article(useReadability);
         try {
             await enable(page);
-            assert.equal(await page.locator('#note-1').count(), 1);
-            assert.equal(await page.locator('[name="legacy-note"]').count(), 1);
+            assert.equal(await page.locator('#harmonic-reader-article #note-1').count(), 1);
+            assert.equal(await page.locator('#harmonic-reader-article [name="legacy-note"]').count(), 1);
             await page.getByRole('link', { name: 'Footnote', exact: true }).click();
             assert.equal(new URL(page.url()).hash, '#note-1');
+            assert.equal(await page.locator('#harmonic-reader-article :target').getAttribute('id'), 'note-1');
             assert.equal(new URL(page.url()).host, 'reader.test');
         } finally { await page.close(); }
     });
@@ -443,6 +444,37 @@ test('reader restores original node identity, listeners and live form values ove
                 clicks,
                 scriptRuns,
             })), { sameButton: true, sameInput: true, value: 'unsaved typing', clicks: cycle, scriptRuns: 1 });
+        }
+    } finally { await page.close(); }
+});
+
+test('reader keeps live site components and embedded documents connected', async () => {
+    const page = await article(true);
+    try {
+        await page.evaluate(() => {
+            customElements.define('site-article', class extends HTMLElement {
+                disconnectedCallback() { this.replaceChildren(); }
+            });
+            const component = document.createElement('site-article');
+            const article = document.querySelector('article');
+            article.before(component);
+            component.appendChild(article);
+
+            const frame = document.createElement('iframe');
+            component.appendChild(frame);
+            frame.contentDocument.body.textContent = 'Live frame state';
+        });
+        for (let cycle = 1; cycle <= 2; cycle++) {
+            await enable(page);
+            assert.equal(await page.locator('site-article').isVisible(), false);
+            await page.evaluate(cycle => {
+                document.body.dataset.siteUpdate = String(cycle);
+            }, cycle);
+            await disable(page);
+            assert.equal(await page.locator('site-article #action').isVisible(), true);
+            assert.equal(await page.locator('body').getAttribute('data-site-update'), String(cycle));
+            assert.equal(await page.locator('iframe').evaluate(frame =>
+                frame.contentDocument.body.textContent), 'Live frame state');
         }
     } finally { await page.close(); }
 });
@@ -467,7 +499,7 @@ for (const useReadability of [false, true]) {
         const page = await article(useReadability);
         try {
             await page.setViewportSize({ width: 393, height: 852 });
-            // Author styles remain in the head when the reader replaces the body.
+            // Author styles remain in the head while the reader is visible.
             await page.addStyleTag({ content: `
                 body { display: grid; grid-template-columns: 1fr; min-width: 900px; }
                 #wide-grid { display: grid; grid-template-columns: 1fr; }
@@ -524,7 +556,7 @@ test('live theme switch recomputes source text contrast', async () => {
         await page.evaluate(() => document.querySelector('article').insertAdjacentHTML('beforeend',
             '<p><q id="faint">Source-colored text must stay readable when the user switches themes.</q></p>'));
         await enable(page);
-        const getColor = () => page.locator('#faint').evaluate(node => getComputedStyle(node).color.match(/[\d.]+/g).map(Number));
+        const getColor = () => page.locator('#faint:visible').evaluate(node => getComputedStyle(node).color.match(/[\d.]+/g).map(Number));
         const lightColor = await getColor();
         assert.ok(contrast(lightColor, [250,250,250]) >= 4.5);
         await page.evaluate(() => HarmonicReaderMode.setTheme({ isLight: false }));
