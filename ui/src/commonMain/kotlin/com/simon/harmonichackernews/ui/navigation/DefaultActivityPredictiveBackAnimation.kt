@@ -43,7 +43,7 @@ class DefaultActivityPredictiveBackAnimation(
     private val finishProgressAnimatable = Animatable(initialValue = 0f)
     private val progressAnimatable = Animatable(
         initialValue = BackGestureEasing.transform(initialEvent.progress),
-    )
+    ).apply { updateBounds(lowerBound = 0f, upperBound = 1f) }
     private var edge by mutableIntStateOf(initialEvent.swipeEdge)
     private var touchY by mutableFloatStateOf(initialEvent.touchY)
 
@@ -131,7 +131,7 @@ class DefaultActivityPredictiveBackAnimation(
     }
 
     override suspend fun finish() {
-        val velocityFactor = progressAnimatable.velocity.coerceAtMost(1f)
+        val velocityFactor = progressAnimatable.velocity.coerceIn(0f, 1f)
         val progress = progressAnimatable.value
 
         coroutineScope {

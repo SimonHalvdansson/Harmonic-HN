@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,13 +22,53 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEvent
 import javax.swing.SwingUtilities
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** Pixel contract for the shared compositor; Android HWUI still needs on-device verification. */
 class ActivityNavigationSurfaceRenderingTest {
+    @Test
+    fun reversingSwipeJustBeforeReleaseDrawsBothSurfacesThroughCompletion() = SwingUtilities.invokeAndWait {
+        fun event(progress: Float) = NavigationEvent(
+            touchX = progress * 100f, touchY = 50f, progress = progress,
+            swipeEdge = NavigationEvent.EDGE_LEFT,
+        )
+        val animation = DefaultActivityPredictiveBackAnimation(event(0f))
+        lateinit var scope: CoroutineScope
+        val scene = ImageComposeScene(100, 100, Density(1f)) {
+            scope = rememberCoroutineScope()
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().then(animation.enterModifier).background(Color.Green))
+                Box(Modifier.fillMaxSize().then(animation.exitModifier).background(Color.Blue))
+            }
+        }
+        var time = 0L
+        fun frames(count: Int) = repeat(count) {
+            scene.render(time.also { time += 16_666_667L }).close()
+        }
+        try {
+            frames(1)
+            scope.launch { animation.animate(event(0.8f)) }
+            frames(30)
+            scope.launch { animation.animate(event(0.05f)) }
+            frames(3) // Release while the spring still has velocity toward the swipe origin.
+            val release = scope.launch { animation.finish() }
+            frames(60)
+            assertTrue(release.isCompleted && !release.isCancelled)
+            scene.render(time).use {
+                assertEquals(Color.Green, it.toComposeImageBitmap().toPixelMap()[50, 50])
+            }
+        } finally {
+            scene.close()
+        }
+    }
+
     @Test
     fun sampledEdgesAndNestedClipsSurviveFadeCompletionAndBothTranslationDirections() = SwingUtilities.invokeAndWait {
         val offset = mutableFloatStateOf(0f)
