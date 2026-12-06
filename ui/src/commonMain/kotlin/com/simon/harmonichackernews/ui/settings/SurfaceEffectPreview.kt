@@ -49,6 +49,7 @@ import com.simon.harmonichackernews.resources.*
 import com.simon.harmonichackernews.settings.CommentPreferences
 import com.simon.harmonichackernews.settings.CommentsHeaderLayout
 import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.settings.PostBackgroundStyle
 import com.simon.harmonichackernews.settings.PreviewTintPolicy
 import com.simon.harmonichackernews.settings.StoryPreferences
 import com.simon.harmonichackernews.settings.StoryPreviewMode
@@ -119,6 +120,14 @@ internal fun SurfaceEffectPreview(
         }
         AnimatedContent(
             targetState = preview,
+            contentKey = {
+                // A background edit animates within the existing post card and glass layer.
+                if (it.surface == GlassSurface.Posts) {
+                    it.copy(story = it.story.copy(backgroundStyle = PostBackgroundStyle.Solid))
+                } else {
+                    it
+                }
+            },
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).clipToBounds(),
             contentAlignment = Alignment.Center,
             transitionSpec = {
@@ -136,7 +145,9 @@ internal fun SurfaceEffectPreview(
             label = "Surface preview",
         ) { shown ->
             Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.pageBackground)) {
-                SurfaceSample(shown, commentIndex, { commentIndex = it }, menuIndex, { menuIndex = it })
+                CompositionLocalProvider(LocalAnimatePostBackground provides (shown.surface == GlassSurface.Posts)) {
+                    SurfaceSample(shown, commentIndex, { commentIndex = it }, menuIndex, { menuIndex = it })
+                }
             }
         }
     }
