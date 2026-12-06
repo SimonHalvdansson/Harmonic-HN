@@ -5,6 +5,7 @@ import com.simon.harmonichackernews.settings.PostBackgroundStyle
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -31,7 +32,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
 import kotlin.random.Random
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -218,10 +219,18 @@ internal fun PostSurfaceBackground(
         } else Modifier
         Box(layer.then(extendTop).then(grain).then(optics).then(paint)) {
             if (painter != null && (repeatImage || (imageAlpha?.value ?: 0f) > 0f)) {
+                val radius = if (animate) {
+                    animateDpAsState(blurRadius.dp, motion.defaultEffectsSpec(), label = "Artwork blur radius")
+                } else null
                 Image(
                     painter = painter,
                     contentDescription = null,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha?.value ?: imageTarget }.blur(blurRadius.dp),
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        alpha = imageAlpha?.value ?: imageTarget
+                        val radiusPx = (radius?.value ?: blurRadius.dp).toPx()
+                        renderEffect = BlurEffect(radiusPx, radiusPx, TileMode.Clamp)
+                        clip = true
+                    },
                     contentScale = ContentScale.Crop,
                     colorFilter = if (HarmonicTheme.isDark) null else lightBlurredImageFilter,
                 )

@@ -48,6 +48,7 @@ import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.resources.*
 import com.simon.harmonichackernews.settings.CommentPreferences
 import com.simon.harmonichackernews.settings.CommentsHeaderLayout
+import com.simon.harmonichackernews.settings.GlassPreferences
 import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.settings.PostBackgroundStyle
 import com.simon.harmonichackernews.settings.PreviewTintPolicy
@@ -121,12 +122,14 @@ internal fun SurfaceEffectPreview(
         AnimatedContent(
             targetState = preview,
             contentKey = {
-                // A background edit animates within the existing post card and glass layer.
-                if (it.surface == GlassSurface.Posts) {
-                    it.copy(story = it.story.copy(backgroundStyle = PostBackgroundStyle.Solid))
-                } else {
-                    it
-                }
+                // The artwork animates these values within the current preview.
+                it.copy(
+                    story = if (it.surface == GlassSurface.Posts) it.story.copy(backgroundStyle = PostBackgroundStyle.Solid) else it.story,
+                    effects = it.effects.copy(glass = it.effects.glass.copy(
+                        postBlurRadius = GlassPreferences.DEFAULT_BLUR_RADIUS,
+                        headerBlurRadius = GlassPreferences.DEFAULT_BLUR_RADIUS,
+                    )),
+                )
             },
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).clipToBounds(),
             contentAlignment = Alignment.Center,
@@ -145,7 +148,7 @@ internal fun SurfaceEffectPreview(
             label = "Surface preview",
         ) { shown ->
             Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.pageBackground)) {
-                CompositionLocalProvider(LocalAnimatePostBackground provides (shown.surface == GlassSurface.Posts)) {
+                CompositionLocalProvider(LocalAnimatePostBackground provides (shown.surface == GlassSurface.Posts || shown.surface == GlassSurface.Header)) {
                     SurfaceSample(shown, commentIndex, { commentIndex = it }, menuIndex, { menuIndex = it })
                 }
             }

@@ -19,13 +19,13 @@ import kotlin.test.assertEquals
 
 class SurfaceEffectPreviewTest {
     @Test
-    fun changingToSolidKeepsOnePostPreviewThroughoutTheTransition() = SwingUtilities.invokeAndWait {
+    fun backgroundAndBlurEditsKeepOnePostPreviewThroughoutTheTransition() = SwingUtilities.invokeAndWait {
         val app = DesktopHarmonicAppBootstrap.inMemory("SurfaceEffectPreview")
         val settings = app.app.userSettings
         var preview by mutableStateOf(
             SurfacePreviewState(
                 surface = GlassSurface.Posts,
-                story = settings.story.copy(tintCardsFromImages = true, backgroundStyle = PostBackgroundStyle.Gradient),
+                story = settings.story.copy(tintCardsFromImages = true, backgroundStyle = PostBackgroundStyle.RepeatImage),
                 comments = settings.comments,
                 bookmarksEnabled = false,
                 effects = SurfaceEffectPreferences(glass = GlassPreferences(enabled = mapOf(GlassSurface.Posts to true))),
@@ -43,18 +43,25 @@ class SurfaceEffectPreviewTest {
             } == true
             return (if (matches) 1 else 0) + node.children.sumOf(::countPreviewTitles)
         }
-        try {
-            scene.render(0).close()
-            assertEquals(1, scene.semanticsOwners.sumOf { countPreviewTitles(it.unmergedRootSemanticsNode) })
-            preview = preview.copy(story = preview.story.copy(backgroundStyle = PostBackgroundStyle.Solid))
-            repeat(20) { frame ->
-                scene.render((frame + 1) * 16_666_667L).close()
+        var frame = 0L
+        fun assertSinglePreview(frames: Int) {
+            repeat(frames) {
+                scene.render(frame++ * 16_666_667L).close()
                 assertEquals(
                     1,
                     scene.semanticsOwners.sumOf { countPreviewTitles(it.unmergedRootSemanticsNode) },
-                    "Post previews on frame ${frame + 1}",
+                    "Post previews on frame $frame",
                 )
             }
+        }
+        try {
+            assertSinglePreview(1)
+            for (radius in listOf(40, 8)) {
+                preview = preview.copy(effects = preview.effects.copy(glass = preview.effects.glass.copy(postBlurRadius = radius)))
+                assertSinglePreview(4)
+            }
+            preview = preview.copy(story = preview.story.copy(backgroundStyle = PostBackgroundStyle.Solid))
+            assertSinglePreview(20)
         } finally {
             scene.close()
             app.close()
