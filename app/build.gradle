@@ -147,6 +147,10 @@ android {
 
     testOptions {
         unitTests.includeAndroidResources = true
+        unitTests.all {
+            maxParallelForks = providers.gradleProperty("harmonic.androidTestForks")
+                    .map { it.toInteger() }.getOrElse(1)
+        }
     }
 
     buildFeatures {
