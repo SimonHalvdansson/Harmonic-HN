@@ -35,13 +35,13 @@ readonly dependency_file="$DERIVED_FILE_DIR/HarmonicKitInputs.d"
 readonly temporary_dependency_file="$dependency_file.tmp"
 mkdir -p "${dependency_file:h}"
 
-escape_dependency_path() {
-    print -rn -- "$1" | sed \
-        -e 's/\\/\\\\/g' \
-        -e 's/ /\\ /g' \
-        -e 's/#/\\#/g' \
-        -e 's/:/\\:/g' \
-        -e 's/\$/$$/g'
+write_dependency_path() {
+    local escaped="$1"
+    escaped=${escaped//\\/\\\\}
+    escaped=${escaped// /\\ }
+    escaped=${escaped//\#/\\#}
+    escaped=${escaped//:/\\:}
+    print -rn -- "${escaped//\$/\$\$}"
 }
 
 tracked_files=(
@@ -63,15 +63,18 @@ tracked_directories=(
 )
 
 {
-    print -rn -- "$(escape_dependency_path "$framework_output"):"
+    write_dependency_path "$framework_output"
+    print -rn -- ':'
     for input in "${tracked_files[@]}"; do
         [[ -f "$input" ]] || continue
-        printf ' \\\n  %s' "$(escape_dependency_path "$input")"
+        printf ' \\\n  '
+        write_dependency_path "$input"
     done
     for directory in "${tracked_directories[@]}"; do
         [[ -d "$directory" ]] || continue
         while IFS= read -r input; do
-            printf ' \\\n  %s' "$(escape_dependency_path "$input")"
+            printf ' \\\n  '
+            write_dependency_path "$input"
         done < <(find "$directory" -type f -print | LC_ALL=C sort)
     done
     print
