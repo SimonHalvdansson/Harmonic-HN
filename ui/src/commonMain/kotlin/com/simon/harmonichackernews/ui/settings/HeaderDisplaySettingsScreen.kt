@@ -482,14 +482,17 @@ internal fun HeaderSettingsStatusBarProtection(
     if (statusBarHeight <= 0.dp) return
     val insetPx = with(LocalDensity.current) { statusBarHeight.roundToPx() }
     val navigationPx = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+    val header by remember(listState) {
+        derivedStateOf { listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "settings-preview" } }
+    }
+    val headerOffset by remember(listState, navigationPx, previewCanPin) {
+        derivedStateOf { header?.let { settingsPreviewOffset(listState, it, navigationPx, previewCanPin) } }
+    }
     val coverage by remember(listState, insetPx, navigationPx, previewCanPin) {
         derivedStateOf {
-            val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "settings-preview" }
-            if (header == null || insetPx <= 0) 0f else {
-                val offset = settingsPreviewOffset(listState, header, navigationPx, previewCanPin)
-                val overlap = minOf(offset + header.size, insetPx) - maxOf(offset, 0)
-                (overlap.toFloat() / insetPx).coerceIn(0f, 1f)
-            }
+            val offset = headerOffset ?: return@derivedStateOf 0f
+            val overlap = minOf(offset + (header?.size ?: 0), insetPx) - maxOf(offset, 0)
+            (overlap.toFloat() / insetPx.coerceAtLeast(1)).coerceIn(0f, 1f)
         }
     }
     val color by animateColorAsState(
@@ -498,7 +501,8 @@ internal fun HeaderSettingsStatusBarProtection(
         label = "header settings status bar",
     )
     if (listState.canScrollBackward || useArtwork) {
-        PostHeaderStatusBarProtection(statusBarHeight, useArtwork, headerCoverage = coverage) {
+        PostHeaderStatusBarProtection(statusBarHeight, useArtwork, headerCoverage = coverage,
+            headerOffsetPx = { headerOffset?.toFloat() ?: Float.NEGATIVE_INFINITY }) {
             protection(color, statusBarHeight)
         }
     }

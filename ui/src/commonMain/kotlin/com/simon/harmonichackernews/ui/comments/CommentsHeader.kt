@@ -77,6 +77,8 @@ import com.simon.harmonichackernews.ui.common.layoutHeight
 import com.simon.harmonichackernews.ui.common.layoutVerticalPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -161,6 +163,7 @@ fun CommentsHeader(
 ) {
     val categories = LocalCommentStoryCategories.current
     val peekHeader = LocalCommentsPeekHeader.current
+    var headerOrigin by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val effectiveMetaInfo = settings.headerMetaInfo.resolve(settings.hasAccountDetails)
     val detailSettings = settings.copy(headerMetaInfo = effectiveMetaInfo)
     val headerSheetProgress = { if (controller.sideBySideActive) 1f else controller.sheetSlideOffset }
@@ -249,10 +252,11 @@ fun CommentsHeader(
     )
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().onPlaced { headerOrigin = it },
     ) {
         PostHeaderSurface(
             modifier = Modifier.fillMaxWidth().zIndex(1f)
+                .trackStatusBarFadeEdge(enabled = !headerPreviewImageDisplayed) { headerOrigin }
                 .measureCommentsPeekSurface(peekHeader)
                 .commentsHeaderSurface(edgeStyle, visibleHeaderBackground),
             contentModifier = Modifier.windowInsetsPadding(contentWindowInsets)
@@ -362,10 +366,11 @@ fun CommentsHeader(
                             ) {
                                 SharedTransitionLayout {
                                     val boundsTransform = BoundsTransform { _, _ -> headerLayoutTween() }
+                                    val targetLayout = HeaderVisualLayout(
+                                        settings.headerLayout, headerPreviewImageDisplayed, effectiveMetaInfo,
+                                    )
                                     AnimatedContent(
-                                        targetState = HeaderVisualLayout(
-                                            settings.headerLayout, headerPreviewImageDisplayed, effectiveMetaInfo,
-                                        ),
+                                        targetState = targetLayout,
                                         transitionSpec = {
                                             // Clear outgoing text before the image moves through its space;
                                             // reveal rewrapped text when that movement is nearly complete.
@@ -435,7 +440,7 @@ fun CommentsHeader(
                                         }
                                         val preview: @Composable (Modifier) -> Unit = { modifier ->
                                             val imageHazeState = rememberHazeState()
-                                            Box(modifier.sharedBounds(
+                                            Box(modifier.trackStatusBarFadeEdge(visual == targetLayout) { headerOrigin }.sharedBounds(
                                                 rememberSharedContentState("image bounds"), visibility,
                                                 enter = fadeIn(tween(140, delayMillis = 160)),
                                                 exit = fadeOut(tween(80)),
