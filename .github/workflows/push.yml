@@ -13,6 +13,7 @@ run-name: Timing • ${{ inputs.experiment }}
         - host-one
         - host-two
         - host-series
+        - debug-apk
         - android-full
         - android-single-lint
         - desktop-default
@@ -313,3 +314,21 @@ jobs:
       if: matrix.os == 'windows-11-arm'
       shell: pwsh
       run: .github/scripts/verify_windows_arm64_install.ps1
+  debug:
+    name: Assemble debug APK on the candidate branch
+    if: inputs.experiment == 'debug-apk'
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: refs/heads/ci/actions-build-time-20261207
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '25'
+    - uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-read-only: true
+    - uses: android-actions/setup-android@v4
+    - name: Assemble the debug APK
+      run: ./gradlew :app:assembleDebug --max-workers=2
