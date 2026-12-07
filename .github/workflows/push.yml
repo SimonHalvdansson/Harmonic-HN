@@ -21,6 +21,7 @@ run-name: Timing • ${{ inputs.experiment }}
         - ios-packages
         - ios-prelink
         - ios-baseline
+        - archive-parallel-gc
 permissions:
   contents: read
 jobs:
@@ -247,95 +248,7 @@ jobs:
     - uses: android-actions/setup-android@v4
     - name: Assemble the debug APK
       run: ./gradlew :app:assembleDebug --max-workers=2
-  archive:
-    name: iOS unsigned Release
-    runs-on: xcode-27
-    permissions:
-      contents: read
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-      ORG_GRADLE_PROJECT_harmonicAndroidHostEnabled: 'false'
-    steps:
-    - uses: actions/checkout@v7
-    - uses: actions/setup-java@v6
-      with:
-        distribution: temurin
-        java-version: '25'
-    - uses: gradle/actions/setup-gradle@v6
-    - name: Set up Android SDK
-      uses: android-actions/setup-android@v4
-    - name: Identify Kotlin and Apple toolchains
-      id: konan-toolchain
-      shell: bash
-      run: |
-        set -euo pipefail
-        kotlin=$(sed -n 's/^kotlin = "\([^"]*\)"/\1/p' gradle/libs.versions.toml)
-        test -n "$kotlin"
-        xcode_version=$(xcodebuild -version)
-        test -n "$xcode_version"
-        printf '%s\n' "$xcode_version"
-        echo "kotlin=$kotlin" >> "$GITHUB_OUTPUT"
-        echo "xcode=$(printf '%s' "$xcode_version" | shasum -a 256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-    - name: Cache Kotlin Native toolchain and dependencies
-      uses: actions/cache/restore@v6
-      with:
-        path: ~/.konan
-        key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.konan-toolchain.outputs.kotlin }}-${{ steps.konan-toolchain.outputs.xcode
-          }}
-        restore-keys: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.konan-toolchain.outputs.kotlin }}-${{ steps.konan-toolchain.outputs.xcode
-          }}-
-    - name: Archive unsigned iOS device app
-      shell: bash
-      run: |
-        set -euo pipefail
-        sysctl hw.memsize hw.ncpu
-        (
-          while true; do
-            date -u '+%H:%M:%S'
-            sysctl vm.swapusage
-            ps -A -o rss=,comm= | awk '/java$/ {total += $1} END {print "Java resident MiB:", int(total / 1024)}'
-            sleep 30
-          done
-        ) > "$RUNNER_TEMP/harmonic-build-memory.txt" 2>&1 &
-        monitor=$!
-        trap 'kill "$monitor" || true; cat "$RUNNER_TEMP/harmonic-build-memory.txt"' EXIT
-        /usr/bin/time -l xcodebuild \
-          -project ios_app/HarmonicIos.xcodeproj \
-          -scheme HarmonicIos \
-          -configuration Release \
-          -sdk iphoneos \
-          -destination 'generic/platform=iOS' \
-          -archivePath "$RUNNER_TEMP/HarmonicIos.xcarchive" \
-          -derivedDataPath "$RUNNER_TEMP/harmonic-ios-derived-data" \
-          -resultBundlePath "$RUNNER_TEMP/harmonic-ios-release.xcresult" \
-          CODE_SIGNING_ALLOWED=NO \
-          archive
-      env:
-        HARMONIC_IOS_RELEASE_JVM_ARGS: ${{ inputs.experiment == 'archive-8g' && '-Xms1024m -Xmx8192m' || '-Xms1024m -Xmx12288m' }}
-    - name: Package unsigned IPA and archive
-      shell: bash
-      run: |
-        set -euo pipefail
-        app="$RUNNER_TEMP/HarmonicIos.xcarchive/Products/Applications/HarmonicIos.app"
-        version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
-        if [[ "$version" != "$(sed -n 's/^harmonic.versionName=//p' gradle.properties)" ]]; then
-          echo "::error::Release tag must match the archived app version v$version."
-          exit 1
-        fi
-        test -f "$app/HarmonicIos"
-        test -f "$app/PrivacyInfo.xcprivacy"
-        test -f "$app/Frameworks/CLiteRTLM.framework/PrivacyInfo.xcprivacy"
-        test -d "$RUNNER_TEMP/HarmonicIos.xcarchive/dSYMs/HarmonicIos.app.dSYM"
-        mkdir -p "$RUNNER_TEMP/harmonic-ios-ipa/Payload" "$RUNNER_TEMP/ios-release"
-        ditto "$app" "$RUNNER_TEMP/harmonic-ios-ipa/Payload/HarmonicIos.app"
-        ditto -c -k --sequesterRsrc --keepParent \
-          "$RUNNER_TEMP/harmonic-ios-ipa/Payload" \
-          "$RUNNER_TEMP/ios-release/Harmonic-$version-ios-unsigned.ipa"
-        ditto -c -k --sequesterRsrc --keepParent \
-          "$RUNNER_TEMP/HarmonicIos.xcarchive" \
-          "$RUNNER_TEMP/HarmonicIos-unsigned.xcarchive.zip"
-    if: startsWith(inputs.experiment, 'archive-')
-  ios:
+  simulator:
     name: iOS KMP and Xcode verification
     if: startsWith(inputs.experiment, 'ios-')
     runs-on: xcode-27
@@ -345,7 +258,8 @@ jobs:
     steps:
     - uses: actions/checkout@v7
       with:
-        ref: ${{ inputs.experiment == 'ios-baseline' && '1c49cc29cfaa94ec6687f63ce77d86916d92f078' || '6d5aef610782dfc29ab5713a9b9e49dcea4c9cb5' }}
+        ref: ${{ inputs.experiment == 'ios-baseline' && '1c49cc29cfaa94ec6687f63ce77d86916d92f078' || '6d5aef610782dfc29ab5713a9b9e49dcea4c9cb5'
+          }}
     - uses: actions/setup-java@v6
       with:
         distribution: temurin
@@ -427,3 +341,93 @@ jobs:
           -skip-testing:HarmonicIosTests/IosReadAloudTests/testSystemVoiceCompletesAndIgnoresCancelledUtterances \
           CODE_SIGNING_ALLOWED=NO \
           test-without-building
+  ios:
+    name: iOS unsigned Release
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      ORG_GRADLE_PROJECT_harmonicAndroidHostEnabled: 'false'
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '25'
+    - uses: gradle/actions/setup-gradle@v6
+    - name: Set up Android SDK
+      uses: android-actions/setup-android@v4
+    - name: Identify Kotlin and Apple toolchains
+      id: konan-toolchain
+      shell: bash
+      run: |
+        set -euo pipefail
+        kotlin=$(sed -n 's/^kotlin = "\([^"]*\)"/\1/p' gradle/libs.versions.toml)
+        test -n "$kotlin"
+        xcode_version=$(xcodebuild -version)
+        test -n "$xcode_version"
+        printf '%s\n' "$xcode_version"
+        echo "kotlin=$kotlin" >> "$GITHUB_OUTPUT"
+        echo "xcode=$(printf '%s' "$xcode_version" | shasum -a 256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+    - name: Cache Kotlin Native toolchain and dependencies
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.konan
+        key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.konan-toolchain.outputs.kotlin }}-${{ steps.konan-toolchain.outputs.xcode
+          }}
+        restore-keys: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.konan-toolchain.outputs.kotlin }}-${{ steps.konan-toolchain.outputs.xcode
+          }}-
+    - name: Archive unsigned iOS device app
+      shell: bash
+      run: |
+        set -euo pipefail
+        sysctl hw.memsize hw.ncpu
+        (
+          while true; do
+            date -u '+%H:%M:%S'
+            sysctl vm.swapusage
+            ps -A -o rss=,comm= | awk '/java$/ {total += $1} END {print "Java resident MiB:", int(total / 1024)}'
+            ps -A -o command= | awk '/[o]rg.gradle.launcher.daemon.bootstrap.GradleDaemon/ {for (i=1;i<=NF;i++) if ($i ~ /^-Xmx[0-9]/ || $i ~ /^-XX:[+]Use[A-Za-z0-9]+GC$/) print "Gradle JVM:", $i}'
+            sleep 30
+          done
+        ) > "$RUNNER_TEMP/harmonic-build-memory.txt" 2>&1 &
+        monitor=$!
+        trap 'kill "$monitor" || true; cat "$RUNNER_TEMP/harmonic-build-memory.txt"' EXIT
+        /usr/bin/time -l xcodebuild \
+          -project ios_app/HarmonicIos.xcodeproj \
+          -scheme HarmonicIos \
+          -configuration Release \
+          -sdk iphoneos \
+          -destination 'generic/platform=iOS' \
+          -archivePath "$RUNNER_TEMP/HarmonicIos.xcarchive" \
+          -derivedDataPath "$RUNNER_TEMP/harmonic-ios-derived-data" \
+          -resultBundlePath "$RUNNER_TEMP/harmonic-ios-release.xcresult" \
+          CODE_SIGNING_ALLOWED=NO \
+          archive
+      env:
+        HARMONIC_IOS_RELEASE_JVM_ARGS: ${{ inputs.experiment == 'archive-8g' && '-Xms1024m -Xmx8192m' || inputs.experiment == 'archive-parallel-gc'
+          && '-Xms1024m -Xmx12288m -XX:+UseParallelGC' || '-Xms1024m -Xmx12288m' }}
+    - name: Package unsigned IPA and archive
+      shell: bash
+      run: |
+        set -euo pipefail
+        app="$RUNNER_TEMP/HarmonicIos.xcarchive/Products/Applications/HarmonicIos.app"
+        version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
+        if [[ "$version" != "$(sed -n 's/^harmonic.versionName=//p' gradle.properties)" ]]; then
+          echo "::error::Release tag must match the archived app version v$version."
+          exit 1
+        fi
+        test -f "$app/HarmonicIos"
+        test -f "$app/PrivacyInfo.xcprivacy"
+        test -f "$app/Frameworks/CLiteRTLM.framework/PrivacyInfo.xcprivacy"
+        test -d "$RUNNER_TEMP/HarmonicIos.xcarchive/dSYMs/HarmonicIos.app.dSYM"
+        mkdir -p "$RUNNER_TEMP/harmonic-ios-ipa/Payload" "$RUNNER_TEMP/ios-release"
+        ditto "$app" "$RUNNER_TEMP/harmonic-ios-ipa/Payload/HarmonicIos.app"
+        ditto -c -k --sequesterRsrc --keepParent \
+          "$RUNNER_TEMP/harmonic-ios-ipa/Payload" \
+          "$RUNNER_TEMP/ios-release/Harmonic-$version-ios-unsigned.ipa"
+        ditto -c -k --sequesterRsrc --keepParent \
+          "$RUNNER_TEMP/HarmonicIos.xcarchive" \
+          "$RUNNER_TEMP/HarmonicIos-unsigned.xcarchive.zip"
+    if: startsWith(inputs.experiment, 'archive-')
