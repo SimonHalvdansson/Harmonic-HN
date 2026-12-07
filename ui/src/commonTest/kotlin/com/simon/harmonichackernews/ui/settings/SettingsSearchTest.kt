@@ -93,7 +93,7 @@ class SettingsSearchTest {
             webLinks = WebLinksSettingsCapabilities(adBlocking = false, readerMode = false,
                 closeWebViewOnBack = false, preloadWebsites = false),
             notifications = false, systemSettings = false, volumeNavigation = false,
-            transparentStatusBar = false, peekStoryHeader = false,
+            peekStoryHeader = false,
         ), cloudAi = false)
         val unavailable = setOf("Block in-app browser ads", "Reader mode", "Hide browser on back",
             "Peek story header", "Preload websites", "Notifications", "Volume buttons for navigation", "Transparent status bar", "API Key")

@@ -182,7 +182,6 @@ data class CachePreferences(
 
 data class GeneralPreferences(
     val bookmarksEnabled: Boolean,
-    val transparentStatusBar: Boolean,
     val specialNighttimeTheme: Boolean,
     val showChangelog: Boolean,
 )

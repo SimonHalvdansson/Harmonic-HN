@@ -20,7 +20,6 @@ import com.simon.harmonichackernews.resources.ic_layers
 import com.simon.harmonichackernews.resources.ic_open_in_new
 import com.simon.harmonichackernews.resources.ic_palette
 import com.simon.harmonichackernews.resources.ic_style
-import com.simon.harmonichackernews.resources.ic_visibility
 import com.simon.harmonichackernews.resources.settings_section_appearance
 import com.simon.harmonichackernews.settings.AppearanceBooleanPreference
 import com.simon.harmonichackernews.settings.StoryListSelector
@@ -31,8 +30,6 @@ data class AppearanceSettingsUiState(
     val fontLabel: String,
     val paletteTintSummary: String,
     val paletteTintEnabled: Boolean,
-    val showTransparentStatusBar: Boolean,
-    val transparentStatusBar: Boolean,
     val compactHeader: Boolean,
     val showExtraSidePadding: Boolean = false,
     val extraSidePadding: ExtraSidePadding = ExtraSidePadding.Standard,
@@ -42,7 +39,6 @@ data class AppearanceSettingsUiState(
 
 enum class AppearanceBooleanSetting(internal val preference: AppearanceBooleanPreference) {
     SpecialNighttime(AppearanceBooleanPreference.SPECIAL_NIGHTTIME),
-    TransparentStatusBar(AppearanceBooleanPreference.TRANSPARENT_STATUS_BAR),
     CompactHeader(AppearanceBooleanPreference.COMPACT_HEADER),
 }
 
@@ -52,7 +48,6 @@ fun AppearanceSettingsScreen(
     showNavigation: Boolean,
     onBack: () -> Unit,
     onNavigate: (SettingsSection) -> Unit,
-    onBooleanChanged: (AppearanceBooleanSetting, Boolean) -> Unit,
     onStyleRequested: () -> Unit,
     contentVersion: Int = 0,
     onExtraSidePaddingChanged: (ExtraSidePadding) -> Unit = {},
@@ -90,17 +85,6 @@ fun AppearanceSettingsScreen(
                     enabled = state.paletteTintEnabled,
                     onClick = { onNavigate(SettingsSection.PaletteTint) },
                 )
-                if (state.showTransparentStatusBar) {
-                    SettingsDivider()
-                    SwitchSettingRow(
-                        title = "Transparent status bar",
-                        icon = Res.drawable.ic_visibility,
-                        checked = state.transparentStatusBar,
-                        onCheckedChange = {
-                            onBooleanChanged(AppearanceBooleanSetting.TransparentStatusBar, it)
-                        },
-                    )
-                }
                 SettingsDivider()
                 SettingRow(
                     title = "Stories header",

@@ -145,7 +145,6 @@ object UserPreferenceKeys {
     const val NITTER_INSTANCE_URL = "pref_nitter_instance_url"
     const val ARCHIVE_REDIRECT_DOMAINS = "pref_archive_redirect_domains"
     const val BOOKMARKS_ENABLED = "pref_bookmarks_enabled"
-    const val TRANSPARENT_STATUS_BAR = "pref_transparent_status_bar"
     const val SPECIAL_NIGHTTIME = "pref_special_nighttime"
     const val SHOW_CHANGELOG = "pref_show_changelog"
 }
@@ -427,7 +426,6 @@ class StoredUserSettings(
     override val general: GeneralPreferences
         get() = GeneralPreferences(
             bookmarksEnabled = boolean(UserPreferenceKeys.BOOKMARKS_ENABLED, true),
-            transparentStatusBar = boolean(UserPreferenceKeys.TRANSPARENT_STATUS_BAR, false),
             specialNighttimeTheme = boolean(UserPreferenceKeys.SPECIAL_NIGHTTIME, false),
             showChangelog = boolean(UserPreferenceKeys.SHOW_CHANGELOG, true),
         )

@@ -206,17 +206,12 @@ private fun PortableAppearanceSettings(
     onBack: () -> Unit,
     onNavigate: (SettingsSection) -> Unit,
 ) {
-    fun themeChanged() = app.appearance.refreshSelection()
-
     AppearanceSettingsRoute(
         repository = app.settings,
-        labels = AppearanceRouteLabels(
-            showTransparentStatusBar = false,
-        ),
+        labels = AppearanceRouteLabels(),
         showNavigation = showNavigation,
         onBack = onBack,
         onNavigate = onNavigate,
-        onThemeChanged = ::themeChanged,
         onStyleRequested = { scene.navigation.openWelcome(styleChooser = true) },
     )
 }

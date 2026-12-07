@@ -116,7 +116,6 @@ fun SettingsShell(
                                 target == SettingsSection.StoriesHeader || target == SettingsSection.SurfaceEffect,
                         )
                     },
-                    onThemeChanged = onThemeChanged,
                 )
                 SettingsSection.SurfaceEffect -> SurfaceEffectSettingsRoute(dependencies.settings, categorySettings, onBack)
                 SettingsSection.StoriesHeader -> StoriesHeaderSettingsRoute(dependencies.settings, onBack)

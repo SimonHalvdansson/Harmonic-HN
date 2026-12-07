@@ -805,7 +805,7 @@ private fun DesktopSettingsShell(
         searchCapabilities = SettingsSearchCapabilities(
             webLinks = desktopWebLinksSettingsCapabilities(),
             notifications = false, systemSettings = false, volumeNavigation = false,
-            transparentStatusBar = false, twoPane = true,
+            twoPane = true,
             peekStoryHeader = !isTwoPane,
         ),
         renderList = { selectedSection, showSelection, onBack, onSectionSelected ->

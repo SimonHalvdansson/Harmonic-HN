@@ -259,7 +259,6 @@ class AppearanceSettingsPresenter(
     fun state(
         themeLabel: String,
         fontLabel: String,
-        showTransparentStatusBar: Boolean,
         settings: AppSettings = repository.snapshot(),
     ): AppearanceSettingsUiState {
         val tintEnabled = settings.story.tintCardsFromImages
@@ -272,8 +271,6 @@ class AppearanceSettingsPresenter(
                 "Enable in Stories settings"
             },
             paletteTintEnabled = tintEnabled,
-            showTransparentStatusBar = showTransparentStatusBar,
-            transparentStatusBar = settings.general.transparentStatusBar,
             compactHeader = settings.story.compactHeader,
             storyListSelector = settings.story.listSelector,
             surfaceEffectMode = settings.appearance.surfaceEffectMode,

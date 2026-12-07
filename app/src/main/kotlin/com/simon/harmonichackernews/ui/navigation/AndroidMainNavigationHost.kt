@@ -137,9 +137,9 @@ object AndroidMainNavigationHost {
                     val schemes = settings.appearance.colorSchemes
                     ThemeSelection.forScheme(schemes.forMode(dark), dark, schemes.styleForMode(dark))
                 } ?: themeSelection
-                LaunchedEffect(windowTheme, LocalConfiguration.current, settings.general.transparentStatusBar) {
+                LaunchedEffect(windowTheme, LocalConfiguration.current) {
                     AndroidActivityTheme.setupTheme(activity, windowTheme)
-                    controller.onWindowThemeApplied(activity.window.statusBarColor)
+                    controller.onWindowThemeApplied()
                 }
                 ProvideHarmonicUiDependencies(dependencies) {
                     HarmonicTheme(

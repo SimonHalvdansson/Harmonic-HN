@@ -8,7 +8,6 @@ data class SettingsSearchCapabilities(
     val notifications: Boolean = true,
     val systemSettings: Boolean = true,
     val volumeNavigation: Boolean = true,
-    val transparentStatusBar: Boolean = true,
     val twoPane: Boolean = false,
     val commentsSwipeBack: Boolean = false,
     val peekStoryHeader: Boolean = true,
@@ -126,8 +125,6 @@ internal fun settingsSearchCatalog(
     page(SettingsSection.About, "version github privacy changelog updates")
     page(SettingsSection.Licenses, "open source libraries copyright dependencies")
 
-    if (capabilities.transparentStatusBar) group(SettingsSection.Appearance, "Visual",
-        "Transparent status bar" to "edge to edge system clock icons transparency")
     group(SettingsSection.Appearance, "Other", "Preset" to "style default compact reset appearance")
     if (capabilities.twoPane) group(SettingsSection.Appearance, "Two panes",
         "Extra side padding" to "margins width space tablet")

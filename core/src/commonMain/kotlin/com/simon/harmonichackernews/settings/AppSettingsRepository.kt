@@ -92,7 +92,6 @@ enum class AppearanceBooleanPreference(internal val storageKey: String) {
     NIGHTTIME_PURE_BLACK_DARK_MODE(ColorSchemePreferences.NIGHTTIME_PURE_BLACK_KEY),
     APPLY_FONT_EVERYWHERE(UserPreferenceKeys.APPLY_FONT_EVERYWHERE),
     SPECIAL_NIGHTTIME(UserPreferenceKeys.SPECIAL_NIGHTTIME),
-    TRANSPARENT_STATUS_BAR(UserPreferenceKeys.TRANSPARENT_STATUS_BAR),
     COMPACT_HEADER(UserPreferenceKeys.COMPACT_HEADER),
 }
 

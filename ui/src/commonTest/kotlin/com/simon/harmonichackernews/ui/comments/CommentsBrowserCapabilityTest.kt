@@ -38,7 +38,7 @@ class CommentsBrowserCapabilityTest {
                             displaySettings = display,
                             reading = settings.reading.copy(pullToOpenBrowser = optIn),
                             integratedWebView = integrated,
-                            smoothScroll = true, transparentStatusBar = false,
+                            smoothScroll = true,
                         ),
                     )
                     kotlin.test.assertEquals(optIn && !integrated && link,
@@ -64,7 +64,6 @@ class CommentsBrowserCapabilityTest {
                 reading = settings.reading,
                 integratedWebView = settings.reading.integratedWebView,
                 smoothScroll = true,
-                transparentStatusBar = false,
             ),
         )
         val platform = CommentsPlatformPresentation(
@@ -94,7 +93,6 @@ class CommentsBrowserCapabilityTest {
                 reading = settings.reading,
                 integratedWebView = true,
                 smoothScroll = true,
-                transparentStatusBar = false,
             ),
         )
         val platform = CommentsPlatformPresentation(
@@ -126,7 +124,7 @@ class CommentsBrowserCapabilityTest {
                         hasAccountDetails = false, canProvideSummary = false,
                     ),
                     reading = settings.reading, integratedWebView = true,
-                    smoothScroll = true, transparentStatusBar = false,
+                    smoothScroll = true,
                 ),
             )
             for (supported in listOf(true, false, true)) {

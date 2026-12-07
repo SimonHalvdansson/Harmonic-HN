@@ -44,7 +44,7 @@ object AndroidActivityTheme {
         val window = activity.getWindow()
         val background = harmonicThemePalette(activity, selection).colorScheme.pageBackground.toArgb()
         window.setBackgroundDrawable(ColorDrawable(background))
-        window.statusBarColor = background
+        window.statusBarColor = Color.TRANSPARENT
         val insetsController = WindowCompat.getInsetsController(window, window.getDecorView())
         insetsController.setAppearanceLightStatusBars(!selection.dark)
         insetsController.setAppearanceLightNavigationBars(!selection.dark)
@@ -57,10 +57,6 @@ object AndroidActivityTheme {
             // color manually.
             val navBarColor = if (selection.dark) defaultDarkScrim else defaultLightScrim
             window.setNavigationBarColor(navBarColor)
-        }
-
-        if (activity.harmonicAppComposition.userSettings.general.transparentStatusBar) {
-            window.setStatusBarColor(Color.TRANSPARENT)
         }
     }
 

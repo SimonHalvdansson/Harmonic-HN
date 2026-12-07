@@ -324,7 +324,6 @@ fun DebugSettingsRoute(
 }
 
 data class AppearanceRouteLabels(
-    val showTransparentStatusBar: Boolean,
     val dynamicColorAvailable: Boolean = true,
     val showExtraSidePadding: Boolean = false,
 )
@@ -342,7 +341,6 @@ fun AppearanceSettingsRoute(
     showNavigation: Boolean,
     onBack: () -> Unit,
     onNavigate: (SettingsSection) -> Unit,
-    onThemeChanged: () -> Unit,
     onStyleRequested: () -> Unit,
 ) {
     val presenter = remember(repository) { AppearanceSettingsPresenter(repository) }
@@ -355,7 +353,6 @@ fun AppearanceSettingsRoute(
                 settings.appearance,
             ),
             fontLabel = settings.story.fontChoice.label,
-            showTransparentStatusBar = labels.showTransparentStatusBar,
         ).copy(
             showExtraSidePadding = splitLayout.supportsTwoPane && labels.showExtraSidePadding,
             extraSidePadding = settings.appearance.extraSidePadding,
@@ -363,11 +360,6 @@ fun AppearanceSettingsRoute(
         showNavigation = showNavigation,
         onBack = onBack,
         onNavigate = onNavigate,
-        onBooleanChanged = { setting, value ->
-            if (SettingsPlatformEffect.ThemeChanged in presenter.setBoolean(setting, value)) {
-                onThemeChanged()
-            }
-        },
         onStyleRequested = onStyleRequested,
         onExtraSidePaddingChanged = repository::setExtraSidePadding,
         contentVersion = settings.hashCode(),

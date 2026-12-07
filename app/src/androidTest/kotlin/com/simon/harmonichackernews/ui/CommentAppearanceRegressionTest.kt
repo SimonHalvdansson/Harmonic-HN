@@ -471,7 +471,7 @@ class CommentAppearanceRegressionTest {
         )
         val feature = CommentsState(story = story, presenter = CommentsPresenterState(thread = thread),
             settings = CommentsSettingsState(settings.copy(markNewComments = false),
-                (compose.activity.application as HarmonicApplication).composition.userSettings.reading, false, true, false),
+                (compose.activity.application as HarmonicApplication).composition.userSettings.reading, false, true),
             debugMarkAllCommentsNew = true)
         val platform = CommentsPlatformPresentation(false, false, false, topInsetPx = 0, contentInsetLeftPx = 0, contentInsetRightPx = 0)
         val debug = requireNotNull(CommentsScreenStateFactory.create(feature, platform))

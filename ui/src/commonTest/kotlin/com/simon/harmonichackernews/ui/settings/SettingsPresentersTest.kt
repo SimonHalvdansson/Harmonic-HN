@@ -29,12 +29,12 @@ class SettingsPresentersTest {
         val presenter = AppearanceSettingsPresenter(repository)
         assertEquals(
             SurfaceEffectMode.Glass,
-            presenter.state("Default", "Default", showTransparentStatusBar = true).surfaceEffectMode,
+            presenter.state("Default", "Default").surfaceEffectMode,
         )
         repository.setSurfaceEffectMode(SurfaceEffectMode.Solid)
         assertEquals(
             SurfaceEffectMode.Solid,
-            presenter.state("Default", "Default", showTransparentStatusBar = true).surfaceEffectMode,
+            presenter.state("Default", "Default").surfaceEffectMode,
         )
     }
 
@@ -47,7 +47,7 @@ class SettingsPresentersTest {
 
         assertEquals(
             StoryListSelector.CHIPS,
-            presenter.state("Default", "Default", showTransparentStatusBar = true).storyListSelector,
+            presenter.state("Default", "Default").storyListSelector,
         )
     }
 

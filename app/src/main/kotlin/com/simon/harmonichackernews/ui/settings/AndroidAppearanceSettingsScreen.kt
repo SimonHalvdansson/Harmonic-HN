@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.dp
 import com.simon.harmonichackernews.R
@@ -21,22 +20,18 @@ fun AndroidAppearanceSettingsScreen(
     showNavigation: Boolean,
     onBack: () -> Unit,
     onNavigate: (SettingsSection) -> Unit,
-    onThemeChanged: () -> Unit,
 ) {
-    val resources = LocalResources.current
     val app = LocalHarmonicUiDependencies.current
     val repository = app.settings
     AppearanceSettingsRoute(
         repository = repository,
         labels = AppearanceRouteLabels(
-            showTransparentStatusBar = resources.getBoolean(R.bool.before_android_15),
             dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
             showExtraSidePadding = dimensionResource(R.dimen.extra_pane_padding) > 0.dp,
         ),
         showNavigation = showNavigation,
         onBack = onBack,
         onNavigate = onNavigate,
-        onThemeChanged = onThemeChanged,
         onStyleRequested = { app.navigation.openWelcome(styleChooser = true) },
     )
 }

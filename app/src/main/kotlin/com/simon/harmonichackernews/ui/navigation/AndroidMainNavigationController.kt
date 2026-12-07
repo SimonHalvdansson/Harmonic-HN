@@ -301,8 +301,8 @@ class AndroidMainNavigationController internal constructor(
         commentsCoordinator?.onConfigurationChanged(newConfig)
     }
 
-    internal fun onWindowThemeApplied(statusBarColor: Int) {
-        commentsCoordinatorCache.values.forEach { it.onWindowThemeApplied(statusBarColor) }
+    internal fun onWindowThemeApplied() {
+        commentsCoordinatorCache.values.forEach { it.onWindowThemeApplied() }
     }
 
     fun applySettingsChanges() = storiesCoordinator?.onResume()

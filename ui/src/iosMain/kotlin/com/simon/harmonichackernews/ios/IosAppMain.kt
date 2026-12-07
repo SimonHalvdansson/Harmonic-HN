@@ -923,7 +923,7 @@ private fun IosSettingsShell(
                 searchCapabilities = SettingsSearchCapabilities(
                     commentTranslation = app.platform.commentTranslation != null,
                     webLinks = WebLinksSettingsCapabilities(adBlocking = false, closeWebViewOnBack = false),
-                    systemSettings = false, volumeNavigation = false, transparentStatusBar = false,
+                    systemSettings = false, volumeNavigation = false,
                     twoPane = supportsTwoPane,
                 ),
                 renderList = { selectedSection, showSelection, onBack, onSectionSelected ->

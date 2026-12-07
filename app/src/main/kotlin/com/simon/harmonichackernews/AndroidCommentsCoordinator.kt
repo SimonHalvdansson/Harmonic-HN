@@ -240,7 +240,7 @@ class AndroidCommentsCoordinator(
             debugMarkAllCommentsNew = destination.debugMarkAllCommentsNew,
         )
 
-        statusBars.capture()
+        statusBars.attach()
         updateCommentsStatusBarAppearance()
 
         refreshPresentationCapabilities()
@@ -749,8 +749,6 @@ class AndroidCommentsCoordinator(
         statusBars.update(
             root = root,
             sheetExpanded = isBottomSheetFullyExpanded && composeController?.browserPullActive != true,
-            adaptive = navigation.isAdaptiveTwoPane(),
-            transparent = commentsStore.state.value.settings?.transparentStatusBar == true,
         )
     }
 
@@ -830,8 +828,7 @@ class AndroidCommentsCoordinator(
         if (isActive) refreshPresentationCapabilities()
     }
 
-    internal fun onWindowThemeApplied(statusBarColor: Int) {
-        statusBars.updateHostColor(statusBarColor)
+    internal fun onWindowThemeApplied() {
         if (hostActive) syncCommentsStatusBarProtection()
     }
 
@@ -979,7 +976,6 @@ class AndroidCommentsCoordinator(
             controller.completeCommentActionDismiss(dispatchPendingAction = false)
         }
         openingWork.close()
-        statusBars.restore()
 
         val rootView = attachedRoot
         if (rootView != null) {

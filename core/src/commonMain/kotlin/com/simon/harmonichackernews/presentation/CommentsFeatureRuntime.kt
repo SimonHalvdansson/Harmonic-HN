@@ -77,7 +77,6 @@ data class CommentsSettingsState(
     val reading: ReadingPreferences,
     val integratedWebView: Boolean,
     val smoothScroll: Boolean,
-    val transparentStatusBar: Boolean,
     val version: Long = 0L,
     val themeRefreshVersion: Long = 0L,
 )
@@ -338,15 +337,13 @@ class CommentsFeatureRuntime(
             reading = reading,
             integratedWebView = shouldUseIntegratedWebView(reading.integratedWebView),
             smoothScroll = settings.comments.smoothScroll,
-            transparentStatusBar = settings.general.transparentStatusBar,
             version = (previous?.version ?: -1L) + 1L,
             themeRefreshVersion = (previous?.themeRefreshVersion ?: 0L) +
                 if (previous != null && previous.displaySettings.theme != display.theme) 1L else 0L,
         )
         if (previous?.displaySettings == display && previous.reading == reading &&
             previous.integratedWebView == next.integratedWebView &&
-            previous.smoothScroll == next.smoothScroll &&
-            previous.transparentStatusBar == next.transparentStatusBar
+            previous.smoothScroll == next.smoothScroll
         ) {
             requestHeaderPreview()
             return
