@@ -18,6 +18,8 @@ readonly repository_root="$SRCROOT/.."
 cd "$repository_root"
 gradle_arguments=(:ui:embedAndSignAppleFrameworkForXcode)
 if [[ "${CONFIGURATION:-}" == "Release" ]]; then
+    : "${HARMONIC_IOS_RELEASE_JVM_ARGS:?This timing control requires explicit release JVM arguments}"
+    print -r -- "Measured release JVM arguments: $HARMONIC_IOS_RELEASE_JVM_ARGS"
     # Kotlin/Native release optimization exhausts the shared 6 GiB heap.
     gradle_arguments+=("-Dorg.gradle.jvmargs=${HARMONIC_IOS_RELEASE_JVM_ARGS:--Xms1024m -Xmx12288m}")
 fi
