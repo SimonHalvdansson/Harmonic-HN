@@ -334,16 +334,17 @@ jobs:
           xcode_version=$(xcodebuild -version)
           test -n "$xcode_version"
           printf '%s\n' "$xcode_version"
-          echo "kotlin=$kotlin" >> "$GITHUB_OUTPUT"
-          echo "xcode=$(printf '%s' "$xcode_version" | shasum -a 256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          xcode_hash=$(printf '%s' "$xcode_version" | shasum -a 256 | cut -d ' ' -f 1)
+          echo "key=konan-v1-$RUNNER_OS-$RUNNER_ARCH-$kotlin-$xcode_hash" >> "$GITHUB_OUTPUT"
       - name: Restore Kotlin Native toolchain and dependencies
         id: konan-cache
         uses: actions/cache/restore@v6
         with:
           path: ~/.konan
           # App versions and unrelated dependency changes can reuse the same compiler and SDK.
-          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.konan-toolchain.outputs.kotlin }}-${{ steps.konan-toolchain.outputs.xcode }}
-          restore-keys: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.konan-toolchain.outputs.kotlin }}-${{ steps.konan-toolchain.outputs.xcode }}-
+          key: ${{ steps.konan-toolchain.outputs.key }}
+          # Existing entries for this toolchain have an extra project hash.
+          restore-keys: ${{ steps.konan-toolchain.outputs.key }}-
       - name: Run iOS KMP tests and resolve Swift packages
         shell: bash
         run: |
