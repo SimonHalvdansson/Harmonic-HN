@@ -1,15 +1,12 @@
 package com.simon.harmonichackernews.ui.settings
 
-import com.simon.harmonichackernews.settings.ExtraSidePadding
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.simon.harmonichackernews.ui.common.TextButton
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import com.simon.harmonichackernews.resources.Res
@@ -17,10 +14,11 @@ import com.simon.harmonichackernews.resources.ic_view_agenda
 import com.simon.harmonichackernews.resources.ic_design_services
 import com.simon.harmonichackernews.resources.ic_font_download
 import com.simon.harmonichackernews.resources.ic_layers
-import com.simon.harmonichackernews.resources.ic_open_in_new
+import com.simon.harmonichackernews.resources.ic_chevron_right
 import com.simon.harmonichackernews.resources.ic_palette
 import com.simon.harmonichackernews.resources.ic_style
 import com.simon.harmonichackernews.resources.settings_section_appearance
+import com.simon.harmonichackernews.settings.ExtraSidePadding
 import com.simon.harmonichackernews.settings.AppearanceBooleanPreference
 import com.simon.harmonichackernews.settings.StoryListSelector
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
@@ -60,22 +58,22 @@ fun AppearanceSettingsScreen(
         contentVersion = contentVersion,
     ) {
         item {
-            SettingsCategory("Colors") {
+            SettingsCard(Modifier.padding(top = 8.dp)) {
+                SettingRow(
+                    title = "Choose your style",
+                    summary = "Preview Glass, Expressive, and Simple.",
+                    icon = Res.drawable.ic_design_services,
+                    onClick = onStyleRequested,
+                )
+            }
+        }
+        item {
+            SettingsCategory("Colors and type") {
                 SettingRow(
                     title = "Color scheme",
                     summary = state.themeLabel,
                     icon = Res.drawable.ic_style,
                     onClick = { onNavigate(SettingsSection.Theme) },
-                )
-            }
-        }
-        item {
-            SettingsCategory("Visual") {
-                SettingRow(
-                    title = "Font",
-                    summary = state.fontLabel,
-                    icon = Res.drawable.ic_font_download,
-                    onClick = { onNavigate(SettingsSection.Font) },
                 )
                 SettingsDivider()
                 SettingRow(
@@ -86,6 +84,16 @@ fun AppearanceSettingsScreen(
                     onClick = { onNavigate(SettingsSection.PaletteTint) },
                 )
                 SettingsDivider()
+                SettingRow(
+                    title = "Font",
+                    summary = state.fontLabel,
+                    icon = Res.drawable.ic_font_download,
+                    onClick = { onNavigate(SettingsSection.Font) },
+                )
+            }
+        }
+        item {
+            SettingsCategory("Layout and surfaces") {
                 SettingRow(
                     title = "Stories header",
                     summary = "Selector, compactness",
@@ -99,11 +107,8 @@ fun AppearanceSettingsScreen(
                     icon = Res.drawable.ic_layers,
                     onClick = { onNavigate(SettingsSection.SurfaceEffect) },
                 )
-            }
-        }
-        if (state.showExtraSidePadding) {
-            item {
-                SettingsCategory("Two panes") {
+                if (state.showExtraSidePadding) {
+                    SettingsDivider()
                     SegmentedSetting(
                         title = "Extra side padding",
                         options = listOf(
@@ -118,24 +123,30 @@ fun AppearanceSettingsScreen(
             }
         }
         item {
-            Column {
-                SettingsCategoryHeading("Other")
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    AppearanceShortcut("Preset", Res.drawable.ic_design_services, onStyleRequested)
-                    AppearanceShortcut("Stories settings", Res.drawable.ic_open_in_new) { onNavigate(SettingsSection.Stories) }
-                    AppearanceShortcut("Comments settings", Res.drawable.ic_open_in_new) { onNavigate(SettingsSection.Comments) }
-                    AppearanceShortcut("Post header settings", Res.drawable.ic_open_in_new) { onNavigate(SettingsSection.HeaderDisplay) }
-                }
+            SettingsCategory("Related settings") {
+                RelatedSettingRow(SettingsSection.Stories, onNavigate)
+                SettingsDivider()
+                RelatedSettingRow(SettingsSection.Comments, onNavigate)
+                SettingsDivider()
+                RelatedSettingRow(SettingsSection.HeaderDisplay, onNavigate)
             }
         }
     }
 }
 
 @Composable
-private fun AppearanceShortcut(title: String, icon: DrawableResource, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.settingsSearchTarget(title)) {
-        Icon(painterResource(icon), null, Modifier.size(ButtonDefaults.IconSize))
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(title)
-    }
+private fun RelatedSettingRow(section: SettingsSection, onNavigate: (SettingsSection) -> Unit) {
+    SettingRow(
+        title = stringResource(section.titleResource),
+        icon = null,
+        onClick = { onNavigate(section) },
+        trailing = {
+            Icon(
+                painter = painterResource(Res.drawable.ic_chevron_right),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+    )
 }

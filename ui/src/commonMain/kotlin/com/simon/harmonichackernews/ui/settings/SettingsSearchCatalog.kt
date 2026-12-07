@@ -125,8 +125,8 @@ internal fun settingsSearchCatalog(
     page(SettingsSection.About, "version github privacy changelog updates")
     page(SettingsSection.Licenses, "open source libraries copyright dependencies")
 
-    group(SettingsSection.Appearance, "Other", "Preset" to "style default compact reset appearance")
-    if (capabilities.twoPane) group(SettingsSection.Appearance, "Two panes",
+    group(SettingsSection.Appearance, "", "Choose your style" to "preset preview glass expressive simple default appearance")
+    if (capabilities.twoPane) group(SettingsSection.Appearance, "Layout and surfaces",
         "Extra side padding" to "margins width space tablet")
     group(SettingsSection.Theme, "Color scheme",
         "Pure black dark mode" to "black amoled oled dark override neutral flat tint",
