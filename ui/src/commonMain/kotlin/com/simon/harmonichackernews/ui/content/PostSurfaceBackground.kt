@@ -181,8 +181,8 @@ internal fun PostSurfaceBackground(
     val motion = MaterialTheme.motionScheme
     val gradientTarget = if (gradient && endColor != null) 1f else 0f
     val imageTarget = if (repeatImage && painter != null) 0.18f else 0f
-    val gradientAlpha = if (animate) animateFloatAsState(gradientTarget, motion.defaultEffectsSpec(), label = "Gradient opacity") else null
-    val imageAlpha = if (animate) animateFloatAsState(imageTarget, motion.defaultEffectsSpec(), label = "Blurred image opacity") else null
+    val gradientAlpha = if (animate || (header && gradient)) animateFloatAsState(gradientTarget, motion.defaultEffectsSpec(), label = "Gradient opacity") else null
+    val imageAlpha = if (animate || (header && repeatImage)) animateFloatAsState(imageTarget, motion.defaultEffectsSpec(), label = "Blurred image opacity") else null
     val animatedStart = if (animate && startColor != null) animateColorAsState(startColor, motion.defaultEffectsSpec(), label = "Gradient start") else null
     val animatedEnd = if (animate && endColor != null) animateColorAsState(endColor, motion.defaultEffectsSpec(), label = "Gradient end") else null
     val paint = Modifier.drawWithCache {

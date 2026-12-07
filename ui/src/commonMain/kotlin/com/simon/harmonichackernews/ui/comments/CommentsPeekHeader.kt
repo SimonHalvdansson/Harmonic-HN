@@ -108,7 +108,19 @@ internal class CommentsPeekHeaderState(
             return commentsPeekHandoff(item.offset.toFloat(), title, topInsetPx.toFloat())
         }
 
-    val coverage: Float get() = reveal.let { if (it == 0f) 0f else it * (1f - handoff) }
+    val peekOpacity: Float get() = reveal * (1f - handoff)
+    val statusBarCoverage: Float get() = maxOf(peekOpacity, headerCoverage)
+
+    val headerCoverage: Float
+        get() {
+            val item = header ?: return 0f
+            if (topInsetPx <= 0) return 0f
+            // The lazy item also contains the summary, loading state and cached notices.
+            // Only the painted post surface contributes a header backdrop.
+            val bottom = item.offset + (surfaceBottom ?: item.size.toFloat())
+            val overlap = minOf(bottom, topInsetPx.toFloat()) - maxOf(item.offset, 0)
+            return (overlap / topInsetPx).coerceIn(0f, 1f)
+        }
 
     fun isShadowExposed(peekBottom: Float): Boolean {
         val item = header ?: return true
@@ -253,6 +265,8 @@ internal fun CommentsPeekHeader(
                     state.isShadowExposed(height + translation)
                 },
             settings = settings,
+            peek = true,
+            artworkOpacity = { state.peekOpacity },
             edge = edgeStyle,
             background = background,
             surfaceImageUrl = storyImage ?: favicon,

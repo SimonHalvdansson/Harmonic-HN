@@ -10,7 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.painter.Painter
 import com.simon.harmonichackernews.adapters.CommentDisplaySettings
-import com.simon.harmonichackernews.settings.PostBackgroundStyle
 import com.simon.harmonichackernews.ui.content.LocalAnimatePostBackground
 import com.simon.harmonichackernews.ui.content.PostSurfaceBackground
 import com.simon.harmonichackernews.ui.theme.pageBackground
@@ -91,13 +90,16 @@ internal fun PostHeaderSurface(
     tintBaseColor: Int,
     bundledImage: Painter? = null,
     progress: () -> Float = { 1f },
+    peek: Boolean = false,
+    artworkOpacity: () -> Float = { 1f },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(modifier) {
         val style = settings.headerTint.backgroundStyle.effective(settings.glassHeader, previewImage = settings.showHeaderPreviewImage)
-        if (LocalAnimatePostBackground.current || settings.glassHeader || style == PostBackgroundStyle.Gradient) {
+        if (LocalAnimatePostBackground.current || settings.hasArtworkHeader) {
             PostSurfaceBackground(
-                modifier = Modifier.matchParentSize(),
+                modifier = Modifier.matchParentSize().capturePostHeaderArtwork(peek, artworkOpacity)
+                    .graphicsLayer { alpha = progress() },
                 shape = RoundedCornerShape(bottomStart = edge.bottomRadius, bottomEnd = edge.bottomRadius),
                 background = background,
                 glass = settings.glassHeader,
@@ -107,7 +109,7 @@ internal fun PostHeaderSurface(
                 baseColorArgb = tintBaseColor,
                 paletteKey = settings.paletteTintMode,
                 pageBackground = MaterialTheme.colorScheme.pageBackground,
-                tintOpacity = progress,
+                tintOpacity = { 1f },
                 hasStoryImage = hasStoryImage,
                 header = true,
             )

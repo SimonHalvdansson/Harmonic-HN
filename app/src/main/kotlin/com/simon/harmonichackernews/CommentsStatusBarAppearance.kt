@@ -33,11 +33,9 @@ internal class CommentsStatusBarAppearance(private val activity: Activity) {
     }
 
     fun update(root: ProtectionLayout, sheetExpanded: Boolean, adaptive: Boolean, transparent: Boolean) {
-        val color = if (sheetExpanded) {
-            ColorUtils.blendARGB(paneColor, headerColor, headerCoverage)
-        } else {
-            paneColor
-        }
+        // The header already interpolates to the pane color as the sheet lowers. Legacy
+        // opaque system bars must follow that same color throughout the gesture.
+        val color = ColorUtils.blendARGB(paneColor, headerColor, headerCoverage)
         val protection = sheetExpanded to if (sheetExpanded) color else Color.TRANSPARENT
         if (appliedProtection != protection) {
             AndroidStatusBarProtection.setTopProtection(root, sheetExpanded, color)

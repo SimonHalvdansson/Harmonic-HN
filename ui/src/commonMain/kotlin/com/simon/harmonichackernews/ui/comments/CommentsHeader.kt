@@ -257,6 +257,7 @@ fun CommentsHeader(
             contentModifier = Modifier.windowInsetsPadding(contentWindowInsets)
                 .layoutVerticalPadding(bottom = { edgeStyle.bottomPadding }),
             settings = settings,
+            artworkOpacity = { peekHeader?.headerCoverage ?: 1f },
             edge = edgeStyle,
             background = visibleHeaderBackground,
             surfaceImageUrl = surfaceImageUrl ?: surfaceFaviconUrl,

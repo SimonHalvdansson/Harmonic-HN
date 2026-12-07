@@ -102,6 +102,10 @@ import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
 import com.simon.harmonichackernews.platform.accountOrNull
 import com.simon.harmonichackernews.summary.AiSummaryAvailabilityPolicy
 import kotlinx.coroutines.delay
+import com.simon.harmonichackernews.ui.comments.LocalPostHeaderArtwork
+import com.simon.harmonichackernews.ui.comments.PostHeaderArtwork
+import com.simon.harmonichackernews.ui.comments.PostHeaderStatusBarProtection
+import com.simon.harmonichackernews.ui.comments.hasArtworkHeader
 import com.simon.harmonichackernews.ui.comments.CommentsHazeHost
 import com.simon.harmonichackernews.ui.comments.commentsHazeSource
 import com.simon.harmonichackernews.ui.comments.headerPreviewImageSize
@@ -181,8 +185,7 @@ fun HeaderDisplaySettingsRoute(
     var headerColor by remember { mutableStateOf(background) }
     var overflowButtons by remember { mutableStateOf(emptyList<CommentsHeaderButton>()) }
     val fixedBackButton = platformStyle.backButtonRequired && !platformStyle.navigationInSideRail
-    // Capture the viewport on iOS: the retained sticky preview can translate offscreen,
-    // and the fixed Back button must then sample the settings rows instead of that preview.
+    val previewArtwork = remember(listState) { PostHeaderArtwork(listState) }
     val previewHazeState = rememberHazeState()
 
     SettingsPage(
@@ -196,10 +199,16 @@ fun HeaderDisplaySettingsRoute(
         listState = listState,
         horizontalInsets = WindowInsets(0),
         previewCanPin = previewCanPin,
-        scrollContentModifier = Modifier.commentsHazeSource(previewHazeState.takeIf { fixedBackButton }),
+        scrollContentModifier = Modifier.commentsHazeSource(
+            previewHazeState.takeIf { fixedBackButton },
+        ),
         topOverlay = {
-            HeaderSettingsStatusBarProtection(listState, headerColor,
-                previewCanPin = previewCanPin, protection = statusBarProtection)
+            CompositionLocalProvider(LocalPostHeaderArtwork provides previewArtwork) {
+                HeaderSettingsStatusBarProtection(
+                    listState, headerColor, previewCanPin = previewCanPin,
+                    useArtwork = displaySettings.hasArtworkHeader, protection = statusBarProtection,
+                )
+            }
             HeaderButtonOverflowSnackbar(overflowButtons)
             if (fixedBackButton) {
                 // iOS navigation must remain reachable even when a tall preview scrolls away.
@@ -239,6 +248,7 @@ fun HeaderDisplaySettingsRoute(
                     labels = tags.map { it.name }, categoryIds = tags.map { it.id },
                 ),
                 LocalAnimatePostBackground provides true,
+                LocalPostHeaderArtwork provides previewArtwork,
             ) {
                 HeaderDisplayPreview(displaySettings, settings.general.bookmarksEnabled, onBack, sample,
                     onHeaderColorChanged = { headerColor = it },
@@ -466,6 +476,7 @@ internal fun HeaderSettingsStatusBarProtection(
     headerColor: Color,
     statusBarHeight: Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
     previewCanPin: Boolean = true,
+    useArtwork: Boolean = false,
     protection: @Composable (Color, Dp) -> Unit,
 ) {
     if (statusBarHeight <= 0.dp) return
@@ -486,8 +497,11 @@ internal fun HeaderSettingsStatusBarProtection(
         tween(90, easing = LinearEasing),
         label = "header settings status bar",
     )
-    // Like an expanded real post, the unscrolled preview already fills the status bar.
-    if (listState.canScrollBackward) protection(color, statusBarHeight)
+    if (listState.canScrollBackward || useArtwork) {
+        PostHeaderStatusBarProtection(statusBarHeight, useArtwork, headerCoverage = coverage) {
+            protection(color, statusBarHeight)
+        }
+    }
 }
 
 /** Keep a preview that already scrolled away out of the settings while samples crossfade. */

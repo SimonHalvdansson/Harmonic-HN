@@ -56,6 +56,7 @@ import androidx.compose.material3.ripple
 import com.simon.harmonichackernews.ui.common.HarmonicPullToRefreshIndicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +69,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
@@ -237,6 +240,11 @@ fun CommentsScreen(
 
     val colors = MaterialTheme.colorScheme
     val commentsHazeState = currentCommentsHazeState()
+    val statusBarArtwork = LocalPostHeaderArtwork.current
+    DisposableEffect(statusBarArtwork, listState) {
+        statusBarArtwork?.list = listState
+        onDispose { if (statusBarArtwork?.list === listState) statusBarArtwork.list = null }
+    }
     val pullToRefreshState = rememberPullToRefreshState()
     val visibleComments = controller.visibleComments
     val initialCommentsReveal = rememberInitialCommentsReveal(
@@ -298,7 +306,7 @@ fun CommentsScreen(
         }
     }
 
-    LaunchedEffect(listState, visibleComments, animatedRows.exitingIds, peekHeader) {
+    LaunchedEffect(listState, visibleComments, animatedRows.exitingIds, peekHeader, topInsetPx) {
         snapshotFlow {
             listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
         }.distinctUntilChanged().collect {
@@ -307,18 +315,9 @@ fun CommentsScreen(
         }
     }
 
-    LaunchedEffect(listState, controller, peekHeader, topInsetPx) {
+    LaunchedEffect(controller, peekHeader) {
         snapshotFlow {
-            if (controller.browserPullActive) return@snapshotFlow 0f
-            val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
-            val coverage = if (header == null || topInsetPx <= 0) {
-                0f
-            } else {
-                val overlap = minOf(header.offset + header.size, topInsetPx) -
-                    maxOf(header.offset, 0)
-                (overlap.toFloat() / topInsetPx).coerceIn(0f, 1f)
-            }
-            maxOf(coverage, peekHeader.coverage)
+            if (controller.browserPullActive) 0f else peekHeader.statusBarCoverage
         }.distinctUntilChanged().collect { coverage ->
             controller.updateStatusBarHeaderCoverage(coverage)
             controller.listener.onHeaderCoverageChanged(coverage)
@@ -649,7 +648,9 @@ fun CommentsScreen(
             topInset = statusBarInset,
             onOpen = controller.listener::onHeaderClick,
             onPullActiveChanged = { controller.browserPullActive = it },
-            modifier = Modifier.fillMaxSize().commentsHazeSource(commentsHazeState),
+            modifier = Modifier.fillMaxSize().onGloballyPositioned {
+                statusBarArtwork?.viewportTop = it.positionInWindow().y
+            }.commentsHazeSource(commentsHazeState),
         ) {
             // The story type is unknown on an uncached open. Keep the list at the same
             // composition location when it becomes an integrated browser story, otherwise

@@ -51,6 +51,7 @@ import com.simon.harmonichackernews.ui.comments.CommentsScreenController
 import com.simon.harmonichackernews.ui.comments.LocalSideBySideCommentsPortal
 import com.simon.harmonichackernews.ui.comments.rememberSideBySideCommentsContent
 import com.simon.harmonichackernews.ui.comments.lerpCommentsColor
+import com.simon.harmonichackernews.ui.comments.PostHeaderStatusBarProtection
 import com.simon.harmonichackernews.ui.comments.CommentsHazeHost
 import com.simon.harmonichackernews.ui.common.HazeHost
 import com.simon.harmonichackernews.ui.comments.CommentsUpButton
@@ -228,18 +229,14 @@ internal fun CommentsPane(
                     )
                 }
                 val showStatusBarProtection = drawStatusBarProtection &&
-                    !commentsController.browserPullActive &&
-                    !(commentsController.integratedWebView && commentsController.isScrolledToTop)
+                    commentsController.showCommentsStatusBarProtection
                 // Ask lifts the overlay above the persistent controls and status bar protection.
                 // Its scrim already dims them throughout the morph in both directions.
                 val persistentControlScrimAlpha = if (commentsController.askSurfaceVisible) 0f
                     else modalScrimAlpha
                 if (showStatusBarProtection && portal == null) {
-                    StatusBarProtection(
-                        color = statusBarColor,
-                        statusBarHeight = statusBarHeight,
-                        modalScrimAlpha = persistentControlScrimAlpha,
-                    )
+                    CommentsPaneStatusBarProtection(commentsController, statusBarColor, statusBarHeight,
+                        persistentControlScrimAlpha)
                 }
                 if (showFloatingUpButton) {
                     CommentsUpButton(
@@ -292,6 +289,23 @@ internal fun CommentsPane(
     }
 }
 
+@Composable
+private fun CommentsPaneStatusBarProtection(
+    controller: CommentsScreenController,
+    color: Color,
+    statusBarHeight: Dp,
+    modalScrimAlpha: Float,
+) {
+    PostHeaderStatusBarProtection(
+        statusBarHeight = statusBarHeight,
+        useArtwork = controller.hasArtworkHeader,
+        modifier = Modifier.zIndex(100.5f),
+        modalScrimAlpha = modalScrimAlpha,
+    ) {
+        StatusBarProtection(color, statusBarHeight, modalScrimAlpha)
+    }
+}
+
 /** All comments-local UI travels with the retained list, including menus and long-press overlays. */
 @Composable
 internal fun TwoPaneCommentsSurface(
@@ -311,13 +325,12 @@ internal fun TwoPaneCommentsSurface(
                 (controller.linkPreviewOverlay != null || controller.isCommentActionOverlayShowing())
             LaunchedEffect(modalVisible) { if (!modalVisible) scrim = 0f }
             AndroidCommentsScreen(controller, reserveUpButtonInset = false)
-            if (!controller.browserPullActive &&
-                ((controller.sideBySideActive && !incomingSheet) ||
-                    !(controller.integratedWebView && controller.isScrolledToTop))
+            if (controller.showCommentsStatusBarProtection ||
+                (!controller.browserPullActive && controller.sideBySideActive && !incomingSheet)
             ) {
-                StatusBarProtection(
-                    // The incoming header already protects its top edge. When scrolled,
-                    // match the reveal directly instead of trailing it with a second fade.
+                CommentsPaneStatusBarProtection(
+                    controller,
+                    // Match the incoming sheet's reveal directly as it crosses the status bar.
                     color = if (incomingSheet) lerpCommentsColor(
                         background,
                         controller.headerBackgroundColor ?: background,

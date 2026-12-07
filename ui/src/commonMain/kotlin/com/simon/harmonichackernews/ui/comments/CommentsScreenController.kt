@@ -160,6 +160,10 @@ class CommentsScreenController private constructor(
         internal set
     var statusBarHeaderCoverage by mutableFloatStateOf(0f)
         private set
+    val hasArtworkHeader: Boolean get() = displaySettings?.hasArtworkHeader == true
+    val showCommentsStatusBarProtection: Boolean
+        get() = !browserPullActive && (hasArtworkHeader || !integratedWebView || !isScrolledToTop)
+
     var contentVersion by mutableIntStateOf(0)
         private set
     var headerPreviewSuppressed by mutableStateOf(false)

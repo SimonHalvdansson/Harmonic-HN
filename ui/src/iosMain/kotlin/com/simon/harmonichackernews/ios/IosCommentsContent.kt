@@ -434,8 +434,7 @@ internal fun IosCommentsContent(
         host.controller.statusBarHeaderColor ?: background,
         host.controller.statusBarHeaderCoverage,
     )
-    val showStatusBarProtection = !(host.controller.integratedWebView &&
-        host.controller.isScrolledToTop)
+    val showStatusBarProtection = host.controller.showCommentsStatusBarProtection
     val portal = LocalSideBySideCommentsPortal.current
     SideEffect {
         host.controller.updateSideBySideAvailability(
@@ -467,7 +466,7 @@ internal fun IosCommentsContent(
                 Box(Modifier.fillMaxSize().background(background)) {
                     comments()
                     if (showStatusBarProtection || host.controller.sideBySideActive) {
-                        IosStatusBarProtection(protectionColor)
+                        IosStatusBarProtection(protectionColor, host.controller.hasArtworkHeader)
                     }
                     actionOverlay()
                 }
@@ -507,7 +506,7 @@ internal fun IosCommentsContent(
                 (retainedComments ?: comments)()
             }
             if (showStatusBarProtection && portal == null) {
-                IosStatusBarProtection(protectionColor)
+                IosStatusBarProtection(protectionColor, host.controller.hasArtworkHeader)
             }
             if (showFloatingUpButton && browserActionsOnRight) {
                 IosSideRailUpButton(
