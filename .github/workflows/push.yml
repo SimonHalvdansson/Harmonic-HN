@@ -312,13 +312,14 @@ jobs:
           printf '%s\n' "$xcode_version"
           echo "kotlin=$kotlin" >> "$GITHUB_OUTPUT"
           echo "xcode=$(printf '%s' "$xcode_version" | shasum -a 256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-      - name: Cache Kotlin Native toolchain and dependencies
-        uses: actions/cache@v6
+      - name: Restore Kotlin Native toolchain and dependencies
+        id: konan-cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/.konan
-          # No fallback across Kotlin/Xcode versions: native compiler caches
-          # must match the compiler and Apple SDK that produced them.
-          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.konan-toolchain.outputs.kotlin }}-${{ steps.konan-toolchain.outputs.xcode }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle.properties') }}
+          # App versions and unrelated dependency changes can reuse the same compiler and SDK.
+          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.konan-toolchain.outputs.kotlin }}-${{ steps.konan-toolchain.outputs.xcode }}
+          restore-keys: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.konan-toolchain.outputs.kotlin }}-${{ steps.konan-toolchain.outputs.xcode }}-
       - name: Run iOS KMP tests
         run: >-
           ./gradlew
@@ -403,3 +404,9 @@ jobs:
             ui/build/reports/tests/iosSimulatorArm64Test
             ui/build/test-results/iosSimulatorArm64Test
           if-no-files-found: ignore
+      - name: Save Kotlin Native toolchain for future builds
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.konan-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan-cache.outputs.cache-primary-key }}
