@@ -65,6 +65,11 @@ import com.simon.harmonichackernews.presentation.StoryListItemSnapshot
 import com.simon.harmonichackernews.summary.GEMINI_NANO_POLICY_BLOCKED_MESSAGE
 import com.simon.harmonichackernews.summary.StorySummaryDiagnostics
 import com.simon.harmonichackernews.ui.content.rememberContentTypography
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.ui.common.LocalHazePreferences
+import com.simon.harmonichackernews.ui.common.presetGlass
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -79,6 +84,7 @@ fun StoryAiSummary(
     askVisible: Boolean = false,
     containerColorProvider: () -> Color = { containerColor },
     selectionState: SelectionState = rememberSelectionState(),
+    glassBackdrop: HazeState? = null,
 ) {
     val summary = story.aiSummaryText.orEmpty()
     var showInfoDialog by remember(story.id) { mutableStateOf(false) }
@@ -102,6 +108,7 @@ fun StoryAiSummary(
             onAsk = onAsk.takeUnless { policyBlocked },
             askVisible = askVisible,
             containerColorProvider = containerColorProvider,
+            glassBackdrop = glassBackdrop,
             headerAction = {
                 if (settings.showAdditionalSummaryInfo) {
                     IconButton(
@@ -187,12 +194,22 @@ internal fun SummaryCard(
     onAsk: ((PostAskState) -> Unit)?,
     askVisible: Boolean,
     containerColorProvider: () -> Color,
+    glassBackdrop: HazeState? = null,
     headerAction: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val sourceLayer = rememberGraphicsLayer()
     val currentContainerColor by rememberUpdatedState(containerColorProvider)
     var sourceCoordinates by remember(subjectKey) { mutableStateOf<LayoutCoordinates?>(null) }
+    val shape = RoundedCornerShape(14.dp)
+    val material = if (glassBackdrop != null) {
+        val preset = LocalHazePreferences.current?.glass?.preset(GlassSurface.Header) ?: GlassSurface.Header.defaultPreset
+        Modifier.presetGlass(preset, shape, HazeInput.Sources(glassBackdrop),
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f))
+    } else {
+        Modifier.drawBehind { drawRect(currentContainerColor()) }
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -204,13 +221,12 @@ internal fun SummaryCard(
                 if (askVisible) clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() }
                 else drawContent()
             }
-            .clip(RoundedCornerShape(14.dp))
-            .drawBehind { drawRect(currentContainerColor()) }
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+            .clip(shape)
             .drawWithContent {
                 sourceLayer.record { this@drawWithContent.drawContent() }
                 drawLayer(sourceLayer)
             }
+            .then(material)
             .animateContentSize(
                 animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
                 alignment = Alignment.TopStart,

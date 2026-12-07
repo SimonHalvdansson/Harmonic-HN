@@ -21,7 +21,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -115,18 +114,17 @@ internal fun AskSurface(
     val density = LocalDensity.current
     var resetting by remember(subject) { mutableStateOf(false) }
     var questionMorph by remember(subject) { mutableStateOf<AskQuestionMorph?>(null) }
-    val followThreshold = with(LocalDensity.current) { 96.dp.toPx() }
-    var followOutput by remember { mutableStateOf(true) }
-    // Follow only while the user stays near the end. Watching layout also covers wrapping,
-    // keyboard changes and streaming growth without restarting a scroll animation for each token.
-    LaunchedEffect(scroll, discussion, followThreshold) {
+    var followOutput by remember(subject) { mutableStateOf(true) }
+    // A short drag away from the end is enough to pause following. While pinned,
+    // layout changes from streaming, wrapping or the keyboard keep the latest output visible.
+    LaunchedEffect(scroll, discussion) {
         snapshotFlow { Triple(scroll.layoutInfo, scroll.isScrollInProgress,
             followOutput && questionMorph?.inFlight != true) }
             .collect { (layout, scrolling, follow) ->
                 if (scrolling) {
-                    followOutput = layout.isNearTranscriptEnd(followThreshold)
+                    followOutput = !scroll.canScrollForward
                 } else if (follow && discussion.state.value.turns.isNotEmpty() &&
-                    layout.totalItemsCount > 0 && !layout.isNearTranscriptEnd(0f)
+                    layout.totalItemsCount > 0 && scroll.canScrollForward
                 ) {
                     // Layout info can be published during measurement. Queue the next measure
                     // instead of forcing a nested layout through scrollToItem.
@@ -181,7 +179,7 @@ internal fun AskSurface(
                 morph.animate()
                 // A fast reply can fill the viewport before the shared element settles.
                 // Catch up smoothly afterwards instead of snapping its destination mid-morph.
-                if (followOutput && !scroll.isScrollInProgress && !scroll.layoutInfo.isNearTranscriptEnd(0f)) {
+                if (followOutput && !scroll.isScrollInProgress && scroll.canScrollForward) {
                     scroll.animateScrollToItem((scroll.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
                 }
             } finally {
@@ -256,7 +254,10 @@ internal fun AskSurface(
                             Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-                                    .clickable(role = Role.Button, onClickLabel = if (summaryText != null) "Toggle summary preview" else "Toggle comment preview") { expanded = !expanded }
+                                    .clickable(role = Role.Button, onClickLabel = if (summaryText != null) "Toggle summary preview" else "Toggle comment preview") {
+                                        followOutput = false
+                                        expanded = !expanded
+                                    }
                                     .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
                                     .padding(12.dp),
                             ) {
@@ -486,7 +487,7 @@ internal fun AskSurface(
                             ) {
                                 val questionVisibility = this
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("More questions", Modifier.padding(top = 4.dp, bottom = 6.dp),
+                                    Text("More questions", Modifier.padding(top = 4.dp, bottom = 2.dp),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         style = MaterialTheme.typography.titleMedium)
                                     val outgoing = questionMorph?.takeIf { state.running || it.inFlight }?.outgoingQuestions ?: remainingQuestions
@@ -600,10 +601,4 @@ private class AskTurnKeys {
         }
         return keys
     }
-}
-
-internal fun LazyListLayoutInfo.isNearTranscriptEnd(thresholdPx: Float): Boolean {
-    val last = visibleItemsInfo.lastOrNull() ?: return totalItemsCount == 0
-    return last.index == totalItemsCount - 1 &&
-        last.offset + last.size - viewportEndOffset <= thresholdPx
 }

@@ -53,9 +53,9 @@ class AskTranscriptTest {
             .copy(font = "devicedefault")
         val subject = AskSource.Post(
             StoryListItemSnapshot(StorySnapshot(42, title = "Test post"), StoryPresentationSnapshot()),
-            "Test summary", "Test article",
+            "A detailed summary of the article. ".repeat(60), "Test article",
         )
-        val scene = ImageComposeScene(400, 800, Density(1f), coroutineContext = dispatcher) {
+        val scene = ImageComposeScene(400, 1100, Density(1f), coroutineContext = dispatcher) {
             val palette = HarmonicThemeCatalog.resolve("material_light", false)
             HarmonicTheme(palette.colorScheme, palette.dark) {
                 CompositionLocalProvider(LocalHarmonicUiDependencies provides HarmonicUiDependencies(bootstrap.app, bootstrap.scene)) {
@@ -84,19 +84,36 @@ class AskTranscriptTest {
             }
             assertTrue(send.config[SemanticsActions.OnClick].action!!.invoke())
         }
+        fun scrollRange() = listNode().config[SemanticsProperties.VerticalScrollAxisRange]
         fun assertAtEnd() {
-            val range = listNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            val range = scrollRange()
             assertEquals(range.maxValue(), range.value(), 0.1f, "New output should remain above the composer")
         }
         try {
             frames(10)
-            repeat(4) { index ->
+            send("Conversation question 0")
+            frames(400)
+            assertEquals(0f, scrollRange().maxValue(), "The first answer fits with the summary collapsed")
+            val preview = allNodes().first { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Toggle summary preview" }
+            assertTrue(preview.config[SemanticsActions.OnClick].action!!.invoke())
+            frames(40)
+            assertTrue(scrollRange().maxValue() > 0f, "Expanding the summary makes the transcript scrollable")
+            assertEquals(0f, scrollRange().value(), "Keep the expanded summary in view")
+            for (index in 1..3) {
                 send("Conversation question $index")
                 frames(400)
                 assertAtEnd()
             }
             assertTrue(hasText("Conversation question 3"))
             assertFalse(hasText("Conversation question 0"), "Old turns should leave the composed viewport")
+
+            // Even a short drag near the bottom should leave the transcript where the reader put it.
+            assertTrue(listNode().config[SemanticsActions.ScrollBy].action!!.invoke(0f, -40f))
+            frames(60)
+            assertTrue(scrollRange().value() < scrollRange().maxValue())
+            assertTrue(listNode().config[SemanticsActions.ScrollBy].action!!.invoke(0f, 40f))
+            frames(60)
+            assertAtEnd()
 
             // Wrapping changes must also keep a followed conversation at its end.
             textSize.floatValue = 18f

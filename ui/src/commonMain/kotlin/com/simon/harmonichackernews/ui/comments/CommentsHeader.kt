@@ -213,6 +213,7 @@ fun CommentsHeader(
         if (settings.tintHeader) lerpCommentsColor(colors.surfaceContainerHigh, visibleHeaderBackground(), 0.52f)
         else colors.surfaceContainerHigh
     }
+    val summaryBackdrop = if (settings.glassHeader && !story.aiSummaryText.isNullOrBlank()) rememberHazeState() else null
     val currentHeaderColor by rememberUpdatedState(visibleHeaderBackground)
     LaunchedEffect(controller, headerBackground) {
         snapshotFlow { currentHeaderColor() to headerBackground.value }.collect { (visible, background) ->
@@ -258,6 +259,7 @@ fun CommentsHeader(
                 .layoutVerticalPadding(bottom = { edgeStyle.bottomPadding }),
             settings = settings,
             artworkOpacity = { peekHeader?.headerCoverage ?: 1f },
+            summaryBackdrop = summaryBackdrop,
             edge = edgeStyle,
             background = visibleHeaderBackground,
             surfaceImageUrl = surfaceImageUrl ?: surfaceFaviconUrl,
@@ -615,6 +617,7 @@ fun CommentsHeader(
                                     diagnostics = controller.summaryDiagnostics,
                                     streaming = controller.storySummaryLoading,
                                     containerColorProvider = summaryContainerColor,
+                                    glassBackdrop = summaryBackdrop,
                                     onAsk = controller::openPostAsk,
                                     askVisible = controller.postAsk?.let { it.coveringSource && it.subject is AskSource.Post } == true,
                                     selectionState = controller.summarySelectionState,

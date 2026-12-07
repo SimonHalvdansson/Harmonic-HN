@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.simon.harmonichackernews.settings.CommentsHeaderEdge
+import com.simon.harmonichackernews.ui.common.sharedHazeSource
+import dev.chrisbanes.haze.HazeState
 
 /** Shared by the scrolling story surface and its compact overlay. Read in layout/draw. */
 internal class CommentsHeaderEdgeStyle(
@@ -92,6 +94,7 @@ internal fun PostHeaderSurface(
     progress: () -> Float = { 1f },
     peek: Boolean = false,
     artworkOpacity: () -> Float = { 1f },
+    summaryBackdrop: HazeState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(modifier) {
@@ -100,7 +103,8 @@ internal fun PostHeaderSurface(
             (LocalPostHeaderArtwork.current?.toolbarHeightPx ?: 0) > 0
         ) {
             PostSurfaceBackground(
-                modifier = Modifier.matchParentSize().capturePostHeaderArtwork(peek, artworkOpacity)
+                modifier = Modifier.matchParentSize().sharedHazeSource(summaryBackdrop)
+                    .capturePostHeaderArtwork(peek, artworkOpacity)
                     .graphicsLayer { alpha = progress() },
                 shape = RoundedCornerShape(bottomStart = edge.bottomRadius, bottomEnd = edge.bottomRadius),
                 background = background,
