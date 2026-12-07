@@ -48,6 +48,8 @@ jobs:
   verify:
     name: KMP and host tests
     runs-on: ubuntu-24.04
+    env:
+      ROBOLECTRIC_RUNTIMES: .m2/repository/org/robolectric/android-all-instrumented
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -57,13 +59,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-      - name: Cache Robolectric Android runtimes
-        uses: actions/cache@v6
+      - name: Restore Robolectric Android runtimes
+        id: robolectric-cache
+        uses: actions/cache/restore@v6
         with:
-          path: ~/.m2/repository/org/robolectric/android-all-instrumented
-          # Tests can request additional SDKs through @Config.
-          key: robolectric-sdk-v1-${{ hashFiles('gradle/libs.versions.toml', 'app/build.gradle', 'app/src/test*/**') }}
+          path: ~/${{ env.ROBOLECTRIC_RUNTIMES }}
+          # Save a new snapshot only when the tests actually download another SDK.
+          key: robolectric-sdk-v1-${{ github.sha }}
           restore-keys: robolectric-sdk-v1-
+      - name: Record which Robolectric runtimes were restored
+        run: |
+          mkdir -p "$HOME/$ROBOLECTRIC_RUNTIMES"
+          find "$HOME/$ROBOLECTRIC_RUNTIMES" -name '*.jar' | sort > "$RUNNER_TEMP/robolectric-restored"
       - name: Run KMP, Android host, and desktop tests
         run: >-
           ./gradlew
@@ -75,7 +82,6 @@ jobs:
           :desktop_app:desktopTest
           :app:testDebugUnitTest
           --warning-mode all
-          --no-daemon
           --max-workers=2
           --parallel
       - name: Test Play local AI runtime delivery, Nano prompts, and read-aloud voices
@@ -84,7 +90,21 @@ jobs:
           :app:testDebugLLMUnitTest --tests '*LocalAiRuntimeStatusTest' --tests '*NanoPromptIntegrationTest'
           --tests '*NaturalVoiceEngineTest'
           :local_ai_runtime:testDebugLLMUnitTest
-          --no-daemon --max-workers=2
+          --max-workers=2
+      - name: Check for newly downloaded Robolectric runtimes
+        id: robolectric-downloads
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.robolectric-cache.outputs.cache-hit != 'true'
+        run: |
+          find "$HOME/$ROBOLECTRIC_RUNTIMES" -name '*.jar' | sort > "$RUNNER_TEMP/robolectric-tested"
+          if ! cmp -s "$RUNNER_TEMP/robolectric-restored" "$RUNNER_TEMP/robolectric-tested"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save newly downloaded Robolectric runtimes
+        if: steps.robolectric-downloads.outputs.changed == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/${{ env.ROBOLECTRIC_RUNTIMES }}
+          key: ${{ steps.robolectric-cache.outputs.cache-primary-key }}
       - name: Upload JVM test reports on failure
         if: failure()
         # Diagnostics are useful, but an artifact-service outage must not decide test status.
@@ -405,7 +425,7 @@ jobs:
             ui/build/test-results/iosSimulatorArm64Test
           if-no-files-found: ignore
       - name: Save Kotlin Native toolchain for future builds
-        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.konan-cache.outputs.cache-hit != 'true'
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.konan-cache.outputs.cache-matched-key == ''
         uses: actions/cache/save@v6
         with:
           path: ~/.konan
