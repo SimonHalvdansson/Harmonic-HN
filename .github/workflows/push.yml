@@ -12,6 +12,11 @@ run-name: Timing • ${{ inputs.experiment }}
         - archive-8g
         - host-one
         - host-two
+        - host-series
+        - android-full
+        - android-single-lint
+        - desktop-default
+        - desktop-40pct
 permissions:
   contents: read
 jobs:
@@ -35,13 +40,29 @@ jobs:
         restore-keys: robolectric-sdk-v1-
     - name: Run KMP, Android host, and desktop tests
       run: ./gradlew -Pharmonic.androidTestForks="$TEST_FORKS" :resources:verifyGeneratedAdblocklist :core:desktopTest :core:testAndroidHostTest
-        :ui:desktopTest :ui:testAndroidHostTest :desktop_app:desktopTest :app:testDebugUnitTest --rerun --warning-mode all
-        --max-workers=2 --parallel
+        :ui:desktopTest :ui:testAndroidHostTest :desktop_app:desktopTest :app:testDebugUnitTest --rerun --warning-mode all --max-workers=2 --parallel
       env:
         TEST_FORKS: ${{ inputs.experiment == 'host-two' && '2' || '1' }}
     - name: Test Play local AI runtime delivery, Nano prompts, and read-aloud voices
-      run: ./gradlew -Pharmonic.testBuildType=debugLLM :app:testDebugLLMUnitTest --tests '*LocalAiRuntimeStatusTest' --tests
-        '*NanoPromptIntegrationTest' --tests '*NaturalVoiceEngineTest' :local_ai_runtime:testDebugLLMUnitTest --max-workers=2
+      run: ./gradlew -Pharmonic.testBuildType=debugLLM :app:testDebugLLMUnitTest --tests '*LocalAiRuntimeStatusTest' --tests '*NanoPromptIntegrationTest'
+        --tests '*NaturalVoiceEngineTest' :local_ai_runtime:testDebugLLMUnitTest --max-workers=2
+    - name: Measure uncached Android tests on the same runner
+      if: inputs.experiment == 'host-series'
+      shell: bash
+      run: |-
+        set -euo pipefail
+        for forks in 1 2 2 1; do
+          start=$SECONDS
+          ./gradlew -Pharmonic.androidTestForks="$forks" :app:testDebugUnitTest --rerun --max-workers=2
+          echo "Android test run with $forks forks took $((SECONDS - start))s"
+          python3 - <<'COUNT'
+        from glob import glob
+        from xml.etree import ElementTree as ET
+        suites = [ET.parse(p).getroot() for p in glob('app/build/test-results/testDebugUnitTest/TEST-*.xml')]
+        assert suites
+        print('JUnit totals', {key:sum(int(s.get(key,0)) for s in suites) for key in ('tests','failures','errors','skipped')})
+        COUNT
+        done
     if: startsWith(inputs.experiment, 'host-')
   ios:
     name: iOS unsigned Release
@@ -107,8 +128,7 @@ jobs:
           CODE_SIGNING_ALLOWED=NO \
           archive
       env:
-        HARMONIC_IOS_RELEASE_JVM_ARGS: ${{ inputs.experiment == 'archive-8g' && '-Xms1024m -Xmx8192m' || '-Xms1024m -Xmx12288m'
-          }}
+        HARMONIC_IOS_RELEASE_JVM_ARGS: ${{ inputs.experiment == 'archive-8g' && '-Xms1024m -Xmx8192m' || '-Xms1024m -Xmx12288m' }}
     - name: Package unsigned IPA and archive
       shell: bash
       run: |
@@ -132,3 +152,164 @@ jobs:
           "$RUNNER_TEMP/HarmonicIos.xcarchive" \
           "$RUNNER_TEMP/HarmonicIos-unsigned.xcarchive.zip"
     if: startsWith(inputs.experiment, 'archive-')
+  build:
+    if: startsWith(inputs.experiment, 'android-')
+    runs-on: ubuntu-latest
+    env:
+      BUNDLETOOL_VERSION: 1.18.3
+      BUNDLETOOL_SHA256: A099CFA1543F55593BC2ED16A70A7C67FE54B1747BB7301F37FDFD6D91028E29
+      RELEASE_BUNDLE: app/build/outputs/bundle/playRelease/app-playRelease.aab
+      CI_LLM_APKS: app/build/outputs/apk/playRelease/app-release-llm-ci.apks
+      CI_LLM_APK: app/build/outputs/apk/playRelease/app-release-llm-ci.apk
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '25'
+    - uses: gradle/actions/setup-gradle@v6
+    - name: Set up Android SDK
+      uses: android-actions/setup-android@v4
+    - name: Install NDK for stripping packaged native libraries
+      run: sdkmanager "ndk;29.0.13113456"
+    - name: Build with Gradle
+      run: |-
+        set -euo pipefail
+        # An identical source-only change in both runs invalidates lint analysis.
+        input=$(git ls-files 'app/src/main/*.kt' | sed -n '1p')
+        test -n "$input"
+        echo '// CI timing fixture for changed Android sources' >> "$input"
+        extra=()
+        if [[ "$EXPERIMENT" == android-single-lint ]]; then
+          extra=(-x :app:lintVitalFossRelease -x :app:lintVitalPlayRelease)
+        fi
+        ./gradlew :app:assembleFossRelease :app:bundlePlayRelease :app:lintFossRelease :app:lintPlayRelease :app:verifyFossDependencies --warning-mode all --no-daemon --max-workers=2 --parallel "${extra[@]}"
+        python3 - <<'COUNT'
+        from glob import glob
+        from xml.etree import ElementTree as ET
+        from collections import Counter
+        reports = sorted(glob('app/build/reports/lint-results-*Release.xml'))
+        assert len(reports) == 2, reports
+        for report in reports:
+            issues = ET.parse(report).getroot().findall('issue')
+            print(report, len(issues), sorted(Counter(i.get('id') for i in issues).items()))
+        COUNT
+      shell: bash
+      env:
+        EXPERIMENT: ${{ inputs.experiment }}
+    - name: Build fused LLM APK
+      run: |
+        set -euo pipefail
+
+        BUNDLETOOL_JAR="$RUNNER_TEMP/bundletool.jar"
+        KEYSTORE_PATH="$RUNNER_TEMP/ci-debug.jks"
+        KEYSTORE_PASSWORD_FILE="$RUNNER_TEMP/ci-keystore-password.txt"
+        KEY_PASSWORD_FILE="$RUNNER_TEMP/ci-key-password.txt"
+
+        curl -fsSL \
+          "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar" \
+          -o "$BUNDLETOOL_JAR"
+        echo "${BUNDLETOOL_SHA256}  ${BUNDLETOOL_JAR}" | sha256sum --check -
+
+        printf '%s' 'android' > "$KEYSTORE_PASSWORD_FILE"
+        printf '%s' 'android' > "$KEY_PASSWORD_FILE"
+        keytool -genkeypair -noprompt \
+          -keystore "$KEYSTORE_PATH" \
+          -storepass android \
+          -keypass android \
+          -alias androiddebugkey \
+          -keyalg RSA \
+          -keysize 2048 \
+          -validity 10000 \
+          -dname "CN=Android Debug,O=Android,C=US"
+
+        java -jar "$BUNDLETOOL_JAR" build-apks \
+          --bundle="$RELEASE_BUNDLE" \
+          --output="$CI_LLM_APKS" \
+          --mode=universal \
+          --ks="$KEYSTORE_PATH" \
+          --ks-pass="file:$KEYSTORE_PASSWORD_FILE" \
+          --ks-key-alias=androiddebugkey \
+          --key-pass="file:$KEY_PASSWORD_FILE" \
+          --overwrite
+        unzip -p "$CI_LLM_APKS" universal.apk > "$CI_LLM_APK"
+        unzip -t "$CI_LLM_APK" 'lib/*/liblitertlm_jni.so'
+        bash .github/scripts/verify-litert-jni.sh "$CI_LLM_APK"
+  desktop:
+    name: Desktop ${{ matrix.artifact_name }}
+    if: startsWith(inputs.experiment, 'desktop-')
+    runs-on: ${{ matrix.os }}
+    env:
+      ORG_GRADLE_PROJECT_harmonicAndroidHostEnabled: 'false'
+      ORG_GRADLE_PROJECT_harmonicDesktopOptimize: ${{ matrix.os == 'macos-15' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - os: macos-15
+          task: packageReleaseDmg
+          artifact_name: macos-dmg-arm64
+          artifact_path: desktop_app/build/compose/binaries/**/*.dmg
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-java@v6
+      with:
+        distribution: ${{ matrix.os == 'windows-11-arm' && 'microsoft' || 'temurin' }}
+        java-version: '25'
+        architecture: ${{ runner.arch == 'ARM64' && 'aarch64' || 'x64' }}
+    - name: Select Windows ARM64 packaging JDK
+      if: matrix.os == 'windows-11-arm'
+      shell: bash
+      run: echo "ORG_GRADLE_PROJECT_harmonicDesktopJavaHome=$JAVA_HOME" >> "$GITHUB_ENV"
+    - uses: gradle/actions/setup-gradle@v6
+    - name: Set up Android SDK
+      uses: android-actions/setup-android@v4
+    - name: Install Linux ARM64 desktop dependencies
+      if: matrix.os == 'ubuntu-24.04-arm'
+      run: |
+        sudo apt-get update
+        sudo apt-get install --no-install-recommends -y fakeroot xvfb xauth libgl1 libgl1-mesa-dri libegl1 libfontconfig1 libfreetype6 libasound2t64 libx11-6 libxext6 libxi6 libxrender1 libxtst6
+    - name: Add WiX Toolset to PATH
+      if: runner.os == 'Windows' && runner.arch != 'ARM64'
+      shell: pwsh
+      run: |
+        $wix = Get-ChildItem "${env:ProgramFiles(x86)}\WiX Toolset v3.*\bin" -Directory |
+          Select-Object -First 1
+        if (-not $wix) {
+          throw "WiX Toolset 3.x is required to build the MSI"
+        }
+        $wix.FullName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+    - name: Test Windows ARM64 installer scripts
+      if: matrix.os == 'windows-11-arm'
+      run: python -B -m unittest discover -s .github/scripts -p 'test_package_windows_arm64.py'
+    - name: Build desktop package
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [[ "$EXPERIMENT" == desktop-40pct ]]; then
+          export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-XX:MaxRAMPercentage=40.0"
+        fi
+        sysctl hw.memsize hw.ncpu
+        java -XshowSettings:vm -version
+        if [ "$RUNNER_OS" = "Linux" ]; then
+          xvfb-run --auto-servernum ./gradlew :desktop_app:${{ matrix.task }} --warning-mode all --no-daemon --max-workers=2
+        else
+          ./gradlew :desktop_app:${{ matrix.task }} --warning-mode all --no-daemon --max-workers=2
+        fi
+      env:
+        EXPERIMENT: ${{ inputs.experiment }}
+    - name: Verify desktop AppCDS archive
+      if: runner.os != 'macOS' && matrix.os != 'windows-11-arm'
+      run: python .github/scripts/verify-desktop-appcds.py desktop_app/build/compose/binaries/main-release/app
+    - name: Verify macOS DMG launch
+      if: runner.os == 'macOS'
+      run: python3 .github/scripts/verify_macos_dmg.py desktop_app/build/compose/binaries/main-release/dmg/*.dmg
+    - name: Verify processed desktop runtime
+      run: java -Xverify:all "-Djava.awt.headless=true" -cp "desktop_app/build/compose/tmp/main-release/proguard/*" .github/scripts/VerifyDesktopRelease.java
+    - name: Build Windows ARM64 installer
+      if: matrix.os == 'windows-11-arm'
+      run: python .github/scripts/package_windows_arm64.py
+    - name: Verify Windows ARM64 installation and uninstallation
+      if: matrix.os == 'windows-11-arm'
+      shell: pwsh
+      run: .github/scripts/verify_windows_arm64_install.ps1
