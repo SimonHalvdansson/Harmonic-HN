@@ -5,6 +5,8 @@ import com.simon.harmonichackernews.network.NetworkGraphEnvironment
 import com.simon.harmonichackernews.network.NetworkGraphFactory
 import com.simon.harmonichackernews.platform.AppPlatformDependencies
 import com.simon.harmonichackernews.platform.CredentialBackedHackerNewsAccountRepository
+import com.simon.harmonichackernews.platform.HackerNewsAccountRepository
+import com.simon.harmonichackernews.platform.ObservableAccountRepositoryAdapter
 import com.simon.harmonichackernews.platform.CredentialStore
 import com.simon.harmonichackernews.platform.ClipboardService
 import com.simon.harmonichackernews.platform.ConnectivityService
@@ -152,10 +154,11 @@ class DesktopHarmonicAppBootstrap(
                     userAgent = userAgent,
                     platform = AppPlatformDependencies(
                         credentials = credentials,
-                        accounts = CredentialBackedHackerNewsAccountRepository(
-                            credentials,
-                            storageDispatcher = Dispatchers.IO,
-                        ),
+                        accounts = if (credentials is HackerNewsAccountRepository) {
+                            ObservableAccountRepositoryAdapter(credentials, Dispatchers.IO)
+                        } else {
+                            CredentialBackedHackerNewsAccountRepository(credentials, Dispatchers.IO)
+                        },
                         history = history,
                         externalLinks = DesktopExternalLinkOpener,
                         sharing = DesktopShareService,

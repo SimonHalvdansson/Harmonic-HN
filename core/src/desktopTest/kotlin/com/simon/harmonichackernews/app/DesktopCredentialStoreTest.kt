@@ -1,5 +1,9 @@
 package com.simon.harmonichackernews.app
 
+import com.simon.harmonichackernews.platform.HackerNewsAccount
+import com.sun.jna.platform.mac.CoreFoundation.CFMutableDictionaryRef
+import com.sun.jna.ptr.ByteByReference
+import com.sun.jna.ptr.PointerByReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,7 +53,54 @@ class DesktopCredentialStoreTest {
             assertTrue(store.remove(id))
             assertNull(store.read(id))
             assertTrue(store.remove(id))
-        } finally { store.remove(id) }
+            val account = HackerNewsAccount("alice", "quotes \" and a newline\n")
+            assertTrue(store.save(account))
+            assertEquals(account, store.load())
+            assertTrue(store.clear())
+            assertNull(store.load())
+        } finally {
+            store.remove(id)
+            store.clear()
+        }
+    }
+
+    @Test
+    fun macReadsAndRemovalAreSilentEvenIfTheKeychainRefusesAccess() {
+        if (!System.getProperty("os.name").contains("mac", ignoreCase = true)) return
+        var interaction: Byte = 1
+        val operations = mutableListOf<Pair<String, Byte>>()
+        val security = object : SecurityItemApi {
+            override fun SecKeychainGetUserInteractionAllowed(state: ByteByReference): Int {
+                state.value = interaction
+                return 0
+            }
+            override fun SecKeychainSetUserInteractionAllowed(state: Byte): Int {
+                interaction = state
+                return 0
+            }
+            override fun SecItemCopyMatching(query: CFMutableDictionaryRef, result: PointerByReference): Int {
+                operations += "read" to interaction
+                return -25308 // errSecInteractionNotAllowed
+            }
+            override fun SecItemUpdate(query: CFMutableDictionaryRef, attributes: CFMutableDictionaryRef): Int {
+                operations += "save" to interaction
+                return 0
+            }
+            override fun SecItemAdd(attributes: CFMutableDictionaryRef, result: PointerByReference?) = error("Unexpected add")
+            override fun SecItemDelete(query: CFMutableDictionaryRef): Int {
+                operations += "remove" to interaction
+                return -25308
+            }
+        }
+        val store = MacOsKeychainCredentialStore("test", NativeMacKeychainApi(security))
+        assertNull(store.load())
+        assertFalse(store.clear())
+        assertTrue(store.save(HackerNewsAccount("alice", "dummy")))
+        assertEquals(listOf("read" to 0.toByte(), "remove" to 0.toByte(), "save" to 1.toByte()), operations)
+        assertEquals(1.toByte(), interaction)
+        interaction = 0
+        assertNull(store.read("api-key"))
+        assertEquals(0.toByte(), interaction)
     }
 
     @Test

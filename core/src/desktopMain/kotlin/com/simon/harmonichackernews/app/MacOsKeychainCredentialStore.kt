@@ -1,6 +1,8 @@
 package com.simon.harmonichackernews.app
 
 import com.simon.harmonichackernews.platform.CredentialStore
+import com.simon.harmonichackernews.platform.HackerNewsAccount
+import com.simon.harmonichackernews.platform.HackerNewsAccountRepository
 import com.sun.jna.Library
 import com.sun.jna.Memory
 import com.sun.jna.Native
@@ -11,13 +13,36 @@ import com.sun.jna.platform.mac.CoreFoundation.CFIndex
 import com.sun.jna.platform.mac.CoreFoundation.CFMutableDictionaryRef
 import com.sun.jna.platform.mac.CoreFoundation.CFStringRef
 import com.sun.jna.platform.mac.CoreFoundation.CFTypeRef
+import com.sun.jna.ptr.ByteByReference
 import com.sun.jna.ptr.PointerByReference
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
-/** Uses the same service/account identity as the former security CLI, without secret-bearing argv. */
+/** Keeps the login in one Keychain item so a denied save cannot leave a partial account. */
 internal class MacOsKeychainCredentialStore(
     private val service: String = "com.simon.harmonichackernews.desktop",
-    private val api: MacKeychainApi = NativeMacKeychainApi,
-) : CredentialStore {
+    private val api: MacKeychainApi = nativeMacKeychainApi,
+) : CredentialStore, HackerNewsAccountRepository {
+    @Serializable
+    private class Login(val username: String, val password: String)
+
+    override fun load(): HackerNewsAccount? {
+        val value = read(ACCOUNT_ID) ?: return null
+        return runCatching {
+            val login = Json.decodeFromString<Login>(value)
+            HackerNewsAccount(login.username, login.password)
+        }.getOrNull()
+    }
+
+    override fun save(account: HackerNewsAccount): Boolean =
+        write(ACCOUNT_ID, Json.encodeToString(Login(account.username, account.password)))
+
+    override fun clear(): Boolean = remove(ACCOUNT_ID)
+
+    private companion object {
+        const val ACCOUNT_ID = "hacker-news-account"
+    }
+
     override fun read(id: String): String? = runCatching {
         api.read(service, id)?.let { bytes ->
             try { bytes.decodeToString() } finally { bytes.fill(0) }
@@ -40,15 +65,20 @@ internal interface MacKeychainApi {
     fun remove(service: String, account: String): Boolean
 }
 
-private object NativeMacKeychainApi : MacKeychainApi {
-    private val security by lazy { Native.load("Security", SecurityItemApi::class.java) }
+private val nativeMacKeychainApi by lazy {
+    NativeMacKeychainApi(Native.load("Security", SecurityItemApi::class.java))
+}
+
+internal class NativeMacKeychainApi(private val security: SecurityItemApi) : MacKeychainApi {
     private val securityLibrary by lazy { NativeLibrary.getInstance("Security") }
     private val coreLibrary by lazy { NativeLibrary.getInstance("CoreFoundation") }
-    private const val NOT_FOUND = -25300
-    private const val DUPLICATE_ITEM = -25299
+    private companion object {
+        const val NOT_FOUND = -25300
+        const val DUPLICATE_ITEM = -25299
+    }
 
     override fun read(service: String, account: String): ByteArray? = withQuery(service, account) { query, _ ->
-        query.setValue(symbol("kSecReturnData"), CFTypeRef(coreLibrary.getGlobalVariableAddress("kCFBooleanTrue").getPointer(0)))
+        query.setValue(symbol("kSecReturnData"), coreBoolean("kCFBooleanTrue"))
         query.setValue(symbol("kSecMatchLimit"), symbol("kSecMatchLimitOne"))
         val result = PointerByReference()
         if (security.SecItemCopyMatching(query, result) != 0) return@withQuery null
@@ -57,7 +87,7 @@ private object NativeMacKeychainApi : MacKeychainApi {
         finally { CoreFoundation.INSTANCE.CFRelease(data) }
     }
 
-    override fun write(service: String, account: String, value: ByteArray): Boolean = withQuery(service, account) { query, owned ->
+    override fun write(service: String, account: String, value: ByteArray): Boolean = withQuery(service, account, allowInteraction = true) { query, owned ->
         val memory = Memory(value.size.coerceAtLeast(1).toLong())
         val data = try {
             if (value.isNotEmpty()) memory.write(0, value, 0, value.size)
@@ -82,7 +112,7 @@ private object NativeMacKeychainApi : MacKeychainApi {
                     0 -> true
                     DUPLICATE_ITEM -> {
                         // Another writer inserted after the lookup. Update the same identity.
-                        withQuery(service, account) { retryQuery, _ ->
+                        withQuery(service, account, allowInteraction = true) { retryQuery, _ ->
                             security.SecItemUpdate(retryQuery, updates) == 0
                         }
                     }
@@ -99,6 +129,8 @@ private object NativeMacKeychainApi : MacKeychainApi {
 
     private fun symbol(name: String) = CFStringRef(securityLibrary.getGlobalVariableAddress(name).getPointer(0))
 
+    private fun coreBoolean(name: String) = CFTypeRef(coreLibrary.getGlobalVariableAddress(name).getPointer(0))
+
     private fun dictionary(): CFMutableDictionaryRef =
         CoreFoundation.INSTANCE.CFDictionaryCreateMutable(
             null, CFIndex(0),
@@ -106,21 +138,41 @@ private object NativeMacKeychainApi : MacKeychainApi {
             coreLibrary.getGlobalVariableAddress("kCFTypeDictionaryValueCallBacks"),
         )
 
-    private inline fun <T> withQuery(service: String, account: String, block: (CFMutableDictionaryRef, MutableList<CFTypeRef>) -> T): T {
+    // The file-based login Keychain has a process-wide UI switch. Serialize our queries,
+    // including interactive saves, so a background read can never borrow save permissions.
+    @Synchronized
+    private fun <T> withQuery(
+        service: String,
+        account: String,
+        allowInteraction: Boolean = false,
+        block: (CFMutableDictionaryRef, MutableList<CFTypeRef>) -> T,
+    ): T {
         val owned = mutableListOf<CFTypeRef>()
         try {
             val query = dictionary().also { owned += it }
             val serviceRef = CFStringRef.createCFString(service).also { owned += it }
             val accountRef = CFStringRef.createCFString(account).also { owned += it }
+            query.setValue(symbol("kSecUseDataProtectionKeychain"), coreBoolean("kCFBooleanFalse"))
             query.setValue(symbol("kSecClass"), symbol("kSecClassGenericPassword"))
             query.setValue(symbol("kSecAttrService"), serviceRef)
             query.setValue(symbol("kSecAttrAccount"), accountRef)
-            return block(query, owned)
+            if (allowInteraction) return block(query, owned)
+            val previous = ByteByReference()
+            check(security.SecKeychainGetUserInteractionAllowed(previous) == 0)
+            if (previous.value == 0.toByte()) return block(query, owned)
+            check(security.SecKeychainSetUserInteractionAllowed(0) == 0)
+            try {
+                return block(query, owned)
+            } finally {
+                check(security.SecKeychainSetUserInteractionAllowed(previous.value) == 0)
+            }
         } finally { owned.asReversed().forEach { CoreFoundation.INSTANCE.CFRelease(it) } }
     }
 }
 
 internal interface SecurityItemApi : Library {
+    fun SecKeychainGetUserInteractionAllowed(state: ByteByReference): Int
+    fun SecKeychainSetUserInteractionAllowed(state: Byte): Int
     fun SecItemCopyMatching(query: CFMutableDictionaryRef, result: PointerByReference): Int
     fun SecItemUpdate(query: CFMutableDictionaryRef, attributes: CFMutableDictionaryRef): Int
     fun SecItemAdd(attributes: CFMutableDictionaryRef, result: PointerByReference?): Int
