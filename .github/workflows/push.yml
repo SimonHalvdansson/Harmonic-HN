@@ -19,6 +19,7 @@ run-name: Timing • ${{ inputs.experiment }}
         - desktop-default
         - desktop-40pct
         - ios-packages
+        - ios-prelink
 permissions:
   contents: read
 jobs:
@@ -335,7 +336,7 @@ jobs:
     if: startsWith(inputs.experiment, 'archive-')
   ios:
     name: iOS KMP and Xcode verification
-    if: inputs.experiment == 'ios-packages'
+    if: startsWith(inputs.experiment, 'ios-')
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
@@ -376,11 +377,17 @@ jobs:
           -project ios_app/HarmonicIos.xcodeproj -scheme HarmonicIos &
         resolver=$!
         gradle_status=0
-        ./gradlew :core:iosSimulatorArm64Test :ui:iosSimulatorArm64Test \
+        tasks=(:core:iosSimulatorArm64Test :ui:iosSimulatorArm64Test)
+        if [[ "$PRELINK" == true ]]; then
+          tasks+=(:ui:linkDebugFrameworkIosSimulatorArm64)
+        fi
+        ./gradlew "${tasks[@]}" \
           --no-daemon --warning-mode all --max-workers=2 --parallel || gradle_status=$?
         wait "$resolver"
         exit "$gradle_status"
       shell: bash
+      env:
+        PRELINK: ${{ inputs.experiment == 'ios-prelink' }}
     - name: Compile the iOS host and UI tests
       run: xcodebuild -project ios_app/HarmonicIos.xcodeproj -scheme HarmonicIos -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS
         Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing
