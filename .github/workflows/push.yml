@@ -20,6 +20,7 @@ run-name: Timing • ${{ inputs.experiment }}
         - desktop-40pct
         - ios-packages
         - ios-prelink
+        - ios-baseline
 permissions:
   contents: read
 jobs:
@@ -344,7 +345,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
       with:
-        ref: 6d5aef610782dfc29ab5713a9b9e49dcea4c9cb5
+        ref: ${{ inputs.experiment == 'ios-baseline' && '1c49cc29cfaa94ec6687f63ce77d86916d92f078' || '6d5aef610782dfc29ab5713a9b9e49dcea4c9cb5' }}
     - uses: actions/setup-java@v6
       with:
         distribution: temurin
@@ -373,6 +374,10 @@ jobs:
     - name: Run KMP tests and resolve Swift packages
       run: |
         set -euo pipefail
+        if [[ "$EXPERIMENT" == ios-baseline ]]; then
+          ./gradlew :core:iosSimulatorArm64Test :ui:iosSimulatorArm64Test --no-daemon --warning-mode all --max-workers=2 --parallel
+          exit
+        fi
         xcodebuild -resolvePackageDependencies \
           -project ios_app/HarmonicIos.xcodeproj -scheme HarmonicIos &
         resolver=$!
@@ -388,6 +393,7 @@ jobs:
       shell: bash
       env:
         PRELINK: ${{ inputs.experiment == 'ios-prelink' }}
+        EXPERIMENT: ${{ inputs.experiment }}
     - name: Compile the iOS host and UI tests
       run: xcodebuild -project ios_app/HarmonicIos.xcodeproj -scheme HarmonicIos -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS
         Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing
