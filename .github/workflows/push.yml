@@ -22,6 +22,7 @@ run-name: Timing • ${{ inputs.experiment }}
         - ios-prelink
         - ios-baseline
         - archive-parallel-gc
+        - verify-release
 permissions:
   contents: read
 jobs:
@@ -431,3 +432,87 @@ jobs:
           "$RUNNER_TEMP/HarmonicIos.xcarchive" \
           "$RUNNER_TEMP/HarmonicIos-unsigned.xcarchive.zip"
     if: startsWith(inputs.experiment, 'archive-')
+  verify-release:
+    if: inputs.experiment == 'verify-release'
+    name: iOS unsigned Release
+    # Keep the toolchain aligned with the iOS verification job in push.yml.
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      ORG_GRADLE_PROJECT_harmonicAndroidHostEnabled: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 7bddac0c20a88b0d14b2e7c2581f361b637310af
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+      # The shared KMP modules still configure an Android library target.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Identify Kotlin and Apple toolchains
+        id: konan-toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          kotlin=$(sed -n 's/^kotlin = "\([^"]*\)"/\1/p' gradle/libs.versions.toml)
+          test -n "$kotlin"
+          xcode_version=$(xcodebuild -version)
+          test -n "$xcode_version"
+          printf '%s\n' "$xcode_version"
+          xcode_hash=$(printf '%s' "$xcode_version" | shasum -a 256 | cut -d ' ' -f 1)
+          echo "key=konan-v1-$RUNNER_OS-$RUNNER_ARCH-$kotlin-$xcode_hash" >> "$GITHUB_OUTPUT"
+      - name: Restore Kotlin Native toolchain and dependencies
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan-toolchain.outputs.key }}
+          # Existing entries for this toolchain have an extra project hash.
+          restore-keys: ${{ steps.konan-toolchain.outputs.key }}-
+      - name: Archive unsigned iOS device app
+        shell: bash
+        env:
+          # Parallel GC reduced Kotlin/Native release link time on the hosted Mac.
+          HARMONIC_IOS_RELEASE_JVM_ARGS: '-Xms1024m -Xmx12288m -XX:+UseParallelGC'
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ios_app/HarmonicIos.xcodeproj \
+            -scheme HarmonicIos \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/HarmonicIos.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/harmonic-ios-derived-data" \
+            -resultBundlePath "$RUNNER_TEMP/harmonic-ios-release.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+      - name: Package unsigned IPA and archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/HarmonicIos.xcarchive/Products/Applications/HarmonicIos.app"
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
+          # A branch dispatch validates the version against the checked-out release configuration.
+          if [[ "$version" != "$(sed -n 's/^harmonic.versionName=//p' gradle.properties)" ]]; then
+            echo "::error::Release tag must match the archived app version v$version."
+            exit 1
+          fi
+          test -f "$app/HarmonicIos"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          test -f "$app/Frameworks/CLiteRTLM.framework/PrivacyInfo.xcprivacy"
+          test -d "$RUNNER_TEMP/HarmonicIos.xcarchive/dSYMs/HarmonicIos.app.dSYM"
+          mkdir -p "$RUNNER_TEMP/harmonic-ios-ipa/Payload" "$RUNNER_TEMP/ios-release"
+          ditto "$app" "$RUNNER_TEMP/harmonic-ios-ipa/Payload/HarmonicIos.app"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/harmonic-ios-ipa/Payload" \
+            "$RUNNER_TEMP/ios-release/Harmonic-$version-ios-unsigned.ipa"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/HarmonicIos.xcarchive" \
+            "$RUNNER_TEMP/HarmonicIos-unsigned.xcarchive.zip"
+          unzip -tq "$RUNNER_TEMP/ios-release/Harmonic-$version-ios-unsigned.ipa"
+          unzip -tq "$RUNNER_TEMP/HarmonicIos-unsigned.xcarchive.zip"
