@@ -266,6 +266,9 @@ jobs:
           restore-keys: ${{ steps.konan-toolchain.outputs.key }}-
       - name: Archive unsigned iOS device app
         shell: bash
+        env:
+          # Parallel GC reduced Kotlin/Native release link time on the hosted Mac.
+          HARMONIC_IOS_RELEASE_JVM_ARGS: '-Xms1024m -Xmx12288m -XX:+UseParallelGC'
         run: |
           set -euo pipefail
           xcodebuild \
