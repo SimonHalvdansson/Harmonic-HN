@@ -349,7 +349,7 @@ jobs:
           key: ${{ steps.konan-toolchain.outputs.key }}
           # Existing entries for this toolchain have an extra project hash.
           restore-keys: ${{ steps.konan-toolchain.outputs.key }}-
-      - name: Run iOS KMP tests and resolve Swift packages
+      - name: Build the simulator framework and run KMP tests while Swift packages resolve
         shell: bash
         run: |
           set -euo pipefail
@@ -357,8 +357,11 @@ jobs:
             -project ios_app/HarmonicIos.xcodeproj -scheme HarmonicIos &
           resolver=$!
           gradle_status=0
+          # Finish native linking and release its heap before booting the simulator.
+          # Xcode's embed phase reuses this same Debug arm64 framework.
           ./gradlew :core:iosSimulatorArm64Test :ui:iosSimulatorArm64Test \
-            --warning-mode all --max-workers=2 --parallel || gradle_status=$?
+            :ui:linkDebugFrameworkIosSimulatorArm64 \
+            --no-daemon --warning-mode all --max-workers=2 --parallel || gradle_status=$?
           wait "$resolver"
           exit "$gradle_status"
       - name: Start the iPhone simulator while Xcode builds
