@@ -349,7 +349,7 @@ jobs:
           key: ${{ steps.konan-toolchain.outputs.key }}
           # Existing entries for this toolchain have an extra project hash.
           restore-keys: ${{ steps.konan-toolchain.outputs.key }}-
-      - name: Build the simulator framework and run KMP tests while Swift packages resolve
+      - name: Run iOS KMP tests while Swift packages resolve
         shell: bash
         run: |
           set -euo pipefail
@@ -357,31 +357,10 @@ jobs:
             -project ios_app/HarmonicIos.xcodeproj -scheme HarmonicIos &
           resolver=$!
           gradle_status=0
-          # Finish native linking and release its heap before booting the simulator.
-          # Xcode's embed phase reuses this same Debug arm64 framework.
           ./gradlew :core:iosSimulatorArm64Test :ui:iosSimulatorArm64Test \
-            :ui:linkDebugFrameworkIosSimulatorArm64 \
             --no-daemon --warning-mode all --max-workers=2 --parallel || gradle_status=$?
           wait "$resolver"
           exit "$gradle_status"
-      - name: Start the iPhone simulator while Xcode builds
-        id: simulator
-        shell: bash
-        run: |
-          set -euo pipefail
-          simulator=$(xcrun simctl list devices available --json | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          phones = [device for runtime, entries in devices.items() if ".iOS-" in runtime
-                    for device in entries if device["name"].startswith("iPhone")]
-          if not phones:
-              sys.exit("No available iPhone simulator")
-          print(phones[0]["udid"])
-          ')
-          if ! xcrun simctl list devices booted | grep -F "$simulator"; then
-            xcrun simctl boot "$simulator"
-          fi
-          echo "udid=$simulator" >> "$GITHUB_OUTPUT"
       - name: Compile the iOS host and UI tests
         run: >-
           xcodebuild
@@ -396,16 +375,22 @@ jobs:
           build-for-testing
       - name: Run deterministic native iOS tests
         shell: bash
-        env:
-          SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
         run: |
           set -euo pipefail
-          xcrun simctl bootstatus "$SIMULATOR_UDID"
+          simulator=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          phones = [device for runtime, entries in devices.items() if ".iOS-" in runtime
+                    for device in entries if device["name"].startswith("iPhone")]
+          if not phones:
+              sys.exit("No available iPhone simulator")
+          print(phones[0]["udid"])
+          ')
           xcodebuild \
             -project ios_app/HarmonicIos.xcodeproj \
             -scheme HarmonicIos \
             -configuration Debug \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -destination "platform=iOS Simulator,id=$simulator" \
             -parallel-testing-enabled NO \
             -maximum-concurrent-test-simulator-destinations 1 \
             -resultBundlePath "$RUNNER_TEMP/harmonic-ios-native.xcresult" \
