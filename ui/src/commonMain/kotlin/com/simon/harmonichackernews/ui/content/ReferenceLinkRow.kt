@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews.ui.content
 
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.BoundsTransform
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -60,6 +62,8 @@ import com.simon.harmonichackernews.resources.ic_public
 import com.simon.harmonichackernews.ui.common.captureSharedTransformSourceContent
 import com.simon.harmonichackernews.ui.common.onSecondaryClick
 import org.jetbrains.compose.resources.painterResource
+
+internal val ColorScheme.referenceLinkOutline: Color get() = onSurface.copy(alpha = 0.18f)
 
 private class ReferenceLinkGeometry {
     var coordinates: LayoutCoordinates? = null
@@ -114,7 +118,7 @@ internal fun ReferenceLinkRow(
                 .graphicsLayer(alpha = if (suppressed) 0f else 1f)
                 .defaultMinSize(minHeight = 38.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .border(1.dp, colors.outlineVariant, RoundedCornerShape(6.dp))
+                .border(1.dp, colors.referenceLinkOutline, RoundedCornerShape(6.dp))
                 .onPlaced { geometry.coordinates = it }
                 .onVisibilityChanged(minFractionVisible = 0.001f) { visible = it }
                 .combinedClickable(

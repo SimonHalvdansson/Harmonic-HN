@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.ui.comments
 
 import kotlin.time.Duration.Companion.milliseconds
 
+import com.simon.harmonichackernews.ui.content.referenceLinkOutline
 import com.simon.harmonichackernews.ui.theme.cardBackground
 import com.simon.harmonichackernews.ui.theme.pageBackground
 import com.simon.harmonichackernews.resources.*
@@ -168,7 +169,7 @@ fun CommentLinkPreviewOverlay(
         } else {
             previewContainerColor.copy(alpha = 0f)
         },
-        sourceBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        sourceBorderColor = MaterialTheme.colorScheme.referenceLinkOutline,
         sourceBorderWidth = if (referenceRowSource) 1.dp else 0.dp,
         sourceAnchorSize = if (imageOnly || referenceRowSource) null else 8.dp,
         shadowElevation = if (imageOnly) 0.dp else 8.dp,
