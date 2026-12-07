@@ -344,14 +344,18 @@ jobs:
           # App versions and unrelated dependency changes can reuse the same compiler and SDK.
           key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.konan-toolchain.outputs.kotlin }}-${{ steps.konan-toolchain.outputs.xcode }}
           restore-keys: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.konan-toolchain.outputs.kotlin }}-${{ steps.konan-toolchain.outputs.xcode }}-
-      - name: Run iOS KMP tests
-        run: >-
-          ./gradlew
-          :core:iosSimulatorArm64Test
-          :ui:iosSimulatorArm64Test
-          --warning-mode all
-          --max-workers=2
-          --parallel
+      - name: Run iOS KMP tests and resolve Swift packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -resolvePackageDependencies \
+            -project ios_app/HarmonicIos.xcodeproj -scheme HarmonicIos &
+          resolver=$!
+          gradle_status=0
+          ./gradlew :core:iosSimulatorArm64Test :ui:iosSimulatorArm64Test \
+            --warning-mode all --max-workers=2 --parallel || gradle_status=$?
+          wait "$resolver"
+          exit "$gradle_status"
       - name: Start the iPhone simulator while Xcode builds
         id: simulator
         shell: bash
