@@ -32,6 +32,8 @@ jobs:
       - name: Install Android signing tools and NDK
         run: sdkmanager "build-tools;$ANDROID_BUILD_TOOLS_VERSION" "ndk;29.0.13113456"
       - name: Build with Gradle
+        # Full lint includes fatal checks. Excluding the redundant lintVital roots
+        # also removes their second analysis pass over each variant.
         run: >-
           ./gradlew
           :app:assembleFossRelease
@@ -39,6 +41,8 @@ jobs:
           :app:lintFossRelease
           :app:lintPlayRelease
           :app:verifyFossDependencies
+          -x :app:lintVitalFossRelease
+          -x :app:lintVitalPlayRelease
           --warning-mode all
           --no-daemon
           --max-workers=2

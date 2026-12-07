@@ -139,6 +139,8 @@ jobs:
       - name: Install NDK for stripping packaged native libraries
         run: sdkmanager "ndk;29.0.13113456"
       - name: Build with Gradle
+        # Full lint includes fatal checks. Excluding the redundant lintVital roots
+        # also removes their second analysis pass over each variant.
         run: >-
           ./gradlew
           :app:assembleFossRelease
@@ -146,6 +148,8 @@ jobs:
           :app:lintFossRelease
           :app:lintPlayRelease
           :app:verifyFossDependencies
+          -x :app:lintVitalFossRelease
+          -x :app:lintVitalPlayRelease
           --warning-mode all
           --no-daemon
           --max-workers=2
