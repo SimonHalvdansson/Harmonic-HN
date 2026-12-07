@@ -183,6 +183,11 @@ fun main() {
                         // Let the real layouts and fonts render before ending packaging checks.
                         delay(5_000L)
                         check(window.isShowing) { "Harmonic's main window did not open" }
+                        if (System.getProperty("os.name").startsWith("Mac", ignoreCase = true)) {
+                            check(DesktopWindowAppearance.usesIntegratedTitleBar && window.insets.top == 0) {
+                                "Packaged Mac app opened with a system title bar"
+                            }
+                        }
                         println("Harmonic main window opened")
                         exitApplication()
                     }
@@ -451,16 +456,15 @@ private fun DesktopAppContent(
     }
     val retainedStoriesContent = remember { movableContentOf { currentStoriesContent() } }
     val renderComments: @Composable (MainStoryRequest, Boolean) -> Unit = { request, showNavigation ->
-        DesktopInsetContent(if (showNavigation) titleBarInset else 0.dp) {
-            DesktopCommentsContent(
-                app = app, scene = scene, request = request,
-                showNavigation = showNavigation,
-                twoPane = isTwoPane,
-                webViewForegroundAllowed = webViewForegroundAllowed,
-                onClose = scene.navigation::detailRemovedFromBackStack,
-                controllers = commentsControllers,
-            )
-        }
+        DesktopCommentsContent(
+            app = app, scene = scene, request = request,
+            showNavigation = showNavigation,
+            twoPane = isTwoPane,
+            titleBarInset = titleBarInset,
+            webViewForegroundAllowed = webViewForegroundAllowed,
+            onClose = scene.navigation::detailRemovedFromBackStack,
+            controllers = commentsControllers,
+        )
     }
     HarmonicAppRoot(
         plan = mainNavigationScenePlan(navigation, isTwoPane),
@@ -473,22 +477,19 @@ private fun DesktopAppContent(
                 { DesktopInsetContent(titleBarInset) { DesktopCommentLinkPreview(app, scene, controller) } }
             },
         stories = { detail, paneComments ->
-            DesktopInsetContent(titleBarInset) {
-                val stories = retainedStoriesContent
-                if (isTwoPane) {
-                    MainNavigationScene(
-                        storyRequest = detail,
-                        directive = mainDirective,
-                        paneProportion = 0.4f,
-                        onBack = scene.navigation::detailRemovedFromBackStack,
-                        stories = stories,
-                        emptyDetail = { EmptyCommentsScreen() },
-                        animateDetailVisibilityChanges = true,
-                        comments = paneComments,
-                    )
-                } else {
-                    stories()
-                }
+            if (isTwoPane) {
+                MainNavigationScene(
+                    storyRequest = detail,
+                    directive = mainDirective,
+                    paneProportion = 0.4f,
+                    onBack = scene.navigation::detailRemovedFromBackStack,
+                    stories = { DesktopInsetContent(titleBarInset) { retainedStoriesContent() } },
+                    emptyDetail = { DesktopInsetContent(titleBarInset) { EmptyCommentsScreen() } },
+                    animateDetailVisibilityChanges = true,
+                    comments = paneComments,
+                )
+            } else {
+                DesktopInsetContent(titleBarInset) { retainedStoriesContent() }
             }
         },
         comments = renderComments,
@@ -508,18 +509,16 @@ private fun DesktopAppContent(
             }
         },
         submissions = { request, detail, paneComments ->
-            DesktopInsetContent(titleBarInset) {
-                if (isTwoPane) {
-                    MainNavigationScene(
-                        storyRequest = detail, directive = mainDirective, paneProportion = 0.4f,
-                        onBack = scene.navigation::detailRemovedFromBackStack,
-                        stories = { DesktopSubmissionsContent(app, scene, request, isSplitLayout = true) },
-                        emptyDetail = { EmptyCommentsScreen() },
-                        comments = paneComments,
-                    )
-                } else {
-                    DesktopSubmissionsContent(app, scene, request)
-                }
+            if (isTwoPane) {
+                MainNavigationScene(
+                    storyRequest = detail, directive = mainDirective, paneProportion = 0.4f,
+                    onBack = scene.navigation::detailRemovedFromBackStack,
+                    stories = { DesktopInsetContent(titleBarInset) { DesktopSubmissionsContent(app, scene, request, isSplitLayout = true) } },
+                    emptyDetail = { DesktopInsetContent(titleBarInset) { EmptyCommentsScreen() } },
+                    comments = paneComments,
+                )
+            } else {
+                DesktopInsetContent(titleBarInset) { DesktopSubmissionsContent(app, scene, request) }
             }
         },
         editor = { request ->

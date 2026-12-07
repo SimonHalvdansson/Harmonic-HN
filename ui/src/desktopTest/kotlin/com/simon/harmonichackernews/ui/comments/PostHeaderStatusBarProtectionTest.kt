@@ -1,15 +1,18 @@
 package com.simon.harmonichackernews.ui.comments
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -28,6 +31,51 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class PostHeaderStatusBarProtectionTest {
+    @Test
+    fun desktopToolbarAndHeaderShowAdjacentPartsOfOneBackground() = SwingUtilities.invokeAndWait {
+        val artwork = PostHeaderArtwork(LazyListState())
+        val article = mutableStateOf(false)
+        val headerVisible = mutableStateOf(true)
+        val palette = HarmonicThemeCatalog.resolve("material_light", false)
+        val scene = ImageComposeScene(80, 120, Density(1f)) {
+            HarmonicTheme(palette.colorScheme, palette.dark) {
+                CompositionLocalProvider(LocalPostHeaderArtwork provides artwork) {
+                    Column {
+                        Box(Modifier.fillMaxWidth().height(40.dp).desktopPostHeaderBackground(article.value))
+                        if (headerVisible.value) Box(Modifier.fillMaxWidth().height(80.dp).clipToBounds()) {
+                            Box(Modifier.matchParentSize().capturePostHeaderArtwork(peek = false) { 1f }
+                                .drawBehind {
+                                    drawRect(Color.Blue)
+                                    drawRect(Color.Red, size = Size(size.width, size.height / 2))
+                                })
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            var frame = 0L
+            fun pixel(y: Int): Int {
+                repeat(3) { scene.render(frame++ * 16_666_667L).close() }
+                return scene.render(frame++ * 16_666_667L).use {
+                    it.toComposeImageBitmap().toPixelMap()[40, y].toArgb()
+                }
+            }
+            assertEquals(Color.Red.toArgb(), pixel(0))
+            assertEquals(Color.Red.toArgb(), pixel(59))
+            assertEquals(Color.Blue.toArgb(), pixel(60))
+            artwork.list = LazyListState(firstVisibleItemIndex = 0, firstVisibleItemScrollOffset = 65)
+            assertEquals(Color.Red.toArgb(), pixel(0))
+            headerVisible.value = false
+            artwork.list = LazyListState(firstVisibleItemIndex = 3)
+            assertEquals(Color.Red.toArgb(), pixel(10))
+            article.value = true
+            assertEquals(palette.colorScheme.pageBackground.toArgb(), pixel(10))
+        } finally {
+            scene.close()
+        }
+    }
+
     @Test
     fun artworkUsesTheSameOpacityAtEveryRowAsThePlatformScrim() = SwingUtilities.invokeAndWait {
         val useArtwork = mutableStateOf(false)

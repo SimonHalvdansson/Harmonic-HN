@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
@@ -52,6 +53,7 @@ import com.simon.harmonichackernews.ui.comments.referenceSummaryUiState
 import com.simon.harmonichackernews.ui.comments.CommentActionOverlay
 import com.simon.harmonichackernews.ui.comments.CommentLinkPreviewOverlay
 import com.simon.harmonichackernews.ui.comments.PortableCommentsHeader
+import com.simon.harmonichackernews.ui.comments.desktopPostHeaderBackground
 import com.simon.harmonichackernews.ui.comments.CommentsHazeHost
 import com.simon.harmonichackernews.ui.comments.rememberCommentsListState
 import com.simon.harmonichackernews.ui.comments.CommentsRoute
@@ -99,6 +101,7 @@ internal fun DesktopCommentsContent(
     request: MainStoryRequest,
     showNavigation: Boolean,
     twoPane: Boolean,
+    titleBarInset: Dp,
     webViewForegroundAllowed: Boolean,
     onClose: () -> Unit,
     controllers: RetainedDestinationControllers<CommentsScreenController>,
@@ -206,9 +209,10 @@ internal fun DesktopCommentsContent(
     val accountState by app.platform.accounts.accountState.collectAsState()
     // The browser crossfade and pane layout must not own the thread scroll position.
     val commentsListState = rememberCommentsListState()
-    val comments: @Composable () -> Unit = {
-        Column(Modifier.fillMaxSize()) {
-            if (showNavigation && !showFloatingUpButton) {
+    val topBar: @Composable (Boolean, @Composable () -> Unit) -> Unit = { showWebsite, browserToolbar ->
+        Column(Modifier.fillMaxWidth().desktopPostHeaderBackground(showWebsite).padding(top = titleBarInset)) {
+            browserToolbar()
+            if (!showWebsite && showNavigation && !showFloatingUpButton) {
                 HarmonicTopAppBar(
                     title = "Comments",
                     onBack = onClose,
@@ -216,80 +220,82 @@ internal fun DesktopCommentsContent(
                     navigationHeight = 48.dp,
                 )
             }
-            Box(Modifier.weight(1f)) {
-                CommentsRoute(
-                    controller = host.controller,
-                    listState = commentsListState,
-                    reserveUpButtonInset = showFloatingUpButton,
-                    pullToRefreshEnabled = false,
-                    headerContent = { settings ->
-                        PortableCommentsHeader(
-                            app = app,
-                            scene = scene,
-                            controller = host.controller,
-                            settings = settings,
-                            headerTopPadding = 32.dp,
-                        )
-                    },
-                    searchDialog = { settings ->
-                        CommentsSearchDialog(
-                            preparing = host.controller.searchPreparing,
-                            searchTerm = host.controller.searchQuery,
-                            visibleComments = host.controller.searchResults,
-                            settings = settings,
-                            storyAuthor = host.controller.story.by,
-                            accountUser = host.controller.accountUser,
-                            maxDialogHeight = 720.dp,
-                            onSearchTermChanged = host.controller.listener::onSearchQueryChanged,
-                            onDismiss = {
-                                if (host.controller.linkPreviewOverlay != null) host.controller.requestDismissLinkPreview()
-                                else host.controller.dismissCommentSearch()
-                            },
-                            onCommentSelected = host.controller::selectSearchResult,
-                            onOpenLink = { scene.links.open(it) },
-                            onLinkLongClick = { comment, url, title, bounds ->
-                                host.controller.showReferencePreview(
-                                    url = url,
-                                    title = title,
-                                    sourceBounds = bounds,
-                                    sourceCommentId = comment.id,
-                                )
-                            },
-                            onReferenceLongClick = { comment, link, bounds, sourceContentLayer ->
-                                host.controller.showReferencePreview(
-                                    link = link,
-                                    sourceBounds = bounds,
-                                    sourceCommentId = comment.id,
-                                    sourceContentLayer = sourceContentLayer,
-                                )
-                            },
-                            foreground = {
-                                SearchLinkPreviewBackHandler(host.controller)
-                                DesktopCommentLinkPreview(app, scene, host.controller)
-                            },
-                        )
-                    },
-                    actionOverlay = { settings ->
-                        CommentActionOverlay(
-                            controller = host.controller,
-                            settings = settings,
-                            hasAccount = accountState.accountOrNull != null,
-                            bookmarksEnabled = app.userSettings.general.bookmarksEnabled,
-                            textStyle = TextStyle.Default,
-                            onOpenLink = { scene.links.open(it) },
-                            userTags = app.userTags,
-                        )
-                    },
-                )
-                if (showFloatingUpButton) {
-                    CommentsUpButton(
-                        onClick = onClose,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(start = 16.dp, top = 8.dp)
-                            .zIndex(101f),
+        }
+    }
+    val comments: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize()) {
+            CommentsRoute(
+                controller = host.controller,
+                listState = commentsListState,
+                reserveUpButtonInset = showFloatingUpButton,
+                pullToRefreshEnabled = false,
+                headerContent = { settings ->
+                    PortableCommentsHeader(
+                        app = app,
+                        scene = scene,
+                        controller = host.controller,
+                        settings = settings,
+                        headerTopPadding = 32.dp,
                     )
-                }
+                },
+                searchDialog = { settings ->
+                    CommentsSearchDialog(
+                        preparing = host.controller.searchPreparing,
+                        searchTerm = host.controller.searchQuery,
+                        visibleComments = host.controller.searchResults,
+                        settings = settings,
+                        storyAuthor = host.controller.story.by,
+                        accountUser = host.controller.accountUser,
+                        maxDialogHeight = 720.dp,
+                        onSearchTermChanged = host.controller.listener::onSearchQueryChanged,
+                        onDismiss = {
+                            if (host.controller.linkPreviewOverlay != null) host.controller.requestDismissLinkPreview()
+                            else host.controller.dismissCommentSearch()
+                        },
+                        onCommentSelected = host.controller::selectSearchResult,
+                        onOpenLink = { scene.links.open(it) },
+                        onLinkLongClick = { comment, url, title, bounds ->
+                            host.controller.showReferencePreview(
+                                url = url,
+                                title = title,
+                                sourceBounds = bounds,
+                                sourceCommentId = comment.id,
+                            )
+                        },
+                        onReferenceLongClick = { comment, link, bounds, sourceContentLayer ->
+                            host.controller.showReferencePreview(
+                                link = link,
+                                sourceBounds = bounds,
+                                sourceCommentId = comment.id,
+                                sourceContentLayer = sourceContentLayer,
+                            )
+                        },
+                        foreground = {
+                            SearchLinkPreviewBackHandler(host.controller)
+                            DesktopCommentLinkPreview(app, scene, host.controller)
+                        },
+                    )
+                },
+                actionOverlay = { settings ->
+                    CommentActionOverlay(
+                        controller = host.controller,
+                        settings = settings,
+                        hasAccount = accountState.accountOrNull != null,
+                        bookmarksEnabled = app.userSettings.general.bookmarksEnabled,
+                        textStyle = TextStyle.Default,
+                        onOpenLink = { scene.links.open(it) },
+                        userTags = app.userTags,
+                    )
+                },
+            )
+            if (showFloatingUpButton) {
+                CommentsUpButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 16.dp, top = 8.dp)
+                        .zIndex(101f),
+                )
             }
         }
     }
@@ -341,6 +347,7 @@ internal fun DesktopCommentsContent(
                         }
                     }
                 },
+                topBar = topBar,
                 comments = comments,
             )
         } else {
@@ -348,7 +355,10 @@ internal fun DesktopCommentsContent(
                 host.webViewSession = null
                 onDispose { }
             }
-            comments()
+            Column(Modifier.fillMaxSize()) {
+                topBar(false) {}
+                comments()
+            }
         }
     }
 }

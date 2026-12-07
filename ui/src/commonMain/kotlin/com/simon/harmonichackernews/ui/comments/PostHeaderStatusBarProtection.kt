@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Dp
@@ -50,6 +53,8 @@ internal class PostHeaderArtwork(initialList: LazyListState? = null) {
     var header by mutableStateOf<Source?>(null)
     var peek by mutableStateOf<Source?>(null)
     var list by mutableStateOf(initialList)
+    var pinnedHeaderLayer by mutableStateOf<GraphicsLayer?>(null)
+    var toolbarHeightPx by mutableIntStateOf(0)
     var viewportTop by mutableFloatStateOf(0f)
 }
 
@@ -59,7 +64,7 @@ internal val LocalPostHeaderArtwork = staticCompositionLocalOf<PostHeaderArtwork
 @Composable
 internal fun Modifier.capturePostHeaderArtwork(peek: Boolean, opacity: () -> Float): Modifier {
     val artwork = LocalPostHeaderArtwork.current ?: return this
-    val layer = rememberGraphicsLayer()
+    val layer = artwork.pinnedHeaderLayer?.takeUnless { peek } ?: rememberGraphicsLayer()
     val currentOpacity by rememberUpdatedState(opacity)
     DisposableEffect(artwork, layer, peek) {
         val source = PostHeaderArtwork.Source(layer) { currentOpacity() }
@@ -69,7 +74,14 @@ internal fun Modifier.capturePostHeaderArtwork(peek: Boolean, opacity: () -> Flo
             if (artwork.header === source) artwork.header = null
         }
     }
-    return drawWithContent {
+    // Record one continuous surface, including the portion drawn in the desktop toolbar.
+    // The scrolling header clips the extra pixels above its own bounds.
+    val extra = artwork.toolbarHeightPx
+    val extended = if (extra == 0) this else layout { measurable, constraints ->
+        val child = measurable.measure(constraints.offset(vertical = extra))
+        layout(child.width, child.height - extra) { child.place(0, -extra) }
+    }
+    return extended.drawWithContent {
         layer.record { this@drawWithContent.drawContent() }
         drawLayer(layer)
     }

@@ -350,6 +350,7 @@ internal fun DesktopCommentsWebViewScaffold(
     onOpenExternal: (String) -> Unit,
     isOnline: () -> Boolean,
     loadCachedArticle: suspend (String) -> DesktopCachedArticle?,
+    topBar: @Composable (Boolean, @Composable () -> Unit) -> Unit,
     comments: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -416,14 +417,16 @@ internal fun DesktopCommentsWebViewScaffold(
     }
 
     Column(Modifier.fillMaxSize()) {
-        DesktopWebViewToolbar(
-            showWebsite = showWebsite,
-            storyTitle = controller.story.title,
-            session = session,
-            onShowWebsite = controller::requestCollapseSheet,
-            onShowComments = controller::requestExpandSheet,
-            onOpenExternal = { onOpenExternal(session.currentUrl()) },
-        )
+        topBar(showWebsite) {
+            DesktopWebViewToolbar(
+                showWebsite = showWebsite,
+                storyTitle = controller.story.title,
+                session = session,
+                onShowWebsite = controller::requestCollapseSheet,
+                onShowComments = controller::requestExpandSheet,
+                onOpenExternal = { onOpenExternal(session.currentUrl()) },
+            )
+        }
         Box(
             Modifier
                 .weight(1f)
@@ -964,7 +967,7 @@ internal fun DesktopWebViewToolbar(
             156.dp + if (readerState?.available == true) 36.dp else 0.dp
         } else 0.dp
         val showTitle = maxWidth - 32.dp - actionsWidth - tabsWidth >= 160.dp * density.fontScale
-        Surface(color = MaterialTheme.colorScheme.pageBackground) {
+        Surface(color = Color.Transparent) {
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
                     .padding(horizontal = 12.dp, vertical = 8.dp),

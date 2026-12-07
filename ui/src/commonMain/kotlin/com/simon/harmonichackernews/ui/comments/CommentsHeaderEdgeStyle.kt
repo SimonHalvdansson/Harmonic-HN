@@ -96,7 +96,9 @@ internal fun PostHeaderSurface(
 ) {
     Box(modifier) {
         val style = settings.headerTint.backgroundStyle.effective(settings.glassHeader, previewImage = settings.showHeaderPreviewImage)
-        if (LocalAnimatePostBackground.current || settings.hasArtworkHeader) {
+        if (LocalAnimatePostBackground.current || settings.hasArtworkHeader ||
+            (LocalPostHeaderArtwork.current?.toolbarHeightPx ?: 0) > 0
+        ) {
             PostSurfaceBackground(
                 modifier = Modifier.matchParentSize().capturePostHeaderArtwork(peek, artworkOpacity)
                     .graphicsLayer { alpha = progress() },

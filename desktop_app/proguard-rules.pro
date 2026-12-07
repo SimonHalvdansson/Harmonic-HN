@@ -1,3 +1,6 @@
+# JetBrains Runtime binds this API by class and method signature at startup.
+-keep class com.jetbrains.* { *; }
+
 # JNA uses JNI and reflection for native functions, callbacks, and structure fields.
 -keep class com.sun.jna.** { *; }
 -keep interface * extends com.sun.jna.Library { *; }
