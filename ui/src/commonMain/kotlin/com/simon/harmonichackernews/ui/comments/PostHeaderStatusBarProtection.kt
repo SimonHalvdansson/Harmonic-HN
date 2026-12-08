@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -56,9 +58,26 @@ internal class PostHeaderArtwork(initialList: LazyListState? = null) {
     var pinnedHeaderLayer by mutableStateOf<GraphicsLayer?>(null)
     var toolbarHeightPx by mutableIntStateOf(0)
     var viewportTop by mutableFloatStateOf(0f)
+    var fadeEdgeBottom by mutableStateOf<FloatState?>(null)
 }
 
 internal val LocalPostHeaderArtwork = staticCompositionLocalOf<PostHeaderArtwork?> { null }
+
+/** Follow the preview image (or the header surface for a text-only post) as it leaves the inset. */
+@Composable
+internal fun Modifier.trackStatusBarFadeEdge(enabled: Boolean, header: () -> LayoutCoordinates?): Modifier {
+    val artwork = LocalPostHeaderArtwork.current ?: return this
+    if (!enabled) return this
+    val bottom = remember { mutableFloatStateOf(0f) }
+    DisposableEffect(artwork, bottom) {
+        artwork.fadeEdgeBottom = bottom
+        onDispose { if (artwork.fadeEdgeBottom === bottom) artwork.fadeEdgeBottom = null }
+    }
+    return onGloballyPositioned { edge ->
+        val origin = header()?.takeIf { it.isAttached } ?: return@onGloballyPositioned
+        bottom.floatValue = origin.localPositionOf(edge, Offset(0f, edge.size.height.toFloat())).y
+    }
+}
 
 /** Share the painted background only. The moving thumbnail, title and comments stay below the icons. */
 @Composable
@@ -94,23 +113,35 @@ fun PostHeaderStatusBarProtection(
     modifier: Modifier = Modifier,
     modalScrimAlpha: Float = 0f,
     headerCoverage: Float = 1f,
+    headerOffsetPx: (() -> Float)? = null,
     solidProtection: @Composable () -> Unit,
 ) {
     if (statusBarHeight <= 0.dp) return
     val artwork = LocalPostHeaderArtwork.current
-    if (!useArtwork || artwork == null) {
+    if (artwork == null) {
         Box(modifier) { solidProtection() }
         return
     }
     var barTop by remember { mutableFloatStateOf(0f) }
-    Box(
-        modifier.fillMaxWidth()
-            .onGloballyPositioned { barTop = it.positionInWindow().y }
-            .graphicsLayer {
-                compositingStrategy = CompositingStrategy.Offscreen
-                clip = true
-            },
-    ) {
+    val fadingBar = modifier.fillMaxWidth()
+        .onGloballyPositioned { barTop = it.positionInWindow().y }
+        .graphicsLayer {
+            val list = artwork.list
+            val scroll = list?.statusBarScrollFraction(statusBarHeight.roundToPx()) ?: 0f
+            val top = headerOffsetPx?.invoke() ?: if (list?.firstVisibleItemIndex == 0) {
+                artwork.viewportTop - barTop - list.firstVisibleItemScrollOffset
+            } else Float.NEGATIVE_INFINITY
+            val coverage = ((top + (artwork.fadeEdgeBottom?.floatValue ?: 0f)) / statusBarHeight.toPx())
+                .coerceIn(0f, 1f)
+            alpha = minOf(scroll, coverage)
+            compositingStrategy = if (useArtwork) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+            clip = useArtwork
+        }
+    if (!useArtwork) {
+        Box(fadingBar) { solidProtection() }
+        return
+    }
+    Box(fadingBar) {
         Box(Modifier.matchParentSize().drawWithCache {
             val sheetTop = (artwork.viewportTop - barTop).coerceAtLeast(0f)
             val reach = statusBarHeight.toPx()
@@ -128,10 +159,8 @@ fun PostHeaderStatusBarProtection(
                     }
                     drawRect(browserFade, blendMode = BlendMode.DstIn)
                 }
-                val scrollFraction = artwork.list?.statusBarScrollFraction(statusBarHeight.roundToPx()) ?: 1f
-                if (scrollFraction > 0f && sheetTop < size.height) clipRect(top = sheetTop) {
+                if (sheetTop < size.height) clipRect(top = sheetTop) {
                     this@onDrawWithContent.drawContent()
-                    if (scrollFraction < 1f) drawRect(Color.Black, alpha = scrollFraction, blendMode = BlendMode.DstIn)
                 }
                 if (modalScrimAlpha > 0f) drawRect(Color.Black, alpha = modalScrimAlpha, blendMode = BlendMode.SrcAtop)
             }

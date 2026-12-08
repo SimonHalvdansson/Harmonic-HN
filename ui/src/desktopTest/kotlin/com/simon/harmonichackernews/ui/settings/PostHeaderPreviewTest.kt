@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -55,6 +57,8 @@ import com.simon.harmonichackernews.ui.comments.CommentsHeader
 import com.simon.harmonichackernews.ui.comments.CommentsPreviewPlatform
 import com.simon.harmonichackernews.ui.comments.CommentsScreenController
 import com.simon.harmonichackernews.ui.comments.CommentsHazeHost
+import com.simon.harmonichackernews.ui.comments.LocalPostHeaderArtwork
+import com.simon.harmonichackernews.ui.comments.PostHeaderArtwork
 import com.simon.harmonichackernews.ui.comments.commentsHazeSource
 import dev.chrisbanes.haze.HazeState
 import com.simon.harmonichackernews.ui.comments.CommentsUpButton
@@ -605,6 +609,7 @@ class PostHeaderPreviewTest {
 
     @Test fun statusBarProtectionStaysAtTheTopAndTracksHeaderCoverage() = SwingUtilities.invokeAndWait {
         val listState = LazyListState()
+        val artwork = PostHeaderArtwork(listState).apply { fadeEdgeBottom = mutableFloatStateOf(700f) }
         var protectionColor: Color? = null
         var protectionBounds = Rect.Zero
         val palette = HarmonicThemeCatalog.resolve("material_light", false)
@@ -612,18 +617,22 @@ class PostHeaderPreviewTest {
         val headerColor = Color(0xFF84BCA5)
         val scene = ImageComposeScene(360, 900, Density(1f)) {
             HarmonicTheme(palette.colorScheme, palette.dark) {
-                SettingsPage("Post header", true, {}, showTopAppBar = false, listState = listState,
-                    pinnedContent = { Box(Modifier.fillMaxWidth().height(700.dp).background(headerColor)) },
-                    topOverlay = {
-                        HeaderSettingsStatusBarProtection(listState, headerColor, 24.dp) { color, height ->
-                            SideEffect { protectionColor = color }
-                            DisposableEffect(Unit) { onDispose { protectionColor = null } }
-                            Box(Modifier.fillMaxWidth().height(height).background(color)
-                                .onGloballyPositioned { protectionBounds = it.boundsInRoot() })
-                        }
-                    },
-                ) {
-                    items(20) { Box(Modifier.fillMaxWidth().height(100.dp).background(Color.Magenta)) }
+                CompositionLocalProvider(LocalPostHeaderArtwork provides artwork) {
+                    SettingsPage("Post header", true, {}, showTopAppBar = false, listState = listState,
+                        pinnedContent = {
+                            Box(Modifier.fillMaxWidth().height(700.dp).background(headerColor))
+                        },
+                        topOverlay = {
+                            HeaderSettingsStatusBarProtection(listState, headerColor, 24.dp) { color, height ->
+                                SideEffect { protectionColor = color }
+                                DisposableEffect(Unit) { onDispose { protectionColor = null } }
+                                Box(Modifier.fillMaxWidth().height(height).background(color)
+                                    .onGloballyPositioned { protectionBounds = it.boundsInRoot() })
+                            }
+                        },
+                    ) {
+                        items(20) { Box(Modifier.fillMaxWidth().height(100.dp).background(Color.Magenta)) }
+                    }
                 }
             }
         }
@@ -645,7 +654,7 @@ class PostHeaderPreviewTest {
             assertEquals(Rect(0f, 0f, 360f, 24f), protectionBounds,
                 "Protection must stay above the list after the preview scrolls away")
             scene.render(time).use { image ->
-                assertEquals(background.toArgb(), image.toComposeImageBitmap().toPixelMap()[180, 4].toArgb())
+                assertEquals(Color.Magenta.toArgb(), image.toComposeImageBitmap().toPixelMap()[180, 4].toArgb())
             }
             listState.dispatchRawDelta(-728f)
             settle()

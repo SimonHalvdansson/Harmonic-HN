@@ -7,11 +7,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
@@ -31,6 +34,64 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class PostHeaderStatusBarProtectionTest {
+    @Test
+    fun scrimFadesFromRestAndClearsAsTheImageOrPlainHeaderLeaves() = SwingUtilities.invokeAndWait {
+        val list = LazyListState()
+        val artwork = PostHeaderArtwork(list)
+        val hasImage = mutableStateOf(true)
+        var headerOrigin: LayoutCoordinates? = null
+        val palette = HarmonicThemeCatalog.resolve("material_light", false)
+        val scene = ImageComposeScene(80, 160, Density(1f)) {
+            HarmonicTheme(palette.colorScheme, palette.dark) {
+                CompositionLocalProvider(LocalPostHeaderArtwork provides artwork) {
+                    Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        LazyColumn(state = list) {
+                            item {
+                                Column(Modifier.fillMaxWidth().onPlaced { headerOrigin = it }
+                                    .trackStatusBarFadeEdge(!hasImage.value) { headerOrigin }) {
+                                    if (hasImage.value) Box(Modifier.height(96.dp).trackStatusBarFadeEdge(true) { headerOrigin })
+                                    Box(Modifier.height(128.dp))
+                                }
+                            }
+                            items(10) { Box(Modifier.height(88.dp)) }
+                        }
+                        PostHeaderStatusBarProtection(32.dp, useArtwork = false) {
+                            Box(Modifier.fillMaxWidth().height(32.dp).background(Color.White))
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            var frame = 0L
+            fun opacity(): Float {
+                repeat(3) { scene.render(frame++ * 16_666_667L).close() }
+                return scene.render(frame++ * 16_666_667L).use {
+                    it.toComposeImageBitmap().toPixelMap()[40, 4].red
+                }
+            }
+            for (image in listOf(true, false)) {
+                hasImage.value = image
+                assertEquals(0f, opacity())
+                list.dispatchRawDelta(16f)
+                assertEquals(0.5f, opacity(), 0.01f)
+                list.dispatchRawDelta(16f)
+                assertEquals(1f, opacity())
+                val edge = if (image) 96f else 128f
+                list.dispatchRawDelta(edge - 48f)
+                assertEquals(0.5f, opacity(), 0.01f)
+                list.dispatchRawDelta(16f)
+                assertEquals(0f, opacity())
+                list.dispatchRawDelta(300f)
+                assertEquals(0f, opacity())
+                list.dispatchRawDelta(-1000f)
+                assertEquals(0f, opacity())
+            }
+        } finally {
+            scene.close()
+        }
+    }
+
     @Test
     fun desktopToolbarAndHeaderShowAdjacentPartsOfOneBackground() = SwingUtilities.invokeAndWait {
         val artwork = PostHeaderArtwork(LazyListState())
@@ -79,7 +140,9 @@ class PostHeaderStatusBarProtectionTest {
     @Test
     fun artworkUsesTheSameOpacityAtEveryRowAsThePlatformScrim() = SwingUtilities.invokeAndWait {
         val useArtwork = mutableStateOf(false)
-        val artwork = PostHeaderArtwork()
+        val artwork = PostHeaderArtwork(LazyListState(firstVisibleItemScrollOffset = 32)).apply {
+            fadeEdgeBottom = mutableFloatStateOf(80f)
+        }
         val palette = HarmonicThemeCatalog.resolve("material_light", false)
         val scene = ImageComposeScene(80, 80, Density(1f)) {
             HarmonicTheme(palette.colorScheme, palette.dark) {
@@ -108,6 +171,7 @@ class PostHeaderStatusBarProtectionTest {
                 }
             }
             val solid = column()
+            assertTrue(solid.first() != Color.Black.toArgb())
             useArtwork.value = true
             assertEquals(solid, column())
         } finally {
@@ -117,7 +181,9 @@ class PostHeaderStatusBarProtectionTest {
 
     @Test
     fun clockUsesThePaintedHeaderAndReleasesTheRevealedBrowser() = SwingUtilities.invokeAndWait {
-        val artwork = PostHeaderArtwork()
+        val artwork = PostHeaderArtwork(LazyListState(firstVisibleItemScrollOffset = 32)).apply {
+            fadeEdgeBottom = mutableFloatStateOf(240f)
+        }
         val coverage = mutableFloatStateOf(1f)
         val palette = HarmonicThemeCatalog.resolve("material_light", false)
         val scene = ImageComposeScene(160, 240, Density(1f)) {
