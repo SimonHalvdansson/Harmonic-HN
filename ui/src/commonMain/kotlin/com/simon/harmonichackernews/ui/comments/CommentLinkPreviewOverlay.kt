@@ -172,6 +172,7 @@ fun CommentLinkPreviewOverlay(
         sourceBorderColor = MaterialTheme.colorScheme.referenceLinkOutline,
         sourceBorderWidth = if (referenceRowSource) 1.dp else 0.dp,
         sourceAnchorSize = if (imageOnly || referenceRowSource) null else 8.dp,
+        fadeContentAfterExpansion = !imageOnly && !referenceRowSource && state.sourceBounds != null,
         shadowElevation = if (imageOnly) 0.dp else 8.dp,
         scaleContentWithContainer = imageOnly,
         preserveContentAspectRatio = imageOnly,

@@ -259,7 +259,7 @@ fun TransformOverlay(
     val movingShape = RoundedCornerShape(with(density) { visualRadiusPx.toDp() })
     val inlineSource = sourceAnchorSize != null
     val containerRevealProgress = if (inlineSource) {
-        ((progress - 0.16f) / 0.84f).coerceIn(0f, 1f)
+        ((surfaceProgress - 0.16f) / 0.84f).coerceIn(0f, 1f)
     } else {
         surfaceProgress
     }
@@ -271,7 +271,7 @@ fun TransformOverlay(
     // animating both width and alpha makes the last pixel steps pop near the source handoff.
     val movingBorderWidth = sourceBorderWidth
     val inlineContainerAlpha = if (inlineSource) {
-        ((progress - 0.18f) / 0.42f).coerceIn(0f, 1f)
+        ((surfaceProgress - 0.18f) / 0.42f).coerceIn(0f, 1f)
     } else {
         1f
     }
@@ -281,7 +281,7 @@ fun TransformOverlay(
         else -> 1f
     }
     val shadowProgress = if (inlineSource) {
-        ((progress - 0.32f) / 0.68f).coerceIn(0f, 1f)
+        ((surfaceProgress - 0.32f) / 0.68f).coerceIn(0f, 1f)
     } else {
         progress
     }
