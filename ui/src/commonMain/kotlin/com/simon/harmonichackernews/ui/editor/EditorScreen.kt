@@ -855,16 +855,11 @@ private fun informationMessage(isPost: Boolean): String = buildString {
                 "text will appear at the top of the thread. If there is a URL, text is optional.\n\n",
         )
     }
-    append("Blank lines separate paragraphs.\n\n")
-    append(
-        "Text surrounded by asterisks is italicized, if the character after the first " +
-            "asterisk isn't whitespace.\n\n",
-    )
-    append(
-        "Text after a blank line that is indented by two or more spaces is reproduced " +
-            "verbatim. (This is intended for code.)\n\n",
-    )
-    append("URLs become links, except in the text field of a submission.")
+    append("Leave a blank line between paragraphs.\n\n")
+    append("Wrap text in asterisks for italics, like *this*. Type \\* or ** for a literal asterisk.\n\n")
+    append("For a code block, leave a blank line first, then indent each line with at least two spaces.\n\n")
+    append("URLs in comments become links automatically. If a link ends in the wrong place, ")
+    append("wrap the URL in <angle brackets>. URLs in submission text stay as plain text.")
 }
 
 private val editorFieldShape = RoundedCornerShape(4.dp)
