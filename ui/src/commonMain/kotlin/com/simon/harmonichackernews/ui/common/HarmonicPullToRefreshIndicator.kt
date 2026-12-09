@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,7 @@ private data class RefreshIndicator(
 )
 
 private val LocalRefreshIndicatorOverlay = staticCompositionLocalOf<MutableState<RefreshIndicator?>?> { null }
+private val RefreshShadowOutsets = LayerOutsets(8.dp)
 
 /** Draw the active list's disk above the Android pane's status-bar protection. */
 @Composable
@@ -93,12 +96,12 @@ private fun RefreshDisk(indicator: RefreshIndicator, modifier: Modifier) {
             transformOrigin = TransformOrigin(0.5f, 0f)
             scaleX = reveal
             scaleY = reveal
+            // Fade only while the disk is smaller than a quarter of its full diameter.
+            alpha = (reveal / 0.25f).coerceAtMost(1f)
+            outsets = RefreshShadowOutsets
             translationY = startTop + (restingTop - startTop) * fraction.coerceIn(0f, 1f) +
                 threshold * (fraction - 1f).coerceAtLeast(0f)
-            shape = CircleShape
-            shadowElevation = 4.dp.toPx()
-            clip = true
-        }.background(surface),
+        }.shadow(4.dp, CircleShape).background(surface),
         contentAlignment = Alignment.Center,
     ) {
         Crossfade(isRefreshing) { refreshing ->

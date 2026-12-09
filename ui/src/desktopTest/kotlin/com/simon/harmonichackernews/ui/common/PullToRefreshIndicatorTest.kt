@@ -51,14 +51,20 @@ class PullToRefreshIndicatorTest {
         }
         try {
             var frame = 0L
-            fun diskRows(fraction: Float): List<Int> {
+            fun centerColumn(fraction: Float): List<Float> {
                 runBlocking { state.snapTo(fraction) }
                 repeat(3) { scene.render(frame++ * 16_666_667L).close() }
                 return scene.render(frame++ * 16_666_667L).use {
                     val pixels = it.toComposeImageBitmap().toPixelMap()
-                    (0 until pixels.height).filter { y -> pixels[60, y].green > 0.9f }
+                    (0 until pixels.height).map { y -> pixels[60, y].green }
                 }
             }
+            fun diskRows(fraction: Float): List<Int> {
+                val column = centerColumn(fraction)
+                return column.indices.filter { column[it] > 0.9f }
+            }
+            assertTrue(centerColumn(0.0625f).max() in 0.45f..0.55f)
+            assertTrue(centerColumn(0.125f).max() > 0.99f)
             val early = diskRows(0.25f)
             // A rasterized circle's edge can fall below the brightness cutoff for one pixel.
             assertTrue(early.size in 19..20, "Expected a complete 20px disk, found ${early.size} bright rows")
@@ -66,7 +72,8 @@ class PullToRefreshIndicatorTest {
             val resting = diskRows(1f)
             assertTrue(resting.size in 39..40)
             assertTrue(resting.first() - insets.systemBars.top in 8..9)
-            assertTrue(diskRows(0f).isEmpty())
+            assertTrue(centerColumn(0.0625f).max() in 0.45f..0.55f)
+            assertTrue(centerColumn(0f).max() == 0f)
         } finally {
             scene.close()
         }
