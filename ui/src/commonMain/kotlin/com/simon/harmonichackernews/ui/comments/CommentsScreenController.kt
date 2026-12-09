@@ -162,7 +162,7 @@ class CommentsScreenController private constructor(
         private set
     val hasArtworkHeader: Boolean get() = displaySettings?.hasArtworkHeader == true
     val showCommentsStatusBarProtection: Boolean
-        get() = !browserPullActive && (hasArtworkHeader || !integratedWebView || !isScrolledToTop)
+        get() = !browserPullActive && !isWebsiteVisible()
 
     var contentVersion by mutableIntStateOf(0)
         private set

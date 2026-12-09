@@ -1,8 +1,8 @@
 package com.simon.harmonichackernews.ui.comments
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,10 +28,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
@@ -54,12 +56,15 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.ui.common.layoutHeight
@@ -71,15 +76,16 @@ import com.simon.harmonichackernews.ui.content.headerSiteDomain
 import com.simon.harmonichackernews.ui.content.rememberContentTypography
 import com.simon.harmonichackernews.ui.content.storyTitlePresentation
 import com.simon.harmonichackernews.ui.theme.pageBackground
+import kotlin.math.roundToInt
 
 internal val LocalCommentsPeekHeader = staticCompositionLocalOf<CommentsPeekHeaderState?> { null }
 
 /** Geometry is relative to the lazy header, so it remains useful when that item is recycled. */
 @Stable
 internal class CommentsPeekHeaderState(
-    private val list: LazyListState,
+    val list: LazyListState,
     private val topInsetPx: Int,
-    private val directionThresholdPx: Float,
+    private val sheetExpanded: () -> Boolean = { true },
 ) : NestedScrollConnection {
     var layer: GraphicsLayer? = null
     var layerBounds by mutableStateOf(Rect.Zero)
@@ -89,113 +95,89 @@ internal class CommentsPeekHeaderState(
         ?.boundsInWindow()?.bottom
 
     var headerCoordinates: LayoutCoordinates? = null
-    var titleBounds by mutableStateOf<Rect?>(null)
     private var surfaceBottom by mutableStateOf<Float?>(null)
-    var requested by mutableStateOf(false)
-        private set
-    val revealAnimation = Animatable(0f)
-    val reveal: Float get() = revealAnimation.value
-    // Composition observes only these thresholds. Pixel offsets and animation frames
-    // are read by graphics layers, not by the text/composable subtree.
-    val visible by computedStateOf { reveal > 0f && handoff < 1f }
-    val interactive by computedStateOf { reveal > 0.5f && handoff < 0.8f }
-    private var directionTravel = 0f
+    var compactHeightPx by mutableIntStateOf(0)
+    private var floatingBottomPx by mutableFloatStateOf(0f)
+    private var suppressed by mutableStateOf(false)
+    private var flinging = false
+    private val header get() = list.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 }
+    private val storyBottomPx: Float
+        get() = header?.let { it.offset + (surfaceBottom ?: it.size.toFloat()) } ?: 0f
+    private val floatingEdgePx: Float get() = floatingBottomPx.coerceAtMost(compactHeightPx.toFloat())
 
-    private val header get() = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
-
-    val handoff: Float
+    // One bottom edge: free to slide in the thread, then attached to the painted
+    // story surface. Summaries and notices can extend the lazy item past this edge.
+    val visibleBottomPx: Float get() = maxOf(floatingEdgePx, storyBottomPx)
+    val compactOpacity: Float
         get() {
-            val item = header ?: return 0f
-            val title = titleBounds ?: return 1f
-            return commentsPeekHandoff(item.offset.toFloat(), title, topInsetPx.toFloat())
+            if (suppressed || compactHeightPx == 0 || !sheetExpanded() || visibleBottomPx <= 0f) return 0f
+            val item = header ?: return 1f
+            if (item.offset >= 0) return 0f
+            val height = surfaceBottom ?: item.size.toFloat()
+            val compact = compactHeightPx.toFloat()
+            val dock = if (height > compact) compact else height / 2f
+            val fadeDistance = minOf(compact - topInsetPx, height - dock).coerceAtLeast(1f)
+            return (1f - (storyBottomPx - dock) / fadeDistance).coerceIn(0f, 1f)
         }
 
-    val peekOpacity: Float get() = reveal * (1f - handoff)
-    val statusBarCoverage: Float get() = maxOf(peekOpacity, headerCoverage)
+    // The compact title can lie directly over the story's action row. Fade the two
+    // sets of foreground content in sequence, while the background blends continuously.
+    val compactContentOpacity: Float get() = (compactOpacity * 2f - 1f).coerceAtLeast(0f)
+    val expandedContentOpacity: Float get() = (1f - compactOpacity * 2f).coerceAtLeast(0f)
+    val visible by computedStateOf { compactOpacity > 0f }
+    val interactive by computedStateOf {
+        compactContentOpacity > 0f && visibleBottomPx > topInsetPx
+    }
+    val hasFloatingEdge: Boolean get() = visible && floatingEdgePx > storyBottomPx
+    val peekCoverage: Float
+        get() {
+            if (topInsetPx <= 0) return 0f
+            val bottom = visibleBottomPx
+            val overlap = minOf(bottom, topInsetPx.toFloat()) - maxOf(0f, bottom - compactHeightPx)
+            return (overlap / topInsetPx).coerceIn(0f, 1f) * compactOpacity
+        }
+    val statusBarCoverage: Float get() = maxOf(peekCoverage, headerCoverage)
 
     val headerCoverage: Float
         get() {
             val item = header ?: return 0f
             if (topInsetPx <= 0) return 0f
-            // The lazy item also contains the summary, loading state and cached notices.
-            // Only the painted post surface contributes a header backdrop.
-            val bottom = item.offset + (surfaceBottom ?: item.size.toFloat())
-            val overlap = minOf(bottom, topInsetPx.toFloat()) - maxOf(item.offset, 0)
+            val overlap = minOf(storyBottomPx, topInsetPx.toFloat()) - maxOf(item.offset, 0)
             return (overlap / topInsetPx).coerceIn(0f, 1f)
         }
-
-    fun isShadowExposed(peekBottom: Float): Boolean {
-        val item = header ?: return true
-        val bottom = surfaceBottom ?: return true
-        // Once the surfaces meet, only the scrolling header's outer edge casts a shadow.
-        return item.offset + bottom < peekBottom
-    }
 
     fun measureSurface(coordinates: LayoutCoordinates) {
         val parent = headerCoordinates?.takeIf { it.isAttached } ?: return
         surfaceBottom = parent.localPositionOf(coordinates, Offset.Zero).y + coordinates.size.height
     }
 
-    suspend fun dismissForNavigation(toHeader: Boolean) {
-        requested = false
-        directionTravel = 0f
-        // Comment jumps must expose their target immediately, including non-animated
-        // restores. Top-of-story jumps can retain the normal fade into the real header.
-        if (!toHeader) revealAnimation.snapTo(0f)
+    fun dismissForNavigation(toHeader: Boolean) {
+        suppressed = !toHeader
+        flinging = false
+        if (!toHeader) floatingBottomPx = 0f
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        // Only actual user scrolling can reveal the peek. Restoring a reading position,
-        // search results, row resizing and navigation animations must not summon it.
-        if (source != NestedScrollSource.UserInput || consumed.y == 0f) return Offset.Zero
-        val titleProgress = handoff
-        if (titleProgress > 0f) {
-            // While the real title is returning, either scroll direction scrubs the same
-            // crossfade. Count fresh travel for a timed hide only after it leaves view.
-            directionTravel = 0f
-            if (titleProgress >= 1f) requested = false
-            return Offset.Zero
-        }
-        if (directionTravel * consumed.y < 0f) directionTravel = 0f
-        directionTravel += consumed.y
-        if (directionTravel <= -directionThresholdPx) requested = false
-        if (directionTravel >= directionThresholdPx) {
-            val item = header
-            if (item == null || item.offset + item.size <= topInsetPx) requested = true
+        if (consumed.y != 0f && sheetExpanded() && (source == NestedScrollSource.UserInput || flinging)) {
+            suppressed = false
+            floatingBottomPx = (floatingEdgePx + consumed.y).coerceIn(0f, compactHeightPx.toFloat())
         }
         return Offset.Zero
     }
 
-    fun measureTitle(coordinates: LayoutCoordinates) {
-        val parent = headerCoordinates?.takeIf { it.isAttached } ?: return
-        val topLeft = parent.localPositionOf(coordinates, Offset.Zero)
-        titleBounds = Rect(topLeft, androidx.compose.ui.geometry.Size(
-            coordinates.size.width.toFloat(), coordinates.size.height.toFloat(),
-        ))
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        flinging = true
+        return Velocity.Zero
+    }
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        flinging = false
+        return Velocity.Zero
     }
 }
 
-/** Crossfade only as the actual title returns, including headers with long bodies or images. */
-internal fun commentsPeekHandoff(headerOffset: Float, title: Rect, topInset: Float): Float =
-    ((headerOffset + title.bottom - topInset) / title.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
-
-internal fun Modifier.measureCommentsPeekTitle(state: CommentsPeekHeaderState?): Modifier =
-    if (state == null) this else peekGeometryAnchor(state::measureTitle).graphicsLayer {
-        // Keep the real title in its natural scrolling position. Translating/scaling
-        // independently laid-out titles creates diagonal travel and clipped glyphs.
-        val titleReveal = ((state.handoff - 0.4f) / 0.6f).coerceIn(0f, 1f)
-        alpha = 1f - state.reveal * (1f - titleReveal)
-    }
-
 internal fun Modifier.measureCommentsPeekSurface(state: CommentsPeekHeaderState?): Modifier =
-    if (state == null) this else peekGeometryAnchor(state::measureSurface)
-
-/** Measure the untransformed layout, with the animated layer inside this coordinator. */
-private fun Modifier.peekGeometryAnchor(onPlaced: (LayoutCoordinates) -> Unit): Modifier =
-    onPlaced(onPlaced).layout { measurable, constraints ->
-        val child = measurable.measure(constraints)
-        layout(child.width, child.height) { child.place(0, 0) }
-    }
+    if (state == null) this else onPlaced(state::measureSurface)
 
 @Composable
 internal fun CommentsPeekHeader(
@@ -206,14 +188,6 @@ internal fun CommentsPeekHeader(
     onClick: () -> Unit,
 ) {
     val settings = controller.displaySettings ?: return
-    val enabled = settings.peekStoryHeader &&
-        (controller.isSheetExpanded() || controller.sideBySideActive) &&
-        !controller.initialScrollRestorationPending && !controller.predictiveBackActive
-    LaunchedEffect(state, enabled, state.requested) {
-        state.revealAnimation.animateTo(if (enabled && state.requested) 1f else 0f, tween(180))
-    }
-    if (!state.visible) return
-
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val typography = rememberContentTypography(
@@ -222,9 +196,12 @@ internal fun CommentsPeekHeader(
     val story = controller.story
     val title = storyTitlePresentation(story.title, story.pdfTitle, story.videoTitle)
     if (!story.isComment && title.text.isBlank()) return
+    DisposableEffect(state) {
+        onDispose { state.compactHeightPx = 0 }
+    }
     val edgeStyle = rememberCommentsHeaderEdgeStyle(settings.effectiveHeaderEdge)
     val background = { controller.statusBarHeaderColor ?: colors.pageBackground }
-    val capture = if (controller.commentActionOverlay != null) {
+    val capture = if (controller.commentActionOverlay != null && state.visible) {
         val layer = rememberGraphicsLayer()
         DisposableEffect(controller, state, layer) {
             state.layer = layer
@@ -243,14 +220,21 @@ internal fun CommentsPeekHeader(
         }
     } else Modifier
     Column(
-        Modifier.fillMaxWidth()
-            .testTag("comments-peek-header")
-            .then(capture)
-            .graphicsLayer {
-                val reveal = state.reveal
-                alpha = reveal * (1f - state.handoff)
-                translationY = -(1f - reveal) * size.height
-            },
+        Modifier.fillMaxWidth().layout { measurable, constraints ->
+            val child = measurable.measure(constraints)
+            layout(child.width, child.height) {
+                // A drag can start on the peek and end on the moving browser sheet.
+                // Its original pointer target must stay placed to deliver release and fling.
+                val y = if (state.visible) {
+                    (state.visibleBottomPx - state.compactHeightPx).roundToInt()
+                } else {
+                    -child.height
+                }
+                child.place(0, y)
+            }
+        }.then(capture)
+            .then(if (state.interactive) Modifier else Modifier.clearAndSetSemantics {})
+            .graphicsLayer { alpha = state.compactOpacity },
     ) {
         val domain = remember(story.url, story.isComment) { story.headerSiteDomain() }
         val favicon = remember(domain, settings.faviconProvider) {
@@ -260,27 +244,27 @@ internal fun CommentsPeekHeader(
         val storyImage = story.headerImageUrl(resource).takeUnless { resource?.imageLoadFailed == true }
         PostHeaderSurface(
             modifier = Modifier.fillMaxWidth()
+                .testTag("comments-peek-header")
+                .onSizeChanged { state.compactHeightPx = it.height }
                 .onPlaced { state.peekSurfaceCoordinates = it }
-                .commentsHeaderSurface(edgeStyle, background) { height ->
-                    val translation = -(1f - state.reveal) *
-                        (height + with(density) { edgeStyle.edgeHeight.toPx() })
-                    state.isShadowExposed(height + translation)
-                },
+                .commentsHeaderSurface(edgeStyle, background) { state.hasFloatingEdge },
             settings = settings,
             peek = true,
-            artworkOpacity = { state.peekOpacity },
+            artworkOpacity = { state.peekCoverage },
             edge = edgeStyle,
             background = background,
             surfaceImageUrl = storyImage ?: favicon,
             hasStoryImage = storyImage != null,
             tintBaseColor = HarmonicTheme.targetColorScheme.cardBackground.toArgb(),
             contentModifier = Modifier.padding(top = topInset)
-                .clickable(
-                    enabled = enabled && state.interactive,
-                    role = Role.Button,
-                    onClickLabel = "Scroll to top",
-                    onClick = onClick,
-                )
+                .graphicsLayer { alpha = state.compactContentOpacity }
+                .then(if (state.interactive || state.list.isScrollInProgress || !state.visible) {
+                    // A drag starting on the peek follows the same list and nested sheet
+                    // as a drag on a comment, even if the peek disappears mid-gesture.
+                    Modifier.nestedScroll(state)
+                        .scrollable(state.list, Orientation.Vertical, reverseDirection = true)
+                        .clickable(role = Role.Button, onClickLabel = "Scroll to top", onClick = onClick)
+                } else Modifier)
                 .layoutVerticalPadding(bottom = { edgeStyle.bottomPadding }),
         ) {
             Box(
@@ -300,9 +284,7 @@ internal fun CommentsPeekHeader(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Row(
-                    modifier = Modifier.padding(vertical = 4.dp).graphicsLayer {
-                        alpha = (1f - state.handoff / 0.4f).coerceIn(0f, 1f)
-                    },
+                    modifier = Modifier.padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -387,6 +369,11 @@ internal fun CommentsPeekHeader(
         }
         // Include the shadow's transparent clearance inside the fading parent layer.
         Box(Modifier.fillMaxWidth().layoutHeight { edgeStyle.edgeHeight }
-            .commentsHeaderFade(edgeStyle, background))
+            .commentsHeaderFade(edgeStyle, background) {
+                if (state.hasFloatingEdge) {
+                    val fadeHeight = with(density) { edgeStyle.edgeHeight.toPx() }.coerceAtLeast(1f)
+                    (state.visibleBottomPx / fadeHeight).coerceAtMost(1f)
+                } else 0f
+            })
     }
 }

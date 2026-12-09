@@ -4,11 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -33,7 +31,6 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -46,39 +43,16 @@ import com.simon.harmonichackernews.ui.theme.pageBackground
 internal val CommentDisplaySettings.hasArtworkHeader: Boolean
     get() = glassHeader || headerTint.backgroundStyle == PostBackgroundStyle.Gradient
 
-internal fun LazyListState.statusBarScrollFraction(insetPx: Int): Float =
-    if (firstVisibleItemIndex > 0) 1f else
-        (firstVisibleItemScrollOffset.toFloat() / insetPx.coerceAtLeast(1)).coerceIn(0f, 1f)
-
-internal class PostHeaderArtwork(initialList: LazyListState? = null) {
+internal class PostHeaderArtwork {
     class Source(val layer: GraphicsLayer, val opacity: () -> Float)
     var header by mutableStateOf<Source?>(null)
     var peek by mutableStateOf<Source?>(null)
-    var commentsHeader by mutableStateOf<CommentsPeekHeaderState?>(null)
-    var list by mutableStateOf(initialList)
     var pinnedHeaderLayer by mutableStateOf<GraphicsLayer?>(null)
     var toolbarHeightPx by mutableIntStateOf(0)
     var viewportTop by mutableFloatStateOf(0f)
-    var fadeEdgeBottom by mutableStateOf<FloatState?>(null)
 }
 
 internal val LocalPostHeaderArtwork = staticCompositionLocalOf<PostHeaderArtwork?> { null }
-
-/** Follow the preview image (or the header surface for a text-only post) as it leaves the inset. */
-@Composable
-internal fun Modifier.trackStatusBarFadeEdge(enabled: Boolean, header: () -> LayoutCoordinates?): Modifier {
-    val artwork = LocalPostHeaderArtwork.current ?: return this
-    if (!enabled) return this
-    val bottom = remember { mutableFloatStateOf(0f) }
-    DisposableEffect(artwork, bottom) {
-        artwork.fadeEdgeBottom = bottom
-        onDispose { if (artwork.fadeEdgeBottom === bottom) artwork.fadeEdgeBottom = null }
-    }
-    return onGloballyPositioned { edge ->
-        val origin = header()?.takeIf { it.isAttached } ?: return@onGloballyPositioned
-        bottom.floatValue = origin.localPositionOf(edge, Offset(0f, edge.size.height.toFloat())).y
-    }
-}
 
 /** Share the painted background only. The moving thumbnail, title and comments stay below the icons. */
 @Composable
@@ -114,7 +88,6 @@ fun PostHeaderStatusBarProtection(
     modifier: Modifier = Modifier,
     modalScrimAlpha: Float = 0f,
     headerCoverage: Float = 1f,
-    headerOffsetPx: (() -> Float)? = null,
     solidProtection: @Composable () -> Unit,
 ) {
     if (statusBarHeight <= 0.dp) return
@@ -124,28 +97,18 @@ fun PostHeaderStatusBarProtection(
         return
     }
     var barTop by remember { mutableFloatStateOf(0f) }
-    val fadingBar = modifier.fillMaxWidth()
+    val bar = modifier.fillMaxWidth()
         .onGloballyPositioned { barTop = it.positionInWindow().y }
-        .graphicsLayer {
-            val list = artwork.list
-            val scroll = list?.statusBarScrollFraction(statusBarHeight.roundToPx()) ?: 0f
-            val top = headerOffsetPx?.invoke() ?: if (list?.firstVisibleItemIndex == 0) {
-                artwork.viewportTop - barTop - list.firstVisibleItemScrollOffset
-            } else Float.NEGATIVE_INFINITY
-            val coverage = ((top + (artwork.fadeEdgeBottom?.floatValue ?: 0f)) / statusBarHeight.toPx())
-                .coerceIn(0f, 1f)
-            // Keep the image-edge fade while the post is visible. As comments enter the inset,
-            // restore the page scrim, including after the lazy list recycles the entire header.
-            val commentsCoverage = artwork.commentsHeader?.let { 1f - it.statusBarCoverage } ?: 0f
-            alpha = minOf(scroll, coverage + commentsCoverage)
-            compositingStrategy = if (useArtwork) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-            clip = useArtwork
-        }
     if (!useArtwork) {
-        Box(fadingBar) { solidProtection() }
+        // The image, title and comments all scroll under the same gradient. Only
+        // the moving sheet can uncover the browser beneath this part of the bar.
+        Box(bar.drawWithContent {
+            val sheetTop = (artwork.viewportTop - barTop).coerceIn(0f, size.height)
+            clipRect(top = sheetTop) { this@drawWithContent.drawContent() }
+        }) { solidProtection() }
         return
     }
-    Box(fadingBar) {
+    Box(bar.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; clip = true }) {
         Box(Modifier.matchParentSize().drawWithCache {
             val sheetTop = (artwork.viewportTop - barTop).coerceAtLeast(0f)
             val reach = statusBarHeight.toPx()

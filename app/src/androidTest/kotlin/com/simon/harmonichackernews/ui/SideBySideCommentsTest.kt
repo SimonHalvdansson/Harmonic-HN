@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
@@ -22,6 +23,7 @@ import com.simon.harmonichackernews.ui.navigation.TwoPaneCommentsSurface
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.HarmonicThemeCatalog
 import com.simon.harmonichackernews.ui.theme.pageBackground
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -285,6 +287,83 @@ class SideBySideCommentsTest {
         assertEquals(progress, scrollPosition())
     }
 
+    @Test fun dragOnPeekScrollsCommentsAndPullAtTopCollapsesSheet() = withFixture {
+        compose.runOnIdle { controller.scrollToComment(30, 0, false) }
+        awaitScrollTo(30)
+        val root = compose.onRoot()
+        val viewport = root.fetchSemanticsNode().boundsInRoot
+        val x = compose.onNodeWithText("reader30").fetchSemanticsNode().boundsInRoot.center.x - viewport.left
+        root.performTouchInput {
+            swipe(Offset(x, height * 0.35f), Offset(x, height * 0.65f), durationMillis = 500)
+        }
+        val peek = compose.onNodeWithTag("comments-peek-header", useUnmergedTree = true)
+        peek.assertIsDisplayed()
+
+        val before = scrollPosition()
+        peek.performTouchInput {
+            val start = Offset(center.x, height * 0.7f)
+            swipe(start, start + Offset(0f, viewport.height * 0.25f), durationMillis = 500)
+        }
+        val after = scrollPosition()
+        assertTrue("Dragging the peek must scroll earlier in the thread: $before -> $after",
+            after.first > 0 && (after.first < before.first || after.first == before.first && after.second < before.second))
+        compose.runOnIdle { assertTrue(controller.isSheetExpanded()) }
+
+        peek.performTouchInput { click(Offset(center.x, height * 0.7f)) }
+        compose.runOnIdle { assertTrue("Tapping the peek must return to the full header", controller.isScrolledToTop) }
+        root.performTouchInput {
+            swipe(Offset(x, height * 0.2f), Offset(x, height * 0.85f), durationMillis = 550)
+        }
+        compose.runOnIdle {
+            assertTrue("Pulling past the full header must reveal the browser", controller.isWebsiteVisible())
+            assertTrue(controller.isScrolledToTop)
+        }
+    }
+
+    @Test fun oneDragFromPeekThroughFullHeaderSettlesOnBrowser() = withFixture(leftWeight = 0.2f) {
+        val root = compose.onRoot()
+        val viewport = root.fetchSemanticsNode().boundsInRoot
+        val revealDistance = with(compose.density) { 96.dp.toPx() }
+        compose.runOnIdle {
+            controller.restoreReadingPosition(1, -with(compose.density) { 120.dp.roundToPx() })
+        }
+        compose.waitForIdle()
+        // Begin just below the story and reveal the compact header without flinging.
+        root.performTouchInput {
+            down(Offset(width * 0.6f, height * 0.4f))
+            moveBy(Offset(0f, revealDistance / 2), delayMillis = 60)
+            moveBy(Offset(0f, revealDistance / 2), delayMillis = 60)
+            moveBy(Offset(0f, 1f), delayMillis = 180)
+            up()
+        }
+        val peek = compose.onNodeWithTag("comments-peek-header", useUnmergedTree = true)
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        compose.runOnIdle {
+            assertEquals("Start in the thread with the real header above the viewport", 1, controller.firstVisibleCommentId)
+            assertTrue(controller.isSheetExpanded())
+        }
+        val start = Offset(peek.center.x, peek.top + peek.height * 0.75f) - viewport.topLeft
+        val step = (viewport.height * 0.95f - start.y) / 12
+        root.performTouchInput { down(start) }
+        try {
+            // Keep the pointer down across real frames while the peek docks, disappears, and
+            // its leftover drag starts moving the sheet. No second touch can rescue the release.
+            repeat(12) {
+                root.performTouchInput { moveBy(Offset(0f, step), delayMillis = 32) }
+            }
+            compose.runOnIdle {
+                assertTrue(controller.isScrolledToTop)
+                assertTrue("The same drag must lower the sheet", controller.sheetSlideOffset < 0.99f)
+            }
+        } finally {
+            root.performTouchInput { up() }
+        }
+        compose.runOnIdle {
+            assertEquals("Release must settle fully at the browser anchor", 0f, controller.sheetSlideOffset, 0.001f)
+        }
+        visibleAction("Refresh website").assertIsDisplayed()
+    }
+
     @Test fun signedInHeaderPutsSplitFirstInOverflow() = withFixture(signedIn = true) {
         visibleAction("Read side by side").assertDoesNotExist()
         visibleAction("More options").performClick()
@@ -343,7 +422,7 @@ class SideBySideCommentsTest {
     }
 
     private fun withFixture(signedIn: Boolean = false, leftWeight: Float = 0.5f, test: () -> Unit) {
-        val app = (compose.activity.application as HarmonicApplication).composition
+        val app = runBlocking { (compose.activity.application as HarmonicApplication).awaitStartup() }
         val scene = app.createScene()
         val story = StoryListItemSnapshot(
             StorySnapshot(42, title = "A test article", url = "https://example.com", author = "author"),
@@ -373,7 +452,7 @@ class SideBySideCommentsTest {
                 app.userSettings.comments, showInvert = true, isTablet = true,
                 hasAccountDetails = signedIn, canProvideSummary = false,
             ).copy(showFavicons = false, showHeaderPreviewImage = false, showUpButton = false, showNavigationBar = false,
-                tintHeader = true),
+                tintHeader = true, peekStoryHeader = true),
         ))
         controller.updateSideBySideAvailability(true)
         try {

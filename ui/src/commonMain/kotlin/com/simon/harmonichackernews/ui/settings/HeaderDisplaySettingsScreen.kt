@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -185,7 +186,7 @@ fun HeaderDisplaySettingsRoute(
     var headerColor by remember { mutableStateOf(background) }
     var overflowButtons by remember { mutableStateOf(emptyList<CommentsHeaderButton>()) }
     val fixedBackButton = platformStyle.backButtonRequired && !platformStyle.navigationInSideRail
-    val previewArtwork = remember(listState) { PostHeaderArtwork(listState) }
+    val previewArtwork = remember { PostHeaderArtwork() }
     val previewHazeState = rememberHazeState()
 
     SettingsPage(
@@ -502,7 +503,11 @@ internal fun HeaderSettingsStatusBarProtection(
     )
     if (listState.canScrollBackward || useArtwork) {
         PostHeaderStatusBarProtection(statusBarHeight, useArtwork, headerCoverage = coverage,
-            headerOffsetPx = { headerOffset?.toFloat() ?: Float.NEGATIVE_INFINITY }) {
+            modifier = Modifier.graphicsLayer {
+                val scroll = if (listState.firstVisibleItemIndex > 0) 1f else
+                    listState.firstVisibleItemScrollOffset.toFloat() / insetPx.coerceAtLeast(1)
+                alpha = minOf(scroll, coverage)
+            }) {
             protection(color, statusBarHeight)
         }
     }

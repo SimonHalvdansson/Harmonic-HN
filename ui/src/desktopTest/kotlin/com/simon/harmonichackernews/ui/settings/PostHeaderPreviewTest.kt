@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
@@ -609,7 +608,7 @@ class PostHeaderPreviewTest {
 
     @Test fun statusBarProtectionStaysAtTheTopAndTracksHeaderCoverage() = SwingUtilities.invokeAndWait {
         val listState = LazyListState()
-        val artwork = PostHeaderArtwork(listState).apply { fadeEdgeBottom = mutableFloatStateOf(700f) }
+        val artwork = PostHeaderArtwork()
         var protectionColor: Color? = null
         var protectionBounds = Rect.Zero
         val palette = HarmonicThemeCatalog.resolve("material_light", false)

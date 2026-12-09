@@ -75,8 +75,6 @@ import com.simon.harmonichackernews.ui.common.layoutVerticalPadding
 import com.simon.harmonichackernews.ui.common.relativeTimeOnResume
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -91,6 +89,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.layout
@@ -161,7 +160,6 @@ fun CommentsHeader(
 ) {
     val categories = LocalCommentStoryCategories.current
     val peekHeader = LocalCommentsPeekHeader.current
-    var headerOrigin by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val effectiveMetaInfo = settings.headerMetaInfo.resolve(settings.hasAccountDetails)
     val detailSettings = settings.copy(headerMetaInfo = effectiveMetaInfo)
     val headerSheetProgress = { if (controller.sideBySideActive) 1f else controller.sheetSlideOffset }
@@ -227,15 +225,16 @@ fun CommentsHeader(
         contentTween(), label = "header up button clearance",
     )
 
-    Column(
-        modifier = Modifier.fillMaxWidth().onPlaced { headerOrigin = it },
-    ) {
+    Column(Modifier.fillMaxWidth()) {
         PostHeaderSurface(
             modifier = Modifier.fillMaxWidth().zIndex(1f)
-                .trackStatusBarFadeEdge(enabled = !headerPreviewImageDisplayed) { headerOrigin }
                 .measureCommentsPeekSurface(peekHeader)
-                .commentsHeaderSurface(edgeStyle, visibleHeaderBackground),
+                .commentsHeaderSurface(edgeStyle, visibleHeaderBackground) { peekHeader?.hasFloatingEdge != true },
             contentModifier = Modifier.windowInsetsPadding(contentWindowInsets)
+                .graphicsLayer {
+                    alpha = peekHeader?.expandedContentOpacity ?: 1f
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                }
                 .layoutVerticalPadding(bottom = { edgeStyle.bottomPadding }),
             settings = settings,
             artworkOpacity = { peekHeader?.headerCoverage ?: 1f },
@@ -396,9 +395,7 @@ fun CommentsHeader(
                                                     modifier = Modifier.sharedElement(
                                                         rememberSharedContentState(titleLayout), visibility,
                                                         boundsTransform = boundsTransform,
-                                                    ).semantics { heading() }.measureCommentsPeekTitle(
-                                                        peekHeader,
-                                                    ),
+                                                    ).semantics { heading() },
                                                     color = colors.onSurface,
                                                     fontFamily = headerTypography.family,
                                                     fontWeight = FontWeight.Bold,
@@ -428,7 +425,7 @@ fun CommentsHeader(
                                         }
                                         val preview: @Composable (Modifier) -> Unit = { modifier ->
                                             val imageHazeState = rememberHazeState()
-                                            Box(modifier.trackStatusBarFadeEdge(visual == targetLayout) { headerOrigin }.sharedBounds(
+                                            Box(modifier.sharedBounds(
                                                 rememberSharedContentState("image bounds"), visibility,
                                                 enter = fadeIn(tween(140, delayMillis = 160)),
                                                 exit = fadeOut(tween(80)),
@@ -703,7 +700,9 @@ fun CommentsHeader(
             }
         }
         Box(Modifier.fillMaxWidth().layoutHeight { edgeStyle.edgeHeight }
-            .commentsHeaderFade(edgeStyle, visibleHeaderBackground))
+            .commentsHeaderFade(edgeStyle, visibleHeaderBackground) {
+                if (peekHeader?.hasFloatingEdge == true) 0f else 1f
+            })
         Column(Modifier.windowInsetsPadding(contentWindowInsets).commentsReadingWidth()
             .then(horizontalContentPadding)) {
             DiscussionSummaryCard(controller, settings, previewPlatform.openLink)
@@ -732,7 +731,7 @@ private fun RootCommentHeading(
     val colors = MaterialTheme.colorScheme
     Row(modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).padding(end = 16.dp).measureCommentsPeekTitle(LocalCommentsPeekHeader.current)
+            Modifier.weight(1f).padding(end = 16.dp)
                 .clickable(enabled = author.isNotBlank(), role = Role.Button, onClickLabel = "Open profile") {
                     controller.listener.onHeaderAction(CommentsHeaderAction.USER)
                 }.heightIn(min = 48.dp),

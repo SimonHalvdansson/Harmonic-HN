@@ -55,7 +55,6 @@ import androidx.compose.material3.ripple
 import com.simon.harmonichackernews.ui.common.HarmonicPullToRefreshIndicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -270,17 +269,11 @@ fun CommentsScreen(
         collectLinks = settings.collectReferenceLinks,
         headerItems = 1,
     )
-    val peekHeader = remember(listState, controller.story.id, topInsetPx, density) {
-        CommentsPeekHeaderState(listState, topInsetPx, with(density) { 8.dp.toPx() })
-    }
-    DisposableEffect(statusBarArtwork, listState, peekHeader) {
-        statusBarArtwork?.list = listState
-        statusBarArtwork?.commentsHeader = peekHeader
-        onDispose {
-            if (statusBarArtwork?.commentsHeader === peekHeader) {
-                statusBarArtwork.commentsHeader = null
-                statusBarArtwork.list = null
-            }
+    val peekEnabled = settings.peekStoryHeader &&
+        !controller.initialScrollRestorationPending && !controller.predictiveBackActive
+    val peekHeader = remember(listState, controller, controller.story.id, topInsetPx) {
+        CommentsPeekHeaderState(listState, topInsetPx) {
+            controller.isSheetExpanded() || controller.sideBySideActive
         }
     }
     val statusBarInset = with(density) { topInsetPx.toDp() }
@@ -457,7 +450,7 @@ fun CommentsScreen(
                     listState.animateScrollToItem(0)
                 }
                 .fillMaxSize()
-                .nestedScroll(peekHeader)
+                .then(if (peekEnabled) Modifier.nestedScroll(peekHeader) else Modifier)
                 .background(MaterialTheme.colorScheme.pageBackground)
                 // Keep available replies visible while waiting for the saved position's branch.
                 .graphicsLayer {
@@ -681,7 +674,7 @@ fun CommentsScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 list()
-                CommentsPeekHeader(
+                if (peekEnabled) CommentsPeekHeader(
                     state = peekHeader,
                     controller = controller,
                     topInset = statusBarInset,
