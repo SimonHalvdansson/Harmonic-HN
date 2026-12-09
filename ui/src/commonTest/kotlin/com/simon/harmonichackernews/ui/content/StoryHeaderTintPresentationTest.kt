@@ -28,6 +28,27 @@ class StoryHeaderTintPresentationTest {
     private val mode = "default"
 
     @Test
+    fun hnPermalinkSuppliesArtworkForASelfPostOnly() {
+        val permalink = "https://news.ycombinator.com/item?id=42"
+        val favicon = FaviconUrlBuilder.faviconUrl(permalink, provider)
+        val story = Story("Ask HN: What are you reading?", 42, true, false).apply { url = permalink }
+        StoryPreviewTintState.applyFavicon(story, favicon, base, mode, faviconTint)
+        fun header() = storyHeaderTintPresentation(
+            StoryListItemSnapshot(story.toSnapshot(), story.presentationSnapshot()),
+            null, provider, mode, base, StoryResourceTintStore.None,
+        )
+        assertEquals(favicon, header().faviconUrl)
+        assertEquals(faviconTint, header().initialTintArgb)
+
+        story.isComment = true
+        story.previewImageUrl = imageUrl
+        val comment = header()
+        assertNull(comment.faviconUrl)
+        assertNull(comment.previewImageUrl)
+        assertNull(comment.initialTintArgb)
+    }
+
+    @Test
     fun savedPaletteWinsOverDifferentListAndDetailSamples() {
         val story = Story("BetterWispr", 42, true, false).apply {
             url = "https://example.com/story"

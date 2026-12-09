@@ -31,6 +31,13 @@ data class StoryHeaderTintPresentation(
     val initialTintKind: StoryResourceTintKind?,
 )
 
+// A comment's URL identifies the thread itself. A self post, including Ask HN, still has a site.
+internal fun StoryListItemSnapshot.headerSiteDomain(): String? =
+    if (isComment) null else DomainNamePolicy.fromUrl(url.orEmpty())
+
+internal fun StoryListItemSnapshot.headerImageUrl(resource: StoryPreviewResourceState?): String? =
+    if (isComment) null else resource.resolvedImageUrl(previewImageUrl)
+
 /** Shared tint/source resolution used by every comments-header host. */
 fun storyHeaderTintPresentation(
     story: StoryListItemSnapshot,
@@ -41,10 +48,8 @@ fun storyHeaderTintPresentation(
     tintStore: StoryResourceTintStore,
 ): StoryHeaderTintPresentation {
     val paletteMode = PaletteTintPreferences.normalizeConfigKey(paletteTintMode)
-    val faviconUrl = runCatching {
-        FaviconUrlBuilder.faviconUrl(story.url.orEmpty(), faviconProvider)
-    }.getOrNull()
-    val previewImageUrl = previewResource.resolvedImageUrl(story.presentation.previewImage.url)
+    val faviconUrl = story.headerSiteDomain()?.let { FaviconUrlBuilder.faviconUrlForHost(it, faviconProvider) }
+    val previewImageUrl = story.headerImageUrl(previewResource)
     val previewFailed = previewResource?.imageLoadFailed == true
     val previewAvailable = !previewImageUrl.isNullOrBlank() && !previewFailed
     val persistedPreviewTint = previewImageUrl?.takeIf { previewAvailable }?.let { sourceUrl ->
@@ -81,7 +86,7 @@ fun storyHeaderTintPresentation(
     }
     val snapshotFaviconTint = story.presentation.faviconTint
     val faviconTint = persistedFaviconTint ?: snapshotFaviconTint?.colorArgb?.takeIf {
-        snapshotFaviconTint.loaded && snapshotFaviconTint.baseColorArgb == tintBaseColor &&
+        faviconUrl != null && snapshotFaviconTint.loaded && snapshotFaviconTint.baseColorArgb == tintBaseColor &&
             StoryPreviewTintState.isModeCurrent(snapshotFaviconTint.mode, paletteMode) &&
             snapshotFaviconTint.sourceUrl == faviconUrl
     }

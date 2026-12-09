@@ -103,7 +103,7 @@ fun CommentsHeaderMetadata(
     val annotatedPosterLabel = annotatedUserTagLabel(posterLabel, storyPosterTag, userTagColor(storyPosterTagColor))
     if (combineActions) {
         androidx.compose.foundation.layout.Column {
-            if (!story.isLink || story.isComment || story.url.isNullOrBlank()) {
+            if (!story.isComment && (!story.isLink || story.url.isNullOrBlank())) {
                 HeaderMetaItem(Res.drawable.ic_schedule, relativeTimeOnResume(story.createdAtEpochSeconds),
                     typography, textStyle, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
@@ -113,8 +113,8 @@ fun CommentsHeaderMetadata(
             ) {
                 HeaderDetailButton(
                     icon = Res.drawable.ic_account_circle,
-                    label = posterLabel.ifBlank { "User" },
-                    annotatedLabel = annotatedPosterLabel.takeIf { it.isNotBlank() },
+                    label = if (story.isComment) "Profile" else posterLabel.ifBlank { "User" },
+                    annotatedLabel = annotatedPosterLabel.takeIf { !story.isComment && it.isNotBlank() },
                     description = "Open profile: ${story.by.orEmpty()}",
                     typography = typography, textStyle = textStyle,
                     headerColor = headerColor,
@@ -181,10 +181,11 @@ fun CommentsHeaderMetadata(
                 HeaderMetaItem(Res.drawable.ic_thumb_up, story.score.toString(), typography, textStyle, modifier.then(spacing))
             }
             HeaderMetaItem(commentIcon, story.descendants.toString(), typography, textStyle, spacing, highlighted = commented)
-            HeaderMetaItem(Res.drawable.ic_schedule, relativeTimeOnResume(story.createdAtEpochSeconds), typography, textStyle, spacing)
-            HeaderMetaItem(Res.drawable.ic_account_circle, posterLabel, typography, textStyle,
-                annotatedLabel = annotatedPosterLabel)
-
+            if (!story.isComment) {
+                HeaderMetaItem(Res.drawable.ic_schedule, relativeTimeOnResume(story.createdAtEpochSeconds), typography, textStyle, spacing)
+                HeaderMetaItem(Res.drawable.ic_account_circle, posterLabel, typography, textStyle,
+                    annotatedLabel = annotatedPosterLabel)
+            }
         }
         if (settings.minimalisticHeader) {
             val rotation by animateFloatAsState(

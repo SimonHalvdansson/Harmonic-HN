@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.toArgb
-import com.simon.harmonichackernews.network.resolvedImageUrl
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.cardBackground
 import androidx.compose.ui.draw.clip
@@ -66,6 +65,9 @@ import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.ui.common.layoutHeight
 import com.simon.harmonichackernews.ui.common.layoutVerticalPadding
 import com.simon.harmonichackernews.ui.content.StoryTitleText
+import com.simon.harmonichackernews.ui.content.UserAvatar
+import com.simon.harmonichackernews.ui.content.headerImageUrl
+import com.simon.harmonichackernews.ui.content.headerSiteDomain
 import com.simon.harmonichackernews.ui.content.rememberContentTypography
 import com.simon.harmonichackernews.ui.content.storyTitlePresentation
 import com.simon.harmonichackernews.ui.theme.pageBackground
@@ -217,8 +219,9 @@ internal fun CommentsPeekHeader(
     val typography = rememberContentTypography(
         preferredFont = settings.font, commentTextSize = settings.preferredTextSize,
     )
-    val title = storyTitlePresentation(controller.story.title, controller.story.pdfTitle, controller.story.videoTitle)
-    if (title.text.isBlank()) return
+    val story = controller.story
+    val title = storyTitlePresentation(story.title, story.pdfTitle, story.videoTitle)
+    if (!story.isComment && title.text.isBlank()) return
     val edgeStyle = rememberCommentsHeaderEdgeStyle(settings.effectiveHeaderEdge)
     val background = { controller.statusBarHeaderColor ?: colors.pageBackground }
     val capture = if (controller.commentActionOverlay != null) {
@@ -249,13 +252,12 @@ internal fun CommentsPeekHeader(
                 translationY = -(1f - reveal) * size.height
             },
     ) {
-        val story = controller.story
-        val domain = remember(story.url) { story.getDisplayDomain(true)?.takeIf { it.isNotBlank() } }
-        val favicon = remember(story.url, settings.faviconProvider) {
-            domain?.let { FaviconUrlBuilder.faviconUrl(story.url.orEmpty(), settings.faviconProvider) }
+        val domain = remember(story.url, story.isComment) { story.headerSiteDomain() }
+        val favicon = remember(domain, settings.faviconProvider) {
+            domain?.let { FaviconUrlBuilder.faviconUrlForHost(it, settings.faviconProvider) }
         }
         val resource = controller.headerPreviewResource
-        val storyImage = resource.resolvedImageUrl(story.previewImageUrl).takeUnless { resource?.imageLoadFailed == true }
+        val storyImage = story.headerImageUrl(resource).takeUnless { resource?.imageLoadFailed == true }
         PostHeaderSurface(
             modifier = Modifier.fillMaxWidth()
                 .onPlaced { state.peekSurfaceCoordinates = it }
@@ -288,7 +290,11 @@ internal fun CommentsPeekHeader(
                         start = with(density) { controller.contentInsetLeftPx.toDp() },
                         end = with(density) { controller.contentInsetRightPx.toDp() },
                     )
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = when {
+                        !story.isComment -> 56.dp
+                        reserveUpButtonInset -> 52.dp
+                        else -> 48.dp
+                    })
                     // The host button spans 16..64dp; leave another 16dp before text.
                     .padding(start = if (reserveUpButtonInset) 80.dp else 16.dp, end = 16.dp),
                 contentAlignment = Alignment.CenterStart,
@@ -300,7 +306,37 @@ internal fun CommentsPeekHeader(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    val age = relativeTimeOnResume(story.createdAtEpochSeconds)
+                    val metadataStyle = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = typography.family,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        color = colors.onSurfaceVariant,
+                    )
+                    if (story.isComment) {
+                        val author = story.by.orEmpty()
+                        if (settings.userAvatarsEnabled && author.isNotBlank()) {
+                            UserAvatar(author, Modifier.size(24.dp), settings.userAvatarOptions)
+                        }
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                author.ifBlank { "Comment" },
+                                modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
+                                color = colors.onSurface,
+                                fontFamily = typography.family,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                lineHeight = 18.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(age, modifier = Modifier.alignByBaseline(), style = metadataStyle, maxLines = 1)
+                        }
+                    } else Column(Modifier.weight(1f)) {
                         StoryTitleText(
                             text = title.text,
                             badge = title.badge,
@@ -311,14 +347,6 @@ internal fun CommentsPeekHeader(
                             lineHeight = 18.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                        )
-                        val age = relativeTimeOnResume(story.createdAtEpochSeconds)
-                        val metadataStyle = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = typography.family,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 12.sp,
-                            lineHeight = 15.sp,
-                            color = colors.onSurfaceVariant,
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

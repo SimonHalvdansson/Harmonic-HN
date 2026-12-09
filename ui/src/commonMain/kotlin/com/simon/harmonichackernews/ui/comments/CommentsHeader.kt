@@ -29,6 +29,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -71,6 +72,7 @@ import androidx.compose.runtime.computedStateOf
 import androidx.compose.ui.draw.drawBehind
 import com.simon.harmonichackernews.ui.common.layoutHeight
 import com.simon.harmonichackernews.ui.common.layoutVerticalPadding
+import com.simon.harmonichackernews.ui.common.relativeTimeOnResume
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -100,6 +102,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,7 +110,10 @@ import com.simon.harmonichackernews.adapters.CommentDisplaySettings
 import com.simon.harmonichackernews.settings.CommentsHeaderMetaInfo
 import com.simon.harmonichackernews.settings.CommentsHeaderLayout
 import com.simon.harmonichackernews.presentation.CommentsHeaderAction
+import com.simon.harmonichackernews.ui.content.UserAvatar
+import com.simon.harmonichackernews.ui.content.annotatedUserTagLabel
 import com.simon.harmonichackernews.ui.content.rememberContentTypography
+import com.simon.harmonichackernews.ui.content.userTagColor
 import com.simon.harmonichackernews.ui.content.linkPreviewDescription
 import com.simon.harmonichackernews.utils.HtmlTextUtils
 import com.simon.harmonichackernews.ui.content.StoryTitleText
@@ -216,9 +222,9 @@ fun CommentsHeader(
         } else 0.dp
     }
     val edgeStyle = rememberCommentsHeaderEdgeStyle(settings.effectiveHeaderEdge)
-    val shimmerClearanceProgress by animateFloatAsState(
+    val upButtonClearanceProgress by animateFloatAsState(
         if (settings.showUpButton) 1f else 0f,
-        contentTween(), label = "header shimmer clearance",
+        contentTween(), label = "header up button clearance",
     )
 
     Column(
@@ -322,14 +328,26 @@ fun CommentsHeader(
                                 },
                         ) {
                             Column(Modifier.layoutVerticalPadding(top = {
-                                24.dp + (45.dp - sheetHandleInset()) * shimmerClearanceProgress
+                                24.dp + (45.dp - sheetHandleInset()) * upButtonClearanceProgress
                             })) {
                                 CommentsHeaderShimmer()
                             }
                         }
                     } else {
                         Column(Modifier.fillMaxWidth()) {
-                            StoryHeaderClickArea(
+                            if (story.isComment) {
+                                RootCommentHeading(
+                                    controller = controller,
+                                    settings = detailSettings,
+                                    posterTag = storyPosterTag,
+                                    posterTagColor = storyPosterTagColor,
+                                    textStyle = textStyle,
+                                    background = visibleHeaderBackground,
+                                    modifier = Modifier.fillMaxWidth().layoutVerticalPadding(top = {
+                                        12.dp + (45.dp - sheetHandleInset()) * upButtonClearanceProgress
+                                    }, bottom = { 4.dp }),
+                                )
+                            } else StoryHeaderClickArea(
                                 enabled = story.isLink,
                                 title = storyTitle.text,
                                 onClick = controller.listener::onHeaderClick,
@@ -692,6 +710,63 @@ fun CommentsHeader(
             OpFilterBanner(controller)
             CommentsHeaderStatus(controller = controller, lastRefreshedText = lastRefreshedText)
         }
+    }
+}
+
+@Composable
+private fun RootCommentHeading(
+    controller: CommentsScreenController,
+    settings: CommentDisplaySettings,
+    posterTag: String,
+    posterTagColor: UserTagColor,
+    textStyle: TextStyle,
+    background: () -> Color,
+    modifier: Modifier,
+) {
+    val story = controller.story
+    val author = story.by.orEmpty()
+    val displayName = author.ifBlank { "Comment" }
+    val label = if (posterTag.isBlank()) displayName else "$displayName ($posterTag)"
+    val age = relativeTimeOnResume(story.createdAtEpochSeconds)
+    val typography = rememberContentTypography(settings.font, commentTextSize = settings.preferredTextSize)
+    val colors = MaterialTheme.colorScheme
+    Row(modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).padding(end = 16.dp).measureCommentsPeekTitle(LocalCommentsPeekHeader.current)
+                .clickable(enabled = author.isNotBlank(), role = Role.Button, onClickLabel = "Open profile") {
+                    controller.listener.onHeaderAction(CommentsHeaderAction.USER)
+                }.heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (settings.userAvatarsEnabled && author.isNotBlank()) {
+                UserAvatar(author, Modifier.size(40.dp), settings.userAvatarOptions)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy((-6).dp)) {
+                Text(
+                    annotatedUserTagLabel(label, posterTag, userTagColor(posterTagColor)),
+                    modifier = Modifier.semantics { heading() },
+                    style = TextStyle.Default,
+                    fontFamily = typography.family,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = typography.commentsHeaderTitleSize.sp,
+                    color = colors.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (author.isBlank()) age else "Comment · $age",
+                    style = TextStyle.Default,
+                    fontFamily = typography.family,
+                    fontSize = typography.commentsHeaderMetaSize.sp,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
+        HeaderStackedMetrics(
+            controller, settings, textStyle, background(),
+            visible = settings.headerMetaInfo == CommentsHeaderMetaInfo.ON_IMAGE,
+        )
     }
 }
 
