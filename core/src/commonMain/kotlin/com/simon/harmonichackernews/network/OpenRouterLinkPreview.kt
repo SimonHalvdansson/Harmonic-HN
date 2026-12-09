@@ -25,7 +25,7 @@ internal object OpenRouterLinkPreview {
 
     private val openRouterReservedPaths = setOf(
         "about", "activity", "api", "apps", "chat", "collections", "credits", "docs", "enterprise",
-        "keys", "models", "privacy", "providers", "rankings", "settings", "terms",
+        "keys", "models", "privacy", "providers", "rankings", "settings", "state-of-ai", "terms",
     )
 
     fun parseOpenRouter(response: String): OpenRouterModelInfo {

@@ -17,6 +17,7 @@ class OpenRouterLinkPreviewTest {
             OpenRouterModel("openai", "gpt-5.6-sol"),
             LinkPreviewUrls.openRouterModel("https://www.openrouter.ai/openai/gpt-5.6-sol/"),
         )
+        assertNull(LinkPreviewProviders.type("https://openrouter.ai/state-of-ai/2026"))
         assertNull(LinkPreviewUrls.openRouterModel("https://openrouter.ai/models"))
         assertNull(LinkPreviewUrls.openRouterModel("https://openrouter.ai/openai"))
         assertFalse(LinkPreviewUrls.isOpenRouterUrl("https://example.com/openai/gpt-5.6-sol"))
