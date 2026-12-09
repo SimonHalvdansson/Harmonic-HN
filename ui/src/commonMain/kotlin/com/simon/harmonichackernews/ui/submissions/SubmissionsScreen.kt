@@ -245,6 +245,7 @@ fun SubmissionsScreen(
                     state = refreshState,
                     isRefreshing = state.refreshing,
                     modifier = Modifier.align(Alignment.TopCenter),
+                    includeTopInset = includeStatusBarInset,
                 )
             },
             isRefreshing = state.refreshing,

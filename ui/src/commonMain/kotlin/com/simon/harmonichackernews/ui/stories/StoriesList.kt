@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.only
@@ -99,7 +98,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import kotlin.time.Clock
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
@@ -232,10 +230,6 @@ internal fun StoriesList(
     val density = LocalDensity.current
     val tapToUpdateExitOffsetPx = with(density) { 8.dp.toPx() }
     val pullToRefreshState = rememberPullToRefreshState()
-    val pullIndicatorTopInset = with(density) {
-        WindowInsets.safeDrawing.getTop(density).toDp()
-    }
-    val pullIndicatorRestingInset = (pullIndicatorTopInset - 32.dp).coerceAtLeast(0.dp)
     val startInset = with(density) { controller.presentation.contentInsetStartPx.toDp() }
     val headerHeight = remember(searchMode) { MeasuredHeaderState() }
     val contentPadding = remember(startInset, bottomPadding, controller.presentation.showRefreshPrompt, headerHeight, density) {
@@ -672,18 +666,13 @@ internal fun StoriesList(
             isRefreshing = isPullRefreshing,
             state = pullToRefreshState,
             indicator = {
-                HarmonicPullToRefreshIndicator(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        // Begin at the physical top edge, then approach the inset-aware refresh
-                        // position without leaving the spinner as low as the full safe inset.
-                        .offset {
-                            IntOffset(0, (pullIndicatorRestingInset.toPx() *
-                                pullToRefreshState.distanceFraction.coerceIn(0f, 1f)).toInt())
-                        },
-                    isRefreshing = isPullRefreshing,
-                    state = pullToRefreshState,
-                )
+                if (searchMode == controller.searching) {
+                    HarmonicPullToRefreshIndicator(
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        isRefreshing = isPullRefreshing,
+                        state = pullToRefreshState,
+                    )
+                }
             },
             onRefresh = {
                 controller.beginPullToRefresh()

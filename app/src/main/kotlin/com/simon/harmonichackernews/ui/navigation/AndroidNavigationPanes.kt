@@ -54,6 +54,7 @@ import com.simon.harmonichackernews.ui.comments.lerpCommentsColor
 import com.simon.harmonichackernews.ui.comments.PostHeaderStatusBarProtection
 import com.simon.harmonichackernews.ui.comments.CommentsHazeHost
 import com.simon.harmonichackernews.ui.common.HazeHost
+import com.simon.harmonichackernews.ui.common.PullToRefreshOverlay
 import com.simon.harmonichackernews.ui.comments.CommentsUpButton
 import com.simon.harmonichackernews.ui.stories.StoryTapToUpdateButton
 import com.simon.harmonichackernews.ui.stories.AndroidStoriesScreen
@@ -81,11 +82,13 @@ internal fun StoriesPane(
                 if (!previewVisible) previewScrimAlpha = 0f
             }
             storiesController?.let {
-                AndroidStoriesScreen(
-                    controller = it,
-                    mainListState = mainListState,
-                    onVisibleStoriesChanged = controller::updateVisibleStories,
-                )
+                PullToRefreshOverlay(showIndicator = !previewVisible) {
+                    AndroidStoriesScreen(
+                        controller = it,
+                        mainListState = mainListState,
+                        onVisibleStoriesChanged = controller::updateVisibleStories,
+                    )
+                }
             }
             if (drawStatusBarProtection) {
                 StatusBarProtection(
@@ -222,11 +225,13 @@ internal fun CommentsPane(
                     }
                 } else null
                 if (!commentsController.webViewFullscreen) {
-                    CommentsScaffold(
-                        controller = commentsController,
-                        reserveUpButtonInset = showFloatingUpButton,
-                        retainedContent = retainedContent,
-                    )
+                    PullToRefreshOverlay(showIndicator = !modalOverlayVisible && !commentsController.askSurfaceVisible) {
+                        CommentsScaffold(
+                            controller = commentsController,
+                            reserveUpButtonInset = showFloatingUpButton,
+                            retainedContent = retainedContent,
+                        )
+                    }
                 }
                 val showStatusBarProtection = drawStatusBarProtection &&
                     commentsController.showCommentsStatusBarProtection
@@ -324,7 +329,9 @@ internal fun TwoPaneCommentsSurface(
             val modalVisible = !controller.searchDialogVisible &&
                 (controller.linkPreviewOverlay != null || controller.isCommentActionOverlayShowing())
             LaunchedEffect(modalVisible) { if (!modalVisible) scrim = 0f }
-            AndroidCommentsScreen(controller, reserveUpButtonInset = false)
+            PullToRefreshOverlay(showIndicator = !modalVisible && !controller.askSurfaceVisible) {
+                AndroidCommentsScreen(controller, reserveUpButtonInset = false)
+            }
             if (controller.showCommentsStatusBarProtection ||
                 (!controller.browserPullActive && controller.sideBySideActive && !incomingSheet)
             ) {

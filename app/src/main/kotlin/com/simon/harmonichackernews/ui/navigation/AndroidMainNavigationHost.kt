@@ -62,6 +62,7 @@ import com.simon.harmonichackernews.ui.comments.LocalSideBySideCommentsPortal
 import com.simon.harmonichackernews.ui.comments.EmptyCommentsScreen
 import com.simon.harmonichackernews.ui.common.CaptchaDialog
 import com.simon.harmonichackernews.ui.common.FailureDetailDialog
+import com.simon.harmonichackernews.ui.common.PullToRefreshOverlay
 import com.simon.harmonichackernews.ui.common.AndroidLoginDialog
 import com.simon.harmonichackernews.ui.common.UserMessageSnackbarHost
 import com.simon.harmonichackernews.ui.debug.CoulombGasScreen
@@ -627,13 +628,15 @@ private fun MainNavigation(
                 val submissionsContent: @Composable () -> Unit = {
                     val startInset = animatedExtraPanePadding()
                     Box(Modifier.fillMaxSize().padding(start = startInset)) {
-                        AndroidSubmissionsScreen(
-                            userName = coordinator.userName,
-                            store = coordinator.store,
-                            displaySettings = coordinator.displaySettings,
-                            initialScrollRestoration = coordinator.initialScrollRestoration,
-                            onBack = controller::closeSubmissions,
-                        )
+                        PullToRefreshOverlay {
+                            AndroidSubmissionsScreen(
+                                userName = coordinator.userName,
+                                store = coordinator.store,
+                                displaySettings = coordinator.displaySettings,
+                                initialScrollRestoration = coordinator.initialScrollRestoration,
+                                onBack = controller::closeSubmissions,
+                            )
+                        }
                         StatusBarProtection(
                             color = paneStatusBarColor,
                             statusBarHeight = statusBarHeight,
