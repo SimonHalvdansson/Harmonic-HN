@@ -65,7 +65,7 @@ fun CommentFeedItem(
     val container = modifier
         .fillMaxWidth()
         .padding(
-            horizontal = 8.dp,
+            horizontal = displaySettings.cardHorizontalPadding,
             vertical = 4.dp,
         )
         .shadow(if (cardStyle) 1.dp else 0.dp, shape, clip = false)

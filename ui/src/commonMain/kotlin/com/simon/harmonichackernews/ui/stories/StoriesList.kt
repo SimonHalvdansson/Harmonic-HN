@@ -22,6 +22,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -103,6 +104,11 @@ import androidx.compose.ui.zIndex
 import kotlin.time.Clock
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.presentation.StoryListItemSnapshot
+import com.simon.harmonichackernews.ui.content.ContentTypography
+import com.simon.harmonichackernews.ui.content.StoryIndex
+import com.simon.harmonichackernews.ui.content.StoryIndexWidth
+import com.simon.harmonichackernews.ui.content.StoryTitleRowStartPadding
+import com.simon.harmonichackernews.ui.content.cardHorizontalPadding
 import com.simon.harmonichackernews.ui.content.CommentFeedItem
 import com.simon.harmonichackernews.ui.content.StoryRow
 import com.simon.harmonichackernews.ui.content.StoryRowStyleContext
@@ -472,7 +478,9 @@ internal fun StoriesList(
                                 controller.updateStoryItemHeight(story.id, size.height)
                             }
                             StoryLoadingItem(
-                                hasBackground = settings.hasBackground,
+                                index = index,
+                                settings = settings,
+                                typography = rowTypography,
                                 modifier = itemHeightModifier,
                             )
                         } else {
@@ -693,15 +701,30 @@ internal fun StoriesList(
 }
 
 @Composable
-private fun StoryLoadingItem(hasBackground: Boolean, modifier: Modifier = Modifier) {
+private fun StoryLoadingItem(
+    index: Int,
+    settings: StoryDisplaySettings,
+    typography: ContentTypography,
+    modifier: Modifier = Modifier,
+) {
     Surface(
-        color = if (hasBackground) MaterialTheme.colorScheme.cardBackground else Color.Transparent,
+        color = if (settings.hasBackground) MaterialTheme.colorScheme.cardBackground else Color.Transparent,
         shape = RoundedCornerShape(8.dp),
-        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = settings.cardHorizontalPadding, vertical = 4.dp),
     ) {
-        Column(Modifier.padding(18.dp)) {
-            Box(Modifier.fillMaxWidth(0.78f).height(16.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest))
-            Box(Modifier.padding(top = 10.dp).fillMaxWidth(0.5f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest))
+        Row(
+            modifier = Modifier.padding(
+                start = if (settings.showIndex) StoryTitleRowStartPadding else 18.dp,
+                end = 18.dp, top = 18.dp, bottom = 18.dp,
+            ),
+        ) {
+            if (settings.showIndex) {
+                StoryIndex("${index + 1}.", typography, Modifier.width(StoryIndexWidth))
+            }
+            Column {
+                Box(Modifier.fillMaxWidth(0.78f).height(16.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest))
+                Box(Modifier.padding(top = 10.dp).fillMaxWidth(0.5f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest))
+            }
         }
     }
 }

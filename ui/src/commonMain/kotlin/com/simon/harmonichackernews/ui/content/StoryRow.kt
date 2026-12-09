@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.ui.theme.pageBackground
+import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.settings.DisplayStyle
 import com.simon.harmonichackernews.settings.PaletteTintPreferences
 import com.simon.harmonichackernews.resources.Res
@@ -90,6 +91,14 @@ import com.simon.harmonichackernews.ui.common.onSecondaryClick
 import com.simon.harmonichackernews.ui.stories.StoryPreviewSourceGeometry
 import org.jetbrains.compose.resources.DrawableResource
 import kotlin.math.roundToInt
+
+internal val StoryIndexWidth = 38.dp
+internal val StoryTitleRowStartPadding = 5.dp
+
+internal fun storyCardHorizontalPadding(decorated: Boolean): Dp = if (decorated) 12.dp else 8.dp
+
+internal val StoryDisplaySettings.cardHorizontalPadding: Dp
+    get() = storyCardHorizontalPadding(hasBackground || glassPosts || tintCardsFromImages)
 
 private val StoryCardShape = RoundedCornerShape(8.dp)
 
@@ -246,7 +255,7 @@ fun StoryRow(
         animated
     } else if (style.showDivider) 1f else 0f
     val renderedCardPadding = cardPadding ?: run {
-        val targetHorizontalPadding = if (style.hasBackground || style.tintCard) 12.dp else 8.dp
+        val targetHorizontalPadding = storyCardHorizontalPadding(style.hasBackground || style.tintCard)
         val horizontalPadding = if (animate) {
             val animatedPadding by animateDpAsState(
                 targetValue = targetHorizontalPadding,
@@ -849,13 +858,13 @@ private fun StoryMainContent(
     }
     val indexWidth = if (animateChanges) {
         val animatedIndexWidth by animateDpAsState(
-            targetValue = if (style.showIndex) 38.dp else 0.dp,
+            targetValue = if (style.showIndex) StoryIndexWidth else 0.dp,
             animationSpec = contentTween(),
             label = "story index width",
         )
         animatedIndexWidth
     } else if (style.showIndex) {
-        38.dp
+        StoryIndexWidth
     } else {
         0.dp
     }
@@ -880,14 +889,14 @@ private fun StoryMainContent(
             .onSecondaryClick(enabled = onLinkLongClick != null) {
                 onLinkLongClick?.invoke()
             }
-            .padding(start = 5.dp, end = 4.dp),
+            .padding(start = StoryTitleRowStartPadding, end = 4.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
         ) {
-            Text(
+            StoryIndex(
                 text = model.index,
                 modifier = Modifier
                     .width(indexWidth)
@@ -903,12 +912,8 @@ private fun StoryMainContent(
                     )
                     .graphicsLayer { alpha = indexAlpha },
                 color = foreground,
-                fontFamily = typography.family,
-                fontSize = (titleSize - 1f).sp,
-                maxLines = 1,
-                softWrap = false,
-                textAlign = TextAlign.Center,
-                style = storyRowTextStyle,
+                typography = typography,
+                titleSize = titleSize,
             )
             StoryTextColumn(
                 modifier = Modifier
@@ -1091,6 +1096,27 @@ private fun StoryTextColumn(
             }
         }
     }
+}
+
+@Composable
+internal fun StoryIndex(
+    text: String,
+    typography: ContentTypography,
+    modifier: Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    titleSize: Float = typography.storyTitleSize,
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        color = color,
+        fontFamily = typography.family,
+        fontSize = (titleSize - 1f).sp,
+        maxLines = 1,
+        softWrap = false,
+        textAlign = TextAlign.Center,
+        style = storyRowTextStyle,
+    )
 }
 
 internal val storyRowTextStyle = TextStyle(
