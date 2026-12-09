@@ -2,7 +2,7 @@ package com.simon.harmonichackernews.ui.widget
 
 import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.ui.common.usesGlass
-import com.simon.harmonichackernews.ui.theme.onFloatingContainer
+import com.simon.harmonichackernews.ui.common.floatingButtonContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
@@ -195,7 +195,7 @@ fun WidgetConfigScreen(
                 ),
             shape = buttonShape,
             containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onFloatingContainer,
+            contentColor = floatingButtonContentColor(),
             elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
         ) {
             Icon(painterResource(Res.drawable.ic_check), null)

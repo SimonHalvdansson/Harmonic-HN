@@ -3,6 +3,7 @@ package com.simon.harmonichackernews.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import kotlin.math.sqrt
@@ -19,6 +20,31 @@ internal fun colorContrast(first: Color, second: Color): Float {
     val a = first.luminance()
     val b = second.luminance()
     return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+}
+
+/** Keep a bright accent as a tint of the page surface when it would wash out the label. */
+internal fun ColorScheme.glassButtonTint(container: Color, foreground: Color): Color {
+    if (colorContrast(container, foreground) >= 4.5f) return container
+    val muted = container.copy(alpha = 0.5f).compositeOver(surface)
+    return contrastingColor(muted, listOf(foreground), minimum = 5.5f).copy(alpha = container.alpha)
+}
+
+/** Minimum tint coverage that keeps the foreground readable over any backdrop. */
+internal fun minimumGlassTintAlpha(tint: Color, foreground: Color): Float {
+    val ink = foreground.luminance()
+    val lightInk = ink > tint.luminance()
+    val backdrop = if (lightInk) Color.White else Color.Black
+    // Even the brightest possible backdrop must stay dark enough for light ink, and vice versa.
+    val limit = if (lightInk) (ink + 0.05f) / 4.5f - 0.05f else (ink + 0.05f) * 4.5f - 0.05f
+    var low = 0
+    var high = 255
+    while (low < high) {
+        val middle = (low + high) / 2
+        val luminance = tint.copy(alpha = middle / 255f).compositeOver(backdrop).luminance()
+        val readable = if (lightInk) luminance <= limit else luminance >= limit
+        if (readable) high = middle else low = middle + 1
+    }
+    return high / 255f
 }
 
 /** Smallest neutral blend that clears the contrast floor on every supplied surface. */

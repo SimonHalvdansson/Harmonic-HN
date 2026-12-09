@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.lerp
 import com.simon.harmonichackernews.resources.*
 import com.simon.harmonichackernews.ui.common.surfaceMaterialBackground
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
-import com.simon.harmonichackernews.ui.theme.onFloatingContainer
+import com.simon.harmonichackernews.ui.common.floatingButtonContentColor
 import dev.chrisbanes.haze.HazeState
 import org.jetbrains.compose.resources.painterResource
 
@@ -82,7 +82,7 @@ internal fun BoxScope.SettingsResetButton(
                 focusedElevation = 0.dp,
                 hoveredElevation = 0.dp,
             ),
-            contentColor = MaterialTheme.colorScheme.onFloatingContainer,
+            contentColor = floatingButtonContentColor(),
             icon = { Icon(painterResource(Res.drawable.ic_refresh), contentDescription = null) },
             text = { Text("Reset", fontFamily = AppUiFontFamily, fontWeight = FontWeight.SemiBold) },
         )
@@ -121,6 +121,7 @@ internal fun AnimatedFloatingButtonSurface(
                 MaterialTheme.motionScheme.defaultEffectsSpec(), label = "Glass preset") { layerPreset ->
                 Spacer(Modifier.fillMaxSize().surfaceMaterialBackground(
                     SurfaceEffectMode.Glass, layerPreset, hazeState, tint, shape,
+                    glassContentColor = floatingButtonContentColor(glass = true),
                 ))
             }
         }

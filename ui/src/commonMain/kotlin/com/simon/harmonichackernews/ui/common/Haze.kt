@@ -9,12 +9,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
@@ -23,6 +25,10 @@ import com.simon.harmonichackernews.settings.GlassPreset
 import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
+import com.simon.harmonichackernews.ui.theme.minimumGlassTintAlpha
+import com.simon.harmonichackernews.ui.theme.HarmonicTheme
+import com.simon.harmonichackernews.ui.theme.glassButtonTint
+import com.simon.harmonichackernews.ui.theme.onFloatingContainer
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -36,6 +42,12 @@ private val LocalSharedHazeState = compositionLocalOf<HazeState?> { null }
 @Composable
 internal fun usesGlass(surface: GlassSurface): Boolean =
     LocalHazePreferences.current?.modeFor(surface) == SurfaceEffectMode.Glass
+
+@Composable
+internal fun floatingButtonContentColor(glass: Boolean = usesGlass(GlassSurface.FloatingButtons)): Color {
+    val colors = MaterialTheme.colorScheme
+    return if (glass && HarmonicTheme.isDark) colors.onSurface else colors.onFloatingContainer
+}
 
 /** Null preserves standalone previews that do not provide an appearance environment. */
 internal val LocalHazePreferences = compositionLocalOf<SurfaceEffectPreferences?> { null }
@@ -129,6 +141,9 @@ internal fun Modifier.sharedHazeBackground(
     glassAppearance: HazeGlassAppearance = HazeGlassAppearance.Subtle,
     effectAlpha: Float = 1f,
     sourceSelection: HazeSourceSelection = HazeSourceSelection.Behind,
+    glassContentColor: Color = if (glassAppearance == HazeGlassAppearance.FloatingButton) {
+        floatingButtonContentColor()
+    } else Color.Unspecified,
 ): Modifier {
     val preferences = LocalHazePreferences.current ?: SurfaceEffectPreferences()
     val surface = when (glassAppearance) {
@@ -139,6 +154,7 @@ internal fun Modifier.sharedHazeBackground(
     return surfaceMaterialBackground(
         preferences.modeFor(surface), preferences.glass.preset(surface), hazeState, surfaceColor, shape,
         blurRadius, effectAlpha, sourceSelection, dialog = surface == GlassSurface.Dialogs,
+        glassContentColor = glassContentColor,
     )
 }
 
@@ -154,18 +170,28 @@ internal fun Modifier.surfaceMaterialBackground(
     effectAlpha: Float = 1f,
     sourceSelection: HazeSourceSelection = HazeSourceSelection.Behind,
     dialog: Boolean = false,
+    glassContentColor: Color = Color.Unspecified,
 ): Modifier {
+    val floatingGlass = mode == SurfaceEffectMode.Glass && glassContentColor.isSpecified
+    val scheme = MaterialTheme.colorScheme
+    val tint = if (floatingGlass) remember(scheme.surface, surfaceColor, glassContentColor) {
+        scheme.glassButtonTint(surfaceColor, glassContentColor)
+    } else surfaceColor
+    val minimumTintAlpha = if (floatingGlass) {
+        remember(tint, glassContentColor) { minimumGlassTintAlpha(tint, glassContentColor) }
+    } else null
     return clip(shape).then(if (mode == SurfaceEffectMode.Solid) {
         Modifier.background(surfaceColor.copy(alpha = 1f))
     } else if (hazeState == null) {
-        Modifier.background(surfaceColor)
+        Modifier.background(tint.copy(alpha = maxOf(tint.alpha, minimumTintAlpha ?: 0f)))
     } else if (mode == SurfaceEffectMode.Glass) {
         Modifier.presetGlass(
             preset = preset,
             shape = shape,
             input = HazeInput.Sources(hazeState, selection = sourceSelection),
-            surfaceColor = surfaceColor,
+            surfaceColor = tint,
             effectAlpha = effectAlpha,
+            minimumTintAlpha = minimumTintAlpha,
         )
     } else {
         val frostedColor = if (dialog) {

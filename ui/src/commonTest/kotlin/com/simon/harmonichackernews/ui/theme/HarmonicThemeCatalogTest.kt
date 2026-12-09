@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.simon.harmonichackernews.settings.ThemePreferences
 import com.simon.harmonichackernews.settings.ColorSchemeStyle
@@ -91,6 +92,24 @@ class HarmonicThemeCatalogTest {
                 val contrast = (maxOf(background.luminance(), foreground.luminance()) + 0.05f) /
                     (minOf(background.luminance(), foreground.luminance()) + 0.05f)
                 assertTrue(contrast >= 4.5f, "${option.value}/$dark/$style: $background / $foreground = $contrast")
+            }
+        }
+    }
+
+    @Test
+    fun glassFloatingButtonsKeepReadableContentOverLightAndDarkBackdrops() {
+        for (option in ColorSchemeCatalog.options) for (dark in listOf(false, true)) for (style in ColorSchemeStyle.entries) {
+            val scheme = HarmonicThemeCatalog.scheme(option.value, dark, style).colorScheme
+            for ((container, foreground) in listOf(
+                scheme.primaryContainer to if (dark) scheme.onSurface else scheme.onFloatingContainer,
+                scheme.surfaceContainerHigh to scheme.onSurfaceVariant,
+            )) {
+                val base = scheme.glassButtonTint(container, foreground)
+                val tint = base.copy(alpha = minimumGlassTintAlpha(base, foreground))
+                for (backdrop in listOf(Color.Black, Color.White)) {
+                    val contrast = colorContrast(tint.compositeOver(backdrop), foreground)
+                    assertTrue(contrast >= 4.5f, "${option.value}/$dark/$style on $backdrop: $contrast")
+                }
             }
         }
     }

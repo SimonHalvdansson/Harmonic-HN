@@ -96,7 +96,7 @@ import com.simon.harmonichackernews.ui.theme.cardBackground
 import kotlin.math.roundToInt
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
-import com.simon.harmonichackernews.ui.theme.onFloatingContainer
+import com.simon.harmonichackernews.ui.common.floatingButtonContentColor
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -226,7 +226,8 @@ private fun WelcomeActionButton(
     val shape = RoundedCornerShape(16.dp)
     val colors = MaterialTheme.colorScheme
     val contentColor by animateColorAsState(
-        if (preset.surfaceMode == SurfaceEffectMode.Solid) colors.onPrimary else colors.onFloatingContainer,
+        if (preset.surfaceMode == SurfaceEffectMode.Solid) colors.onPrimary
+        else floatingButtonContentColor(glass = preset.surfaceMode == SurfaceEffectMode.Glass),
         MaterialTheme.motionScheme.defaultEffectsSpec(), label = "Welcome action content",
     )
     AnimatedFloatingButtonSurface(

@@ -6,7 +6,7 @@ import com.simon.harmonichackernews.settings.CommentTranslationMode
 import com.simon.harmonichackernews.settings.UserTagsSnapshot
 
 import com.simon.harmonichackernews.ui.common.statusBarScrollToTop
-import com.simon.harmonichackernews.ui.theme.onFloatingContainer
+import com.simon.harmonichackernews.ui.common.floatingButtonContentColor
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.ui.theme.cardBackground
 import com.simon.harmonichackernews.ui.theme.pageBackground
@@ -729,7 +729,7 @@ fun CommentsScreen(
                     Icon(
                         painterResource(Res.drawable.ic_arrow_upward),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onFloatingContainer,
+                        tint = floatingButtonContentColor(),
                     )
                 },
                 text = {
@@ -754,7 +754,7 @@ fun CommentsScreen(
                     ),
                 shape = scrollTopShape,
                 containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.onFloatingContainer,
+                contentColor = floatingButtonContentColor(),
                 // Keep the shadow present but constant. AnimatedVisibility owns the appearance
                 // transition, so Material's interaction elevation cannot flash it on entry.
                 elevation = FloatingActionButtonDefaults.elevation(
@@ -973,7 +973,7 @@ internal fun CommentNavigationButtons(
                 Icon(
                     painterResource(Res.drawable.ic_keyboard_arrow_up_dark),
                     "Previous top-level comment",
-                    tint = MaterialTheme.colorScheme.onFloatingContainer,
+                    tint = floatingButtonContentColor(),
                 )
             }
             Box(
@@ -986,7 +986,7 @@ internal fun CommentNavigationButtons(
                     painterResource(Res.drawable.ic_explore_dark),
                     contentDescription = null,
                     modifier = Modifier.size(28.dp),
-                    tint = MaterialTheme.colorScheme.onFloatingContainer,
+                    tint = floatingButtonContentColor(),
                 )
             }
             Box(
@@ -1009,7 +1009,7 @@ internal fun CommentNavigationButtons(
                 Icon(
                     painterResource(Res.drawable.ic_keyboard_arrow_down_dark),
                     "Next top-level comment",
-                    tint = MaterialTheme.colorScheme.onFloatingContainer,
+                    tint = floatingButtonContentColor(),
                 )
             }
         }

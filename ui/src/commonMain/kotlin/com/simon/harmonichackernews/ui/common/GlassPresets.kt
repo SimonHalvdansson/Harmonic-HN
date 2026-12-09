@@ -34,11 +34,12 @@ internal fun Modifier.presetGlass(
     effectAlpha: Float = 1f,
     artwork: Boolean = false,
     compactBadge: Boolean = false,
+    minimumTintAlpha: Float? = null,
 ): Modifier {
     val dark = HarmonicTheme.isDark
     val color = rememberUpdatedState(surfaceColor)
     val opacity = rememberUpdatedState(effectAlpha)
-    val style = remember(preset, shape, dark, artwork, compactBadge) {
+    val style = remember(preset, shape, dark, artwork, compactBadge, minimumTintAlpha) {
         val tintStrength = when (preset) {
             GlassPreset.Frost -> 0.74f
             GlassPreset.Clear -> 0.48f
@@ -64,7 +65,13 @@ internal fun Modifier.presetGlass(
                 refractionDisplacement = 60.dp, refractionFoldStrength = 0.45f,
             )
         }
-        val surfaceOptics = if (compactBadge) optics.copy(
+        val floatingButton = minimumTintAlpha != null
+        val surfaceOptics = if (floatingButton) optics.copy(
+            refractionProfile = RefractionProfile.Edge(2.dp),
+            refractionDisplacement = 3.dp,
+            refractionFoldStrength = 0f,
+            refractionDetailIntensity = 0f,
+        ) else if (compactBadge) optics.copy(
             refractionProfile = RefractionProfile.Edge(3.dp),
             refractionDisplacement = 4.dp,
         ) else optics
@@ -78,13 +85,13 @@ internal fun Modifier.presetGlass(
                 compactBadge -> (0.40f + 0.60f * tintStrength) * base.alpha
                 else -> tintStrength * base.alpha
             }
-            tint(base.copy(alpha = tintOpacity))
-            fallbackColor(base.copy(alpha = 0.88f))
+            tint(base.copy(alpha = maxOf(tintOpacity, minimumTintAlpha ?: 0f)))
+            fallbackColor(base.copy(alpha = maxOf(0.88f, minimumTintAlpha ?: 0f)))
             alpha(opacity.value)
             whitePoint(if (artwork) 0f else if (dark) -0.12f else 0.04f)
             contrast(0f)
             chromaMultiplier(1f)
-            ambientResponse(if (dark) 0.04f else 0.10f)
+            ambientResponse(if (floatingButton) 0f else if (dark) 0.04f else 0.10f)
             val highlight = when (preset) {
                 GlassPreset.Milk -> 0.08f
                 GlassPreset.Satin -> 0.18f
@@ -100,7 +107,10 @@ internal fun Modifier.presetGlass(
             edgeOutline(Color.Black.copy(alpha = highlight * if (dark) 0.12f else 0.45f), 0.7.dp, 0.35f)
             rimHighlight(highlight * if (dark) 0.32f else 0.85f,
                 if (compactBadge) 0.75.dp else 1.dp, 0.18f)
-            if (preset == GlassPreset.Prism) chromaticAberrationStrength(0.24f)
+            if (floatingButton) {
+                edgeSoftness(1.dp)
+                edgeShadow(Color.Transparent)
+            } else if (preset == GlassPreset.Prism) chromaticAberrationStrength(0.24f)
         }
     }
     return hazeGlass(input, style, expandLayerBounds = input != HazeInput.Content)

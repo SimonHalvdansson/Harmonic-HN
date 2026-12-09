@@ -122,6 +122,7 @@ fun TranslucentBackButton(
                             .sharedHazeBackground(
                                 hazeState, surfaceColor, shape,
                                 glassAppearance = HazeGlassAppearance.FloatingButton,
+                                glassContentColor = colors.onSurfaceVariant,
                                 sourceSelection = backdropSelection,
                             )
                             .then(
