@@ -182,6 +182,7 @@ internal fun HeaderImageMetric(
 ) {
     val typography = rememberContentTypography(settings.font)
     val onImage = hazeState != null
+    val iconSize = if (compact) 13.dp else 14.dp
     Box(
         modifier.then(if (onImage) Modifier else Modifier.widthIn(min = if (compact) 48.dp else 56.dp))
             .semantics {
@@ -198,7 +199,7 @@ internal fun HeaderImageMetric(
             imageBackdrop = hazeState,
         ) {
             Row(
-                Modifier.heightIn(min = if (compact) 22.dp else if (onImage) 28.dp else 32.dp)
+                Modifier.heightIn(min = if (compact) 23.dp else if (onImage) 28.dp else 32.dp)
                     .padding(horizontal = if (compact) 4.dp else 8.dp, vertical = if (compact) 2.dp else 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
@@ -206,9 +207,9 @@ internal fun HeaderImageMetric(
                 AnimatedContent(icon to loading,
                     transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
                     label = "image metric state") { (visibleIcon, busy) ->
-                    if (busy) HarmonicLoadingIndicator(Modifier.size(14.dp))
+                    if (busy) HarmonicLoadingIndicator(Modifier.size(iconSize))
                     else Icon(
-                        painterResource(visibleIcon), null, Modifier.size(14.dp),
+                        painterResource(visibleIcon), null, Modifier.size(iconSize),
                         tint = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                 }

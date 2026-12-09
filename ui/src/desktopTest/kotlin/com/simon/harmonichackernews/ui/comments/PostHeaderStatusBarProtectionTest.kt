@@ -83,7 +83,10 @@ class PostHeaderStatusBarProtectionTest {
                 list.dispatchRawDelta(16f)
                 assertEquals(0f, opacity())
                 list.dispatchRawDelta(300f)
-                assertEquals(0f, opacity())
+                assertEquals(0f, opacity(), "The standalone settings preview has scrolled away")
+                artwork.commentsHeader = CommentsPeekHeaderState(list, 32, 8f)
+                assertEquals(1f, opacity(), "The reading scrim survives recycling the post header")
+                artwork.commentsHeader = null
                 list.dispatchRawDelta(-1000f)
                 assertEquals(0f, opacity())
             }

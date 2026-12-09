@@ -229,8 +229,9 @@ internal fun DesktopCommentsContent(
                 listState = commentsListState,
                 reserveUpButtonInset = showFloatingUpButton,
                 pullToRefreshEnabled = false,
-                headerContent = { settings ->
+                headerContent = { settings, presentation ->
                     PortableCommentsHeader(
+                        presentation = presentation,
                         app = app,
                         scene = scene,
                         controller = host.controller,

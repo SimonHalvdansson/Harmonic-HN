@@ -365,8 +365,9 @@ internal fun IosCommentsContent(
                     controller = host.controller,
                     reserveUpButtonInset = showFloatingUpButton && !backInTopInset && !browserActionsOnRight,
                     listState = listState,
-                    headerContent = { settings ->
+                    headerContent = { settings, presentation ->
                         PortableCommentsHeader(
+                            presentation = presentation,
                             app = app,
                             scene = scene,
                             controller = host.controller,

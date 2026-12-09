@@ -7,7 +7,6 @@ import com.simon.harmonichackernews.settings.UserTagColor
 import com.simon.harmonichackernews.settings.CommentsHeaderButton
 
 import com.simon.harmonichackernews.ui.navigation.LocalBrowserPaneControls
-import com.simon.harmonichackernews.ui.theme.pageBackground
 import com.simon.harmonichackernews.summary.AskSource
 import com.simon.harmonichackernews.resources.*
 import com.simon.harmonichackernews.presentation.CommentsSheetAction
@@ -68,9 +67,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.ui.draw.drawBehind
 import com.simon.harmonichackernews.ui.common.layoutHeight
@@ -89,12 +85,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import com.simon.harmonichackernews.settings.CommentsHeaderTint
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.layout
@@ -118,7 +112,6 @@ import com.simon.harmonichackernews.ui.content.linkPreviewDescription
 import com.simon.harmonichackernews.utils.HtmlTextUtils
 import com.simon.harmonichackernews.ui.content.StoryTitleText
 import com.simon.harmonichackernews.ui.content.storyTitlePresentation
-import com.simon.harmonichackernews.ui.theme.rememberStoryTintColor
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -148,7 +141,6 @@ fun CommentsHeader(
     headerImageInspected: Boolean = controller.isLinkPreviewImageShowing(),
     linkPreviewsEnabled: Boolean = true,
     onBrowserBack: (() -> Unit)? = null,
-    headerTintProgress: (() -> Float?)? = null,
     faviconPreview: Painter? = null,
     previewCommentActions: Boolean = false,
     animateSettingsPreview: Boolean = false,
@@ -193,37 +185,15 @@ fun CommentsHeader(
         commentTextSize = settings.preferredTextSize,
     )
     val showHeaderShimmer = !story.loaded && story.title.isNullOrBlank() && !controller.loadingFailed
-    var loadedTint by remember(story.id, contentVersion, initialTint) {
-        mutableStateOf(initialTint)
-    }
-    val normalBackground = colors.pageBackground
-    val correctedTint = rememberStoryTintColor(loadedTint, settings.paletteTintMode)
-    val targetBackground = if (settings.tintHeader && !showHeaderShimmer) {
-        if (settings.headerTint == CommentsHeaderTint.THEME) colors.secondaryContainer
-        else correctedTint ?: Color(tintBaseColor)
-    } else {
-        normalBackground
-    }
-    val headerBackground = androidx.compose.animation.animateColorAsState(
-        targetValue = targetBackground,
-        label = "comments header tint",
+    val headerColors = LocalCommentsHeaderColors.current ?: rememberCommentsHeaderColors(
+        controller, settings, contentVersion, tintBaseColor, initialTint, headerSheetProgress,
     )
-    val visibleHeaderBackground = {
-        lerpCommentsColor(normalBackground, headerBackground.value,
-            headerTintProgress?.invoke() ?: headerSheetProgress())
-    }
+    val visibleHeaderBackground = headerColors.visible
     val summaryContainerColor = {
         if (settings.tintHeader) lerpCommentsColor(colors.surfaceContainerHigh, visibleHeaderBackground(), 0.52f)
         else colors.surfaceContainerHigh
     }
     val summaryBackdrop = if (settings.glassHeader && !story.aiSummaryText.isNullOrBlank()) rememberHazeState() else null
-    val currentHeaderColor by rememberUpdatedState(visibleHeaderBackground)
-    LaunchedEffect(controller, headerBackground) {
-        snapshotFlow { currentHeaderColor() to headerBackground.value }.collect { (visible, background) ->
-            controller.updateStatusBarHeaderColor(visible, background)
-            controller.listener.onHeaderColorChanged(visible.toArgb())
-        }
-    }
     val statusBars = WindowInsets.statusBars
     val topSpacer = {
         if (includeStatusBarSpacer) with(density) {
@@ -270,7 +240,7 @@ fun CommentsHeader(
             hasStoryImage = surfaceImageUrl != null || surfacePreviewPainter != null,
             bundledImage = surfacePreviewPainter ?: faviconPreview,
             tintBaseColor = tintBaseColor,
-            progress = { if (showHeaderShimmer) 0f else headerTintProgress?.invoke() ?: headerSheetProgress() },
+            progress = { if (showHeaderShimmer) 0f else headerColors.progress() },
         ) {
             Spacer(Modifier.layoutHeight(topSpacer))
             if (controller.integratedWebView && controller.showSheetControls) {
@@ -464,7 +434,8 @@ fun CommentsHeader(
                                                                 }
                                                                 .clip(RoundedCornerShape(8.dp)).hazeSource(imageHazeState),
                                                             background,
-                                                        ) { loadedTint = it }
+                                                            headerColors.onTintLoaded,
+                                                        )
                                                     }
                                                 }
                                                 val metricsAlpha by animateFloatAsState(

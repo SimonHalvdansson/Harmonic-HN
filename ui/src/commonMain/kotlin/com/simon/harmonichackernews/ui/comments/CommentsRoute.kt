@@ -8,6 +8,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import com.simon.harmonichackernews.ui.theme.HarmonicTheme
+import com.simon.harmonichackernews.ui.theme.cardBackground
 import com.simon.harmonichackernews.adapters.CommentDisplaySettings
 import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
 
@@ -26,7 +29,8 @@ fun CommentsRoute(
     reserveUpButtonInset: Boolean = false,
     pullToRefreshEnabled: Boolean = true,
     showNavigationControls: Boolean = true,
-    headerContent: @Composable (CommentDisplaySettings) -> Unit,
+    headerTintProgress: (() -> Float?)? = null,
+    headerContent: @Composable (CommentDisplaySettings, CommentsHeaderPresentation) -> Unit,
     searchDialog: @Composable (CommentDisplaySettings) -> Unit,
     actionOverlay: @Composable (CommentDisplaySettings) -> Unit,
     listState: LazyListState = rememberCommentsListState(),
@@ -39,6 +43,32 @@ fun CommentsRoute(
     )
     val categoryRuntime by dependencies.articleCategories.state.collectAsStateWithLifecycle()
     val story = controller.story
+    val tintBase = HarmonicTheme.targetColorScheme.cardBackground.toArgb()
+    val resource = controller.headerPreviewResource?.takeIf { it.pageUrl == story.url }
+    val presentation = settings?.let { display ->
+        remember(
+            story, controller.contentVersion, resource, display.faviconProvider, display.paletteTintMode,
+            tintBase, controller.lastRefreshed, dependencies,
+        ) {
+            CommentsHeaderPresentationFactory.create(
+                story = story,
+                previewResource = resource,
+                faviconProvider = display.faviconProvider,
+                paletteTintMode = display.paletteTintMode,
+                tintBaseColor = tintBase,
+                tintStore = dependencies.storyResourceTints,
+                userTags = dependencies.userTags,
+                lastRefreshedMillis = controller.lastRefreshed,
+                formatTime = dependencies.platform.timeFormatting::time,
+            )
+        }
+    }
+    val headerColors = if (settings != null && presentation != null) {
+        rememberCommentsHeaderColors(controller, settings, controller.contentVersion, tintBase,
+            presentation.tint.initialTintArgb) {
+            headerTintProgress?.invoke() ?: if (controller.sideBySideActive) 1f else controller.sheetSlideOffset
+        }
+    } else null
     val categoryDescription = story.presentation.linkSummaryDescription
     val categories = com.simon.harmonichackernews.ui.content.rememberArticleCategoryPresentation(
         storyId = story.id, title = story.title, url = story.url, description = categoryDescription,
@@ -66,9 +96,12 @@ fun CommentsRoute(
         // Keep the callback stable so CommentBodyText can retain its parsed AnnotatedString when
         // loading, voting, sheet progress, or another screen-level state causes recomposition.
         onOpenLink = openLink,
-        headerContent = { CompositionLocalProvider(LocalCommentStoryCategories provides categories) {
-            settings?.let { headerContent(it) }
-        } },
+        headerContent = {
+            if (settings != null && presentation != null) CompositionLocalProvider(
+                LocalCommentStoryCategories provides categories,
+                LocalCommentsHeaderColors provides headerColors,
+            ) { headerContent(settings, presentation) }
+        },
         searchDialog = { settings?.let { searchDialog(it) } },
         actionOverlay = { settings?.let { actionOverlay(it) } },
     )

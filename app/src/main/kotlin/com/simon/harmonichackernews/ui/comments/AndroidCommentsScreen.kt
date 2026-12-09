@@ -236,6 +236,7 @@ internal fun AndroidCommentsScreen(
     val nestedScrollInterop = rememberNestedScrollInteropConnection()
     val initialListState = rememberCommentsListState()
     val listState = remember(controller) { controller.retainListState(initialListState) }
+    val portal = LocalSideBySideCommentsPortal.current
     CommentsRoute(
         controller = controller,
         listModifier = Modifier.nestedScroll(nestedScrollInterop),
@@ -244,11 +245,14 @@ internal fun AndroidCommentsScreen(
         // The pane host draws these after its long-press overlays so the transition content stays
         // behind both the back button and the bottom navigation controls.
         showNavigationControls = false,
-        headerContent = { settings ->
+        headerTintProgress = {
+            if (controller.sideBySideActive && portal?.liveInLeft == false) portal.sheetExpansion else null
+        },
+        headerContent = { settings, presentation ->
             AndroidCommentsHeader(
                 controller = controller,
                 settings = settings,
-                contentVersion = controller.contentVersion,
+                headerPresentation = presentation,
             )
         },
         searchDialog = { settings ->
@@ -273,44 +277,13 @@ internal fun AndroidCommentsScreen(
 private fun AndroidCommentsHeader(
     controller: CommentsScreenController,
     settings: CommentDisplaySettings,
-    contentVersion: Int,
+    headerPresentation: CommentsHeaderPresentation,
 ) {
     val context = LocalContext.current
     val dependencies = LocalHarmonicUiDependencies.current
-    val story = remember(controller.story, contentVersion) { controller.story }
+    val story = controller.story
     val previewResource = controller.headerPreviewResource?.takeIf { it.pageUrl == story.url }
     val tintBaseColor = HarmonicTheme.targetColorScheme.cardBackground.toArgb()
-    val headerPresentation = remember(
-        story.id,
-        story.previewImageUrl,
-        story.previewImageTintColorLoaded,
-        story.previewImageTintColor,
-        story.previewImageTintBaseColor,
-        story.previewImageTintMode,
-        story.faviconTintSourceUrl,
-        story.faviconTintColorLoaded,
-        story.faviconTintColor,
-        story.faviconTintBaseColor,
-        story.faviconTintMode,
-        previewResource,
-        settings.faviconProvider,
-        settings.paletteTintMode,
-        tintBaseColor,
-        controller.lastRefreshed,
-        contentVersion,
-    ) {
-        CommentsHeaderPresentationFactory.create(
-            story = story,
-            previewResource = previewResource,
-            faviconProvider = settings.faviconProvider,
-            paletteTintMode = settings.paletteTintMode,
-            tintBaseColor = tintBaseColor,
-            tintStore = dependencies.storyResourceTints,
-            userTags = dependencies.userTags,
-            lastRefreshedMillis = controller.lastRefreshed,
-            formatTime = dependencies.platform.timeFormatting::time,
-        )
-    }
     val tintPresentation = headerPresentation.tint
     val paletteTintMode = tintPresentation.paletteMode
     val previewImageUrl = tintPresentation.previewImageUrl
@@ -323,11 +296,10 @@ private fun AndroidCommentsHeader(
             plainText = HtmlTextUtils::plainText,
         )
     }
-    val portal = LocalSideBySideCommentsPortal.current
     CommentsHeader(
         controller = controller,
         settings = settings,
-        contentVersion = contentVersion,
+        contentVersion = controller.contentVersion,
         storyPosterTag = headerPresentation.posterTag,
         storyPosterTagColor = headerPresentation.posterTagColor,
         tintBaseColor = tintBaseColor,
@@ -342,11 +314,6 @@ private fun AndroidCommentsHeader(
         linkPreviewsEnabled = dependencies.userSettings.reading.linkPreviewsEnabled,
         headerPreviewImageDisplayed = settings.showHeaderPreviewImage &&
             tintPresentation.previewImageAvailable,
-        // The left pane stays fully tinted; the incoming sheet uses the normal reveal fade.
-        // Keep this independent of header geometry so the retained scroll position stays put.
-        headerTintProgress = {
-            if (controller.sideBySideActive && portal?.liveInLeft == false) portal.sheetExpansion else null
-        },
     ) { imageModifier, visibleBackground, onTintLoaded ->
         val previewUrl = previewImageUrl
         HeaderPreviewImage(

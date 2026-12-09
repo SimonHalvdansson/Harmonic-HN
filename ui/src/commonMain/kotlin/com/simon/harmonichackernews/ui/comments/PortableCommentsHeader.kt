@@ -19,31 +19,13 @@ fun PortableCommentsHeader(
     scene: HarmonicSceneComposition,
     controller: CommentsScreenController,
     settings: CommentDisplaySettings,
+    presentation: CommentsHeaderPresentation,
     headerTopPadding: Dp,
     horizontalContentInsets: WindowInsets? = null,
     sheetActionsInHeader: Boolean = true,
     onBrowserBack: (() -> Unit)? = null,
 ) {
     val tintBase = HarmonicTheme.targetColorScheme.cardBackground.toArgb()
-    val presentation = remember(
-        controller.story,
-        controller.contentVersion,
-        controller.headerPreviewResource,
-        settings,
-        tintBase,
-    ) {
-        CommentsHeaderPresentationFactory.create(
-            story = controller.story,
-            previewResource = controller.headerPreviewResource,
-            faviconProvider = settings.faviconProvider,
-            paletteTintMode = settings.paletteTintMode,
-            tintBaseColor = tintBase,
-            tintStore = app.storyResourceTints,
-            userTags = app.userTags,
-            lastRefreshedMillis = controller.lastRefreshed,
-            formatTime = app.platform.timeFormatting::time,
-        )
-    }
     val previewPlatform = remember(scene) {
         CommentsPreviewPlatform(
             textStyle = TextStyle.Default,

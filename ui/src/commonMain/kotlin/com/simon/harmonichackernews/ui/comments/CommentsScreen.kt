@@ -241,10 +241,6 @@ fun CommentsScreen(
     val colors = MaterialTheme.colorScheme
     val commentsHazeState = currentCommentsHazeState()
     val statusBarArtwork = LocalPostHeaderArtwork.current
-    DisposableEffect(statusBarArtwork, listState) {
-        statusBarArtwork?.list = listState
-        onDispose { if (statusBarArtwork?.list === listState) statusBarArtwork.list = null }
-    }
     val pullToRefreshState = rememberPullToRefreshState()
     val visibleComments = controller.visibleComments
     val initialCommentsReveal = rememberInitialCommentsReveal(
@@ -277,6 +273,16 @@ fun CommentsScreen(
     )
     val peekHeader = remember(listState, controller.story.id, topInsetPx, density) {
         CommentsPeekHeaderState(listState, topInsetPx, with(density) { 8.dp.toPx() })
+    }
+    DisposableEffect(statusBarArtwork, listState, peekHeader) {
+        statusBarArtwork?.list = listState
+        statusBarArtwork?.commentsHeader = peekHeader
+        onDispose {
+            if (statusBarArtwork?.commentsHeader === peekHeader) {
+                statusBarArtwork.commentsHeader = null
+                statusBarArtwork.list = null
+            }
+        }
     }
     val statusBarInset = with(density) { topInsetPx.toDp() }
     val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

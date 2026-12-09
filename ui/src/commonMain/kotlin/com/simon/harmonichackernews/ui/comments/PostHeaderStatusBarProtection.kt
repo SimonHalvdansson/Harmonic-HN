@@ -54,6 +54,7 @@ internal class PostHeaderArtwork(initialList: LazyListState? = null) {
     class Source(val layer: GraphicsLayer, val opacity: () -> Float)
     var header by mutableStateOf<Source?>(null)
     var peek by mutableStateOf<Source?>(null)
+    var commentsHeader by mutableStateOf<CommentsPeekHeaderState?>(null)
     var list by mutableStateOf(initialList)
     var pinnedHeaderLayer by mutableStateOf<GraphicsLayer?>(null)
     var toolbarHeightPx by mutableIntStateOf(0)
@@ -133,7 +134,10 @@ fun PostHeaderStatusBarProtection(
             } else Float.NEGATIVE_INFINITY
             val coverage = ((top + (artwork.fadeEdgeBottom?.floatValue ?: 0f)) / statusBarHeight.toPx())
                 .coerceIn(0f, 1f)
-            alpha = minOf(scroll, coverage)
+            // Keep the image-edge fade while the post is visible. As comments enter the inset,
+            // restore the page scrim, including after the lazy list recycles the entire header.
+            val commentsCoverage = artwork.commentsHeader?.let { 1f - it.statusBarCoverage } ?: 0f
+            alpha = minOf(scroll, coverage + commentsCoverage)
             compositingStrategy = if (useArtwork) CompositingStrategy.Offscreen else CompositingStrategy.Auto
             clip = useArtwork
         }
