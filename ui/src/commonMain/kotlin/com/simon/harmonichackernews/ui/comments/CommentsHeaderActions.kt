@@ -24,7 +24,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.Alignment
-import com.simon.harmonichackernews.presentation.VoteDirection
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.Role
@@ -121,16 +120,24 @@ fun CommentsHeaderActions(
         onDispose { controller.updateHeaderMenuVisibility(false) }
     }
     val upvoted = controller.isUpvoted(story.id, story.isComment)
+    val upvote = CommentVoteButton.up(upvoted)
+    val downvote = CommentVoteButton.down(controller.headerDownvoted)
     val favorited = controller.isFavorited(story.id)
     val bookmarked = remember(contentVersion, story.id) {
         controller.isBookmarked(story.id)
     }
     // Keep the same keyed button compositions as availability and placement change.
     val actions = CommentsHeaderButton.entries.map { button ->
+        val commentVote = when (button) {
+            CommentsHeaderButton.VOTE -> upvote.takeIf { story.isComment }
+            CommentsHeaderButton.DOWNVOTE -> downvote
+            else -> null
+        }
         val available = when (button) {
             CommentsHeaderButton.USER -> !combineActions
             CommentsHeaderButton.COMMENT -> canReply && !combineActions
             CommentsHeaderButton.VOTE -> hasAccount && !combineActions
+            CommentsHeaderButton.DOWNVOTE -> story.isComment && hasAccount && !combineActions
             CommentsHeaderButton.FAVORITE -> hasAccount
             CommentsHeaderButton.BOOKMARK -> bookmarksEnabled
             CommentsHeaderButton.SUMMARIZE -> articleSummaryAvailable || discussionSummaryAvailable
@@ -147,9 +154,9 @@ fun CommentsHeaderActions(
             CommentsHeaderButton.ARCHIVE -> story.isLink
             else -> true
         }
-        val label = when (button) {
+        val label = commentVote?.label ?: when (button) {
             CommentsHeaderButton.COMMENT -> if (story.isComment) "Reply to comment" else "Reply to post"
-            CommentsHeaderButton.VOTE -> if (upvoted || controller.headerDownvoted) "Remove vote" else "Upvote"
+            CommentsHeaderButton.VOTE -> if (upvoted) "Remove vote" else "Upvote"
             CommentsHeaderButton.FAVORITE -> if (favorited) "Remove favorite" else "Favorite"
             CommentsHeaderButton.BOOKMARK -> if (bookmarked) "Remove bookmark" else "Bookmark"
             CommentsHeaderButton.SIDE_BY_SIDE -> if (controller.sideBySideActive) "Exit side by side" else button.label
@@ -157,8 +164,7 @@ fun CommentsHeaderActions(
                 else "Summarize discussion"
             else -> button.label
         }
-        val icon = when {
-            button == CommentsHeaderButton.VOTE && controller.headerDownvoted -> Res.drawable.ic_thumb_down_filled
+        val icon = commentVote?.icon ?: when {
             button == CommentsHeaderButton.VOTE && upvoted -> Res.drawable.ic_thumb_up_filled
             button == CommentsHeaderButton.FAVORITE && favorited -> Res.drawable.ic_star_filled
             button == CommentsHeaderButton.BOOKMARK && bookmarked -> Res.drawable.ic_bookmark_filled
@@ -166,13 +172,15 @@ fun CommentsHeaderActions(
             else -> button.icon
         }
         val loading = when (button) {
-            CommentsHeaderButton.VOTE -> controller.storyVoteLoading
+            CommentsHeaderButton.VOTE, CommentsHeaderButton.DOWNVOTE -> controller.storyVoteLoading &&
+                (commentVote == null || controller.commentActionVoteLoadingAction == commentVote.action)
             CommentsHeaderButton.FAVORITE -> controller.storyFavoriteLoading
             CommentsHeaderButton.SUMMARIZE -> if (articleSummaryAvailable) controller.storySummaryLoading else discussion.running
             CommentsHeaderButton.REFRESH -> controller.refreshButtonInProgress
             else -> false
         }
         HeaderAction(icon, label, button, loading, available,
+            enabled = commentVote == null || !controller.storyVoteLoading,
             active = button == CommentsHeaderButton.SIDE_BY_SIDE && controller.sideBySideActive)
     }
     BoxWithConstraints(Modifier.fillMaxWidth().height(CommentsHeaderActionButtonSize)) {
@@ -199,7 +207,8 @@ fun CommentsHeaderActions(
             when (button) {
                 CommentsHeaderButton.USER -> controller.listener.onHeaderAction(CommentsHeaderAction.USER)
                 CommentsHeaderButton.COMMENT -> controller.listener.onHeaderAction(CommentsHeaderAction.REPLY)
-                CommentsHeaderButton.VOTE -> controller.listener.onHeaderAction(CommentsHeaderAction.VOTE)
+                CommentsHeaderButton.VOTE -> controller.listener.onHeaderAction(if (story.isComment) upvote.headerAction else CommentsHeaderAction.VOTE)
+                CommentsHeaderButton.DOWNVOTE -> controller.listener.onHeaderAction(downvote.headerAction)
                 CommentsHeaderButton.FAVORITE -> controller.listener.onHeaderAction(CommentsHeaderAction.FAVORITE)
                 CommentsHeaderButton.BOOKMARK -> controller.listener.onHeaderAction(CommentsHeaderAction.BOOKMARK)
                 CommentsHeaderButton.SUMMARIZE -> if (articleSummaryAvailable) {
@@ -244,15 +253,14 @@ fun CommentsHeaderActions(
                 exit = fadeOut(tween(80)),
             ) {
                 Box {
+                    val hasStoryVoteMenu = action.action == CommentsHeaderButton.VOTE && !story.isComment
                     HeaderActionButton(action, Modifier.width(buttonWidth.dp).height(CommentsHeaderActionButtonSize), story.id,
-                        onLongClick = when (action.action) {
-                            CommentsHeaderButton.VOTE, CommentsHeaderButton.SUMMARIZE -> { -> choices = action.action }
-                            else -> null
-                        },
+                        onLongClick = if (hasStoryVoteMenu || action.action == CommentsHeaderButton.SUMMARIZE) {
+                            { choices = action.action }
+                        } else null,
                     ) { onAction(action.action) }
-                    if (action.action == CommentsHeaderButton.VOTE) {
-                        HeaderVoteMenu(choices == action.action, dismissMenus, story.isComment, upvoted,
-                            controller.headerDownvoted, controller.listener::onHeaderAction)
+                    if (hasStoryVoteMenu) {
+                        StoryVoteMenu(choices == action.action, dismissMenus, upvoted, controller.listener::onHeaderAction)
                     }
                     if (action.action == CommentsHeaderButton.SUMMARIZE) {
                         HarmonicDropdownMenu(expanded = choices == action.action, onDismiss = dismissMenus) {
@@ -320,6 +328,7 @@ private data class HeaderAction(
     val loading: Boolean = false,
     val available: Boolean = true,
     val active: Boolean = false,
+    val enabled: Boolean = true,
 )
 
 private data class HeaderActionVisual(
@@ -371,14 +380,14 @@ private fun HeaderActionButton(
             }
         }
         if (onLongClick == null) {
-            IconButton(onClick = onClick, enabled = !action.loading, modifier = modifier) { content() }
+            IconButton(onClick = onClick, enabled = action.enabled && !action.loading, modifier = modifier) { content() }
         } else {
             Box(
                 modifier.clip(CircleShape).combinedClickable(
-                    enabled = !action.loading,
+                    enabled = action.enabled && !action.loading,
                     role = Role.Button,
                     onClick = onClick,
-                    onLongClickLabel = if (action.action == CommentsHeaderButton.VOTE) "Voting options" else "Summary options",
+                    onLongClickLabel = if (action.action == CommentsHeaderButton.SUMMARIZE) "Summary options" else "Voting options",
                     onLongClick = onLongClick,
                 ),
                 contentAlignment = Alignment.Center,
@@ -389,67 +398,19 @@ private fun HeaderActionButton(
 
 
 @Composable
-internal fun HeaderVoteMenu(
+internal fun StoryVoteMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
-    isComment: Boolean,
     upvoted: Boolean,
-    downvoted: Boolean,
     onAction: (CommentsHeaderAction) -> Unit,
 ) {
-    VoteDirectionMenu(expanded, onDismiss, isComment, upvoted, downvoted) { direction ->
-        onAction(when (direction) {
-            VoteDirection.UP -> CommentsHeaderAction.UPVOTE
-            VoteDirection.DOWN -> CommentsHeaderAction.DOWNVOTE
-            VoteDirection.REMOVE -> CommentsHeaderAction.UNVOTE
-        })
-    }
-}
-
-@Composable
-internal fun CommentDialogVoteButton(
-    itemId: Int,
-    upvoted: Boolean,
-    downvoted: Boolean,
-    loading: Boolean,
-    onVote: (VoteDirection) -> Unit,
-) {
-    var menuOpen by remember(itemId) { mutableStateOf(false) }
-    val voted = upvoted || downvoted
-    Box {
-        HeaderActionButton(
-            action = HeaderAction(
-                icon = when {
-                    downvoted -> Res.drawable.ic_thumb_down_filled
-                    upvoted -> Res.drawable.ic_thumb_up_filled
-                    else -> Res.drawable.ic_thumb_up
-                },
-                label = if (voted) "Remove vote" else "Upvote",
-                action = CommentsHeaderButton.VOTE, loading = loading, active = voted,
-            ),
-            modifier = Modifier.size(48.dp), itemId = itemId, onLongClick = { menuOpen = true },
-        ) { onVote(if (voted) VoteDirection.REMOVE else VoteDirection.UP) }
-        VoteDirectionMenu(menuOpen, { menuOpen = false }, true, upvoted, downvoted, onVote)
-    }
-}
-
-@Composable
-private fun VoteDirectionMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    isComment: Boolean,
-    upvoted: Boolean,
-    downvoted: Boolean,
-    onAction: (VoteDirection) -> Unit,
-) {
-    fun select(action: VoteDirection) {
+    fun select(action: CommentsHeaderAction) {
         onDismiss()
         onAction(action)
     }
     HarmonicDropdownMenu(expanded = expanded, onDismiss = onDismiss) {
-        HeaderChoice("Upvote", Res.drawable.ic_thumb_up, !upvoted) { select(VoteDirection.UP) }
-        HeaderChoice("Unvote", Res.drawable.ic_thumbs_up_down_unvote, upvoted || downvoted) { select(VoteDirection.REMOVE) }
-        HeaderChoice("Downvote", Res.drawable.ic_thumb_down, isComment && !downvoted) { select(VoteDirection.DOWN) }
+        HeaderChoice("Upvote", Res.drawable.ic_thumb_up, !upvoted) { select(CommentsHeaderAction.UPVOTE) }
+        HeaderChoice("Unvote", Res.drawable.ic_thumbs_up_down_unvote, upvoted) { select(CommentsHeaderAction.UNVOTE) }
     }
 }
 
@@ -612,7 +573,7 @@ private fun MoreMenu(
                                         CommentsHeaderButton.SORT, CommentsHeaderButton.ARCHIVE)) {
                                     { Icon(painterResource(Res.drawable.ic_chevron_right), null) }
                                 } else null,
-                                enabled = !item.loading,
+                                enabled = item.enabled && !item.loading,
                                 onClick = { onAction(item.action) },
                             )
                         }

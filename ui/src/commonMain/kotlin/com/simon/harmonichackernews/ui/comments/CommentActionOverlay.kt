@@ -31,8 +31,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,6 +63,7 @@ import com.simon.harmonichackernews.ui.common.HarmonicTooltip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import com.simon.harmonichackernews.ui.common.TextButton
 import androidx.compose.runtime.DisposableEffect
@@ -709,24 +710,20 @@ private fun CommentActionCardContent(
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (hasAccount) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            CommentDialogVoteButton(comment.id, upvoted, downvoted, voteLoading) { direction ->
-                                controller.listener.onCommentAction(comment, direction.commentMenuAction)
-                            }
-                        }
+                        CommentDialogVoteButtons(
+                            upvoted, downvoted,
+                            loadingAction = controller.commentActionVoteLoadingAction.takeIf { voteLoading },
+                        ) { action -> controller.listener.onCommentAction(comment, action) }
                     }
                     if (translationKey != null) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            TranslationButton(translationKey, translations, inDialog = true)
-                        }
+                        TranslationButton(translationKey, translations, inDialog = true)
                     }
                     if (bookmarksEnabled) {
                         CommentActionIcon(
@@ -799,7 +796,24 @@ private fun CommentActionCardContent(
 }
 
 @Composable
-private fun RowScope.CommentActionIcon(
+internal fun CommentDialogVoteButtons(
+    upvoted: Boolean,
+    downvoted: Boolean,
+    loadingAction: CommentMenuAction?,
+    onAction: (CommentMenuAction) -> Unit,
+) {
+    for (button in listOf(CommentVoteButton.up(upvoted), CommentVoteButton.down(downvoted))) {
+        CommentActionIcon(
+            icon = button.icon,
+            description = button.label,
+            loading = loadingAction == button.action,
+            enabled = loadingAction == null,
+        ) { onAction(button.action) }
+    }
+}
+
+@Composable
+private fun CommentActionIcon(
     icon: DrawableResource,
     description: String,
     loading: Boolean = false,
@@ -808,9 +822,7 @@ private fun RowScope.CommentActionIcon(
     onClick: () -> Unit,
 ) {
     Box(
-        modifier = Modifier
-            .weight(1f)
-            .height(48.dp),
+        modifier = Modifier.size(48.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (iconContent != null) {
@@ -849,11 +861,14 @@ private fun RowScope.CommentActionIcon(
                 HarmonicLoadingIndicator(Modifier.size(28.dp))
             } else {
                 HarmonicTooltip(visual.description) {
-                    IconButton(onClick = onClick, enabled = enabled) {
+                    IconButton(
+                        onClick = onClick,
+                        enabled = enabled,
+                        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                    ) {
                         Icon(
                             painterResource(visual.icon),
                             contentDescription = visual.description,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

@@ -2,28 +2,32 @@ package com.simon.harmonichackernews.settings
 
 /** Toolbar order, followed by actions traditionally available only in the overflow menu. */
 enum class CommentsHeaderButton(val label: String) {
-    USER("User"), COMMENT("Comment"), VOTE("Vote"), FAVORITE("Favorite"),
+    USER("User"), COMMENT("Comment"), VOTE("Vote"), DOWNVOTE("Downvote"), FAVORITE("Favorite"),
     BOOKMARK("Bookmark"), SUMMARIZE("Summarize"), SHARE("Share"), REFRESH("Refresh"),
     SIDE_BY_SIDE("Read side by side"), OPEN_PARENT("Open parent"), OPEN_TOP_LEVEL("Open top level"),
     SEARCH("Search comments"), SORT("Sort comments"), COMMENTS_BY_OP("Comments by OP"),
     COMMENTS_BY_ME("Comments by me"),
     OPEN_BROWSER("Open in browser"), DISABLE_AD_BLOCK("Disable AdBlock"), ARCHIVE("View on archive");
 
-    val configurable: Boolean get() = this != OPEN_PARENT && this != OPEN_TOP_LEVEL
+    val configurable: Boolean get() = this != OPEN_PARENT && this != OPEN_TOP_LEVEL && this != DOWNVOTE
 
     internal val storageKey: String = "pref_comments_header_button_${name.lowercase()}"
 }
 
 /** Unset choices retain the original account-dependent toolbar defaults. */
 data class CommentsHeaderButtons(val overrides: Map<CommentsHeaderButton, Boolean> = emptyMap()) {
-    fun isShown(button: CommentsHeaderButton, hasAccount: Boolean, largeDetails: Boolean): Boolean =
-        if (!button.configurable) false else overrides[button] ?: when (button) {
+    fun isShown(button: CommentsHeaderButton, hasAccount: Boolean, largeDetails: Boolean): Boolean {
+        // The Vote preference controls both directions when the header represents a comment.
+        val preference = if (button == CommentsHeaderButton.DOWNVOTE) CommentsHeaderButton.VOTE else button
+        if (!preference.configurable) return false
+        return overrides[preference] ?: when (preference) {
             CommentsHeaderButton.USER, CommentsHeaderButton.COMMENT, CommentsHeaderButton.VOTE,
             CommentsHeaderButton.FAVORITE, CommentsHeaderButton.SUMMARIZE, CommentsHeaderButton.SHARE -> true
             CommentsHeaderButton.BOOKMARK, CommentsHeaderButton.REFRESH -> !hasAccount || largeDetails
             CommentsHeaderButton.SIDE_BY_SIDE -> !hasAccount
             else -> false
         }
+    }
 
     /** Share keeps its existing priority when a narrow header cannot fit all chosen buttons. */
     fun inlineButtons(available: List<CommentsHeaderButton>, capacity: Int, hasAccount: Boolean,

@@ -5,6 +5,14 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlin.test.*
 
 class CommentsHeaderButtonsTest {
+    @Test fun commentDownvoteFollowsTheVotePreference() {
+        val votes = listOf(CommentsHeaderButton.VOTE, CommentsHeaderButton.DOWNVOTE)
+        assertEquals(votes, CommentsHeaderButtons().inlineButtons(votes, 3, true, false))
+        val hidden = CommentsHeaderButtons(mapOf(CommentsHeaderButton.VOTE to false))
+        assertTrue(hidden.inlineButtons(votes, 3, true, false).isEmpty())
+        assertFalse(CommentsHeaderButton.DOWNVOTE.configurable)
+    }
+
     @Test fun parentNavigationAlwaysStaysInOverflow() {
         val buttons = CommentsHeaderButtons(CommentsHeaderButton.entries.associateWith { true })
         val inline = buttons.inlineButtons(CommentsHeaderButton.entries, 30, true, false)

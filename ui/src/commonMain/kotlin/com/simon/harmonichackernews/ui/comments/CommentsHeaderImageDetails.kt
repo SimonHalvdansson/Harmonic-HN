@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +31,6 @@ import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.adapters.CommentDisplaySettings
 import com.simon.harmonichackernews.resources.*
 import com.simon.harmonichackernews.settings.CommentsHeaderMetaInfo
-import com.simon.harmonichackernews.ui.common.HarmonicLoadingIndicator
 import com.simon.harmonichackernews.ui.content.compactStoryMetric
 import com.simon.harmonichackernews.ui.content.rememberContentTypography
 import com.simon.harmonichackernews.ui.content.StoryBadgeSurface
@@ -130,7 +128,6 @@ private fun HeaderMetricItems(
     vertical: Boolean = hazeState == null,
 ) {
     val story = controller.story
-    val upvoted = controller.isUpvoted(story.id, story.isComment)
     HeaderSettingsVisibility(
         visible = !story.isComment && settings.showHeaderPoints,
         animate = animateSettingsPreview,
@@ -139,11 +136,10 @@ private fun HeaderMetricItems(
         clip = false,
     ) { modifier ->
         HeaderImageMetric(
-            icon = if (upvoted) Res.drawable.ic_thumb_up_filled else Res.drawable.ic_thumb_up,
+            icon = Res.drawable.ic_thumb_up,
             count = story.score,
             description = "${story.score} points",
             settings = settings, hazeState = hazeState, textStyle = textStyle,
-            selected = upvoted, loading = controller.storyVoteLoading,
             headerColor = headerColor,
             compact = compact,
             // Keep the badge and its spacing intact throughout the fade.
@@ -173,8 +169,6 @@ internal fun HeaderImageMetric(
     hazeState: HazeState?,
     textStyle: TextStyle,
     headerColor: Color,
-    selected: Boolean = false,
-    loading: Boolean = false,
     /** Tints the icon with the accent color, e.g. for stories the user has commented on. */
     highlighted: Boolean = false,
     modifier: Modifier = Modifier,
@@ -188,7 +182,6 @@ internal fun HeaderImageMetric(
             .semantics {
                 contentDescription = description
                 stateDescription = count.toString()
-                this.selected = selected
             },
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -204,11 +197,10 @@ internal fun HeaderImageMetric(
                 horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AnimatedContent(icon to loading,
+                AnimatedContent(icon,
                     transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
-                    label = "image metric state") { (visibleIcon, busy) ->
-                    if (busy) HarmonicLoadingIndicator(Modifier.size(iconSize))
-                    else Icon(
+                    label = "image metric icon") { visibleIcon ->
+                    Icon(
                         painterResource(visibleIcon), null, Modifier.size(iconSize),
                         tint = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )

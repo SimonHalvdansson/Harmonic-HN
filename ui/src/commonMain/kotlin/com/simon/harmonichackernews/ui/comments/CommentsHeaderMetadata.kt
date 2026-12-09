@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import com.simon.harmonichackernews.presentation.CommentsHeaderAction
+import com.simon.harmonichackernews.presentation.CommentMenuAction
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.PaddingValues
@@ -89,6 +90,7 @@ fun CommentsHeaderMetadata(
     animateSettingsPreview: Boolean = false,
     actionsExpanded: Boolean = false,
     onToggleActions: () -> Unit = {},
+    commentVoteLoadingAction: CommentMenuAction? = null,
 ) {
     val commentIcon = if (commented) Res.drawable.ic_comment_filled else Res.drawable.ic_comment
     if (!story.loaded || settings.headerMetaInfo == com.simon.harmonichackernews.settings.CommentsHeaderMetaInfo.ON_IMAGE) return
@@ -120,25 +122,30 @@ fun CommentsHeaderMetadata(
                     shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp),
                     onClick = onAuthorClick,
                 )
+                val upvote = CommentVoteButton.up(upvoted)
+                val voteButtons = if (story.isComment) listOf(upvote, CommentVoteButton.down(downvoted)) else listOf(upvote)
                 var voteMenu by remember(story.id) { mutableStateOf(false) }
-                Box(Modifier.weight(1f)) {
-                    HeaderDetailButton(
-                        icon = when {
-                            downvoted -> Res.drawable.ic_thumb_down_filled
-                            upvoted -> Res.drawable.ic_thumb_up_filled
-                            else -> Res.drawable.ic_thumb_up
-                        },
-                        label = if (story.isComment) "" else story.score.toString(),
-                        showLabel = settings.showHeaderPoints,
-                        animateLabelVisibility = animateSettingsPreview,
-                        description = if (upvoted || downvoted) "Remove vote" else "Upvote",
-                        typography = typography, textStyle = textStyle,
-                        headerColor = headerColor,
-                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp),
-                        loading = voteLoading, selected = upvoted || downvoted, onClick = onVoteClick,
-                        onLongClick = { voteMenu = true },
-                    )
-                    HeaderVoteMenu(voteMenu, { voteMenu = false }, story.isComment, upvoted, downvoted, onVoteChoice)
+                for (button in voteButtons) {
+                    Box(Modifier.weight(1f)) {
+                        HeaderDetailButton(
+                            icon = button.icon,
+                            label = if (story.isComment) "" else story.score.toString(),
+                            showLabel = settings.showHeaderPoints,
+                            animateLabelVisibility = animateSettingsPreview,
+                            description = if (!story.isComment && upvoted) "Remove vote" else button.label,
+                            typography = typography, textStyle = textStyle,
+                            headerColor = headerColor,
+                            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp),
+                            loading = voteLoading && (!story.isComment || commentVoteLoadingAction == button.action),
+                            enabled = !voteLoading,
+                            selected = button.headerAction == CommentsHeaderAction.UNVOTE,
+                            onClick = { if (story.isComment) onVoteChoice(button.headerAction) else onVoteClick() },
+                            onLongClick = if (story.isComment) null else { { voteMenu = true } },
+                        )
+                        if (!story.isComment) {
+                            StoryVoteMenu(voteMenu, { voteMenu = false }, upvoted, onVoteChoice)
+                        }
+                    }
                 }
                 HeaderDetailButton(
                     icon = commentIcon, label = story.descendants.toString(),

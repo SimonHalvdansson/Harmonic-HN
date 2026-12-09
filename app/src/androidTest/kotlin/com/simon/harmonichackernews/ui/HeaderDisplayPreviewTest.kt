@@ -82,7 +82,7 @@ class HeaderDisplayPreviewTest {
             HarmonicTheme(palette.colorScheme, palette.dark) { HeaderDisplayPreview(settings(true), true, {}) }
         }
         compose.onNodeWithContentDescription("Upvote").performTouchInput { longClick() }
-        compose.onNodeWithText("Downvote").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithText("Downvote").assertDoesNotExist()
         compose.onNodeWithText("Upvote").assertIsEnabled().performClick()
         compose.onNodeWithContentDescription("Remove vote").assertExists()
     }

@@ -652,6 +652,7 @@ fun CommentsHeader(
                                             onReplyClick = { controller.listener.onHeaderAction(CommentsHeaderAction.REPLY) },
                                             upvoted = controller.isUpvoted(story.id, story.isComment),
                                             voteLoading = controller.storyVoteLoading,
+                                            commentVoteLoadingAction = controller.commentActionVoteLoadingAction,
                                             commented = controller.storyCommented,
                                             headerColor = background,
                                             animateSettingsPreview = animateSettingsPreview,
