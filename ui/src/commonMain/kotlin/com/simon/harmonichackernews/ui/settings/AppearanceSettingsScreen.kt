@@ -24,6 +24,7 @@ import com.simon.harmonichackernews.settings.StoryListSelector
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
 
 data class AppearanceSettingsUiState(
+    val styleLabel: String,
     val themeLabel: String,
     val fontLabel: String,
     val paletteTintSummary: String,
@@ -61,7 +62,7 @@ fun AppearanceSettingsScreen(
             SettingsCard(Modifier.padding(top = 8.dp)) {
                 SettingRow(
                     title = "Choose your style",
-                    summary = "Preview Glass, Expressive, and Simple.",
+                    summary = state.styleLabel,
                     icon = Res.drawable.ic_design_services,
                     onClick = onStyleRequested,
                 )

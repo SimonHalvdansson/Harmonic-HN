@@ -263,6 +263,7 @@ class AppearanceSettingsPresenter(
     ): AppearanceSettingsUiState {
         val tintEnabled = settings.story.tintCardsFromImages
         return AppearanceSettingsUiState(
+            styleLabel = WelcomePreset.current(settings).name,
             themeLabel = themeLabel,
             fontLabel = fontLabel,
             paletteTintSummary = if (tintEnabled) {
