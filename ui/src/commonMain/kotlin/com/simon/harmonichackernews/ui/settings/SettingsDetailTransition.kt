@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
@@ -17,8 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.dp
 
-/** Fade through categories; shared Z-axis motion conveys depth within the fixed detail pane. */
 @Composable
 internal fun SettingsDetailTransition(
     navigationState: SettingsNavigationState,
@@ -26,46 +28,52 @@ internal fun SettingsDetailTransition(
 ) {
     val detailTransition = updateTransition(navigationState, label = "Settings detail navigation")
     val navigation = detailTransition.targetState.detailNavigation
+    val replacing = navigation == SettingsDetailNavigation.Replace
+    val fromIndex = settingsListIndex(detailTransition.currentState.detailStack.firstOrNull())
+    val toIndex = settingsListIndex(detailTransition.targetState.detailStack.firstOrNull())
+    val direction = if (toIndex < fromIndex) -1f else 1f
     detailTransition.AnimatedContent(
         modifier = Modifier.fillMaxSize().clipToBounds(),
         contentKey = { it.selectedSection },
         transitionSpec = {
-            ContentTransform(
-                targetContentEnter = fadeIn(tween(FadeInMillis, FadeOutMillis)),
-                initialContentExit = fadeOut(tween(FadeOutMillis)),
-                sizeTransform = null,
-            )
+            if (replacing) {
+                ContentTransform(
+                    targetContentEnter = fadeIn(tween(120, easing = LinearEasing)),
+                    initialContentExit = fadeOut(tween(85, easing = LinearEasing)),
+                    sizeTransform = null,
+                )
+            } else {
+                ContentTransform(
+                    targetContentEnter = fadeIn(tween(FadeInMillis, FadeOutMillis)),
+                    initialContentExit = fadeOut(tween(FadeOutMillis)),
+                    sizeTransform = null,
+                )
+            }
         },
     ) { currentState ->
-        val contentScale by transition.animateFloat(
+        val progress by transition.animateFloat(
             transitionSpec = {
-                if (navigation == SettingsDetailNavigation.Replace) {
-                    tween(FadeInMillis, FadeOutMillis, FastOutSlowInEasing)
-                } else {
-                    tween(FadeOutMillis + FadeInMillis, easing = FastOutSlowInEasing)
-                }
+                tween(if (replacing) 150 else FadeOutMillis + FadeInMillis, easing = FastOutSlowInEasing)
             },
-            label = "Settings detail scale",
+            label = "Settings detail motion",
         ) { state ->
             when (state) {
-                EnterExitState.PreEnter -> when (navigation) {
-                    SettingsDetailNavigation.Replace -> 0.92f
-                    SettingsDetailNavigation.Push -> 0.8f
-                    SettingsDetailNavigation.Pop -> 1.1f
-                }
-                EnterExitState.Visible -> 1f
-                EnterExitState.PostExit -> when (navigation) {
-                    SettingsDetailNavigation.Replace -> 1f
-                    SettingsDetailNavigation.Push -> 1.1f
-                    SettingsDetailNavigation.Pop -> 0.8f
-                }
+                EnterExitState.PreEnter -> -1f
+                EnterExitState.Visible -> 0f
+                EnterExitState.PostExit -> 1f
             }
         }
         Box(
             Modifier.fillMaxSize().drawWithContent {
                 // Scaling layout coordinates changes recalculated safe-area padding. Transform
                 // only the drawing so the pane stays centered and text keeps its line breaks.
-                scale(contentScale) { this@drawWithContent.drawContent() }
+                if (replacing) {
+                    translate(top = -6.dp.toPx() * progress * direction) { this@drawWithContent.drawContent() }
+                } else {
+                    val depth = if (navigation == SettingsDetailNavigation.Pop) -progress else progress
+                    val scaleFactor = 1f + depth * (if (depth < 0f) 0.2f else 0.1f)
+                    scale(scaleFactor) { this@drawWithContent.drawContent() }
+                }
             },
         ) {
             content(currentState.selectedSection)

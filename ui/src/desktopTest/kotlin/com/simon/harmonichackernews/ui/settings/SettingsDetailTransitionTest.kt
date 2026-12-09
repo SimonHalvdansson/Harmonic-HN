@@ -40,6 +40,7 @@ class SettingsDetailTransitionTest {
         val lifecycleOwner = SettingsTestOwner()
         val navigation = SettingsNavigationStore(twoPane = true)
         var listY = 0
+        var detailX = 0
         var detailY = 0
         val scene = ImageComposeScene(1200, 750, Density(1f)) {
             val palette = HarmonicThemeCatalog.resolve("material_light", false)
@@ -55,11 +56,13 @@ class SettingsDetailTransitionTest {
                                 }.background(Color.Green))
                             }
                         },
-                        renderDetail = { _, _, _, _ ->
+                        renderDetail = { section, _, _, _ ->
+                            val color = if (section == SettingsSection.Comments) Color.Magenta else Color.Red
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Box(Modifier.size(100.dp).onGloballyPositioned {
+                                    detailX = (it.positionInRoot().x + 50).roundToInt()
                                     detailY = (it.positionInRoot().y + 50).roundToInt()
-                                }.background(Color.Red))
+                                }.background(color))
                             }
                         },
                     )
@@ -68,6 +71,7 @@ class SettingsDetailTransitionTest {
         }
         try {
             var time = 0L
+            val commentsTopEdges = mutableListOf<Int>()
             fun frame(): Pair<List<Int>, Int> {
                 time += 16_000_000
                 return scene.render(time).use { image ->
@@ -80,6 +84,10 @@ class SettingsDetailTransitionTest {
                         val color = pixels[x, detailY]
                         color.red - color.green > 0.1f
                     }
+                    ((detailY - 60).coerceAtLeast(0)..detailY).firstOrNull { y ->
+                        val color = pixels[detailX, y]
+                        color.blue - color.green > 0.1f
+                    }?.let(commentsTopEdges::add)
                     listPixels to detailWidth
                 }
             }
@@ -89,6 +97,7 @@ class SettingsDetailTransitionTest {
             assertEquals(100, stationary.second)
 
             fun verifyMotion(outgoing: Int, incoming: Int, navigate: () -> Unit) {
+                commentsTopEdges.clear()
                 navigate()
                 val frames = List(40) { frame() }
                 assertTrue(frames.all { it.first == stationary.first }, "The list must stay stationary")
@@ -100,9 +109,13 @@ class SettingsDetailTransitionTest {
             }
             verifyMotion(1, -1) { navigation.navigateTo(SettingsSection.Theme, preserveCurrentDetail = true) }
             verifyMotion(-1, 1) { navigation.navigateBack() }
-            verifyMotion(0, -1) { navigation.navigateTo(SettingsSection.Comments) }
+            verifyMotion(0, 0) { navigation.navigateTo(SettingsSection.Comments) }
+            assertTrue(commentsTopEdges.first() > commentsTopEdges.last(), "Comments should enter from below")
             verifyMotion(1, -1) { navigation.navigateTo(SettingsSection.ThreadDepth, preserveCurrentDetail = true) }
-            verifyMotion(0, -1) { navigation.navigateTo(SettingsSection.Comments) }
+            verifyMotion(0, 0) { navigation.navigateTo(SettingsSection.Comments) }
+            verifyMotion(0, 0) { navigation.navigateTo(SettingsSection.Data) }
+            verifyMotion(0, 0) { navigation.navigateTo(SettingsSection.Comments) }
+            assertTrue(commentsTopEdges.first() < commentsTopEdges.last(), "Comments should enter from above")
         } finally {
             scene.close()
             lifecycleOwner.viewModelStore.clear()

@@ -105,6 +105,8 @@ private val MainSettingsEntries = listOf(
     SettingsListEntry(SettingsListGroup.App, SettingsSection.Debug, Res.drawable.ic_api, Res.string.settings_summary_debug),
 )
 
+internal fun settingsListIndex(section: SettingsSection?) = MainSettingsEntries.indexOfFirst { it.section == section }
+
 /** Hosts keep scroll owners outside Navigation 3's pane-count recreation boundary. */
 val LocalSettingsListState = staticCompositionLocalOf<LazyListState?> { null }
 
