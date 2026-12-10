@@ -102,7 +102,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
+import androidx.compose.runtime.derivedStateOf
+import com.simon.harmonichackernews.ui.common.FeedPeekHeaderState
 import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.settings.StoryListSelector
 import com.simon.harmonichackernews.presentation.SavedItemFilter
@@ -142,29 +143,6 @@ internal class StoriesHeaderMenus {
     var moreExpanded by mutableStateOf(false)
 }
 
-internal class FeedControlsReveal(private val threshold: Float) {
-    private var travel = 0f
-    var visible by mutableStateOf(false)
-        private set
-
-    fun reset() {
-        travel = 0f
-        visible = false
-    }
-
-    fun onScroll(delta: Float, atTop: Boolean, headerHidden: Boolean) {
-        if (atTop) {
-            reset()
-            return
-        }
-        if (delta == 0f) return
-        if (delta * travel < 0f) travel = 0f
-        travel = (travel + delta).coerceIn(-threshold, threshold)
-        if (travel <= -threshold) visible = false
-        if (travel >= threshold && headerHidden) visible = true
-    }
-}
-
 @Composable
 internal fun rememberStoriesHeaderMenus(controller: StoriesScreenController): StoriesHeaderMenus {
     val menus = remember(controller) { StoriesHeaderMenus() }
@@ -187,15 +165,6 @@ internal fun frontpageHeaderTopSpacing(compact: Boolean) = if (compact) 8.dp els
 internal fun frontpageHeaderBottomSpacing(compact: Boolean) = if (compact) 4.dp else 8.dp
 internal fun frontpageHeaderIdleStatusSpacing(compact: Boolean) = if (compact) 6.dp else 18.dp
 
-// Both the scrolling and peeking positions reach zero on the same frame as the list.
-internal fun storiesControlsOffsetPx(collapsePx: Int, heightPx: Float, peekLiftPx: Float, reveal: Float): Float {
-    if (collapsePx <= 0 || heightPx <= 0f) return 0f
-    val travel = collapsePx.toFloat().coerceIn(0f, heightPx)
-    val fraction = travel / heightPx
-    val eased = fraction * fraction * (3f - 2f * fraction)
-    return -lerp(travel, peekLiftPx * eased, reveal)
-}
-
 @Composable
 internal fun StoriesHeader(
     controller: StoriesScreenController,
@@ -210,7 +179,9 @@ internal fun StoriesHeader(
     showWelcomeHint: Boolean = false,
     onDismissWelcomeHint: () -> Unit = {},
     collapsePx: () -> Int,
-    revealControls: Boolean,
+    remainingPx: () -> Int,
+    peek: FeedPeekHeaderState,
+    controlsScroll: Modifier,
 ) {
     val settings = controller.displaySettings ?: return
     val density = LocalDensity.current
@@ -220,21 +191,35 @@ internal fun StoriesHeader(
     var controlsHeight by remember {
         mutableStateOf(56.dp)
     }
-    val reveal = animateFloatAsState(if (revealControls) 1f else 0f, tween(150), label = "Feed controls")
+    val liftPx = with(density) { (topSpacing - 4.dp).toPx() }
+    val compactSelector by remember(collapsePx, remainingPx, peek) {
+        derivedStateOf { collapsePx() > 0 && remainingPx() <= peek.compactHeightPx }
+    }
     val background = MaterialTheme.colorScheme.pageBackground
     Box(modifier.fillMaxWidth()) {
         StoriesHeaderContent(
             controller, onTypeSelected, searchMode, tapToUpdateExitProgress, suppressLastUpdated,
             filterColors, showFailureStatus, controlsHeight,
-            Modifier.graphicsLayer { translationY = -collapsePx().toFloat() },
+            Modifier.graphicsLayer {
+                translationY = -collapsePx().toFloat()
+                if (!searchMode && peek.compactHeightPx > 0f) {
+                    val fadePx = minOf(16.dp.toPx(), size.height - peek.compactHeightPx).coerceAtLeast(1f)
+                    alpha = ((remainingPx() - peek.compactHeightPx) / fadePx).coerceIn(0f, 1f)
+                }
+            },
         )
         if (!searchMode) {
             // Move the existing controls independently of the status and filter rows. Their menus
             // keep a single anchor as the floating controls meet the regular header at the top.
             Box(
-                Modifier.fillMaxWidth().graphicsLayer {
-                    translationY = storiesControlsOffsetPx(collapsePx(), size.height, (topSpacing - 4.dp).toPx(), reveal.value)
-                }.drawWithCache {
+                Modifier.fillMaxWidth().onSizeChanged { peek.compactHeightPx = it.height - liftPx }.graphicsLayer {
+                    val remaining = remainingPx().toFloat()
+                    val controlsBottom = maxOf(
+                        size.height - collapsePx(),
+                        minOf(peek.compactHeightPx, peek.bottomPx(remaining)),
+                    )
+                    translationY = controlsBottom - size.height
+                }.then(controlsScroll).drawWithCache {
                     val fadeHeight = 16.dp.toPx()
                     val brush = Brush.verticalGradient(
                         colors = listOf(background, background.copy(alpha = 0f)),
@@ -245,7 +230,8 @@ internal fun StoriesHeader(
                     val fadeSize = Size(size.width, fadeHeight)
                     onDrawBehind {
                         drawRect(background)
-                        val alpha = reveal.value * (collapsePx() / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                        val remaining = remainingPx().toFloat()
+                        val alpha = ((peek.bottomPx(remaining) - remaining) / fadeHeight).coerceIn(0f, 1f)
                         if (alpha > 0f) drawRect(brush, topLeft = edge, size = fadeSize, alpha = alpha)
                     }
                 }
@@ -257,7 +243,7 @@ internal fun StoriesHeader(
                     modifier = Modifier.padding(
                         start = startInset + 16.dp, end = 16.dp,
                     ).onSizeChanged { controlsHeight = with(density) { it.height.toDp() } },
-                    forceDropdown = revealControls,
+                    forceDropdown = compactSelector,
                 )
             }
         }

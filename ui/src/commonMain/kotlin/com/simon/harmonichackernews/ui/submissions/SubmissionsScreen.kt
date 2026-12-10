@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews.ui.submissions
 
 import com.simon.harmonichackernews.ui.common.statusBarScrollToTop
+import com.simon.harmonichackernews.ui.common.rememberFeedPeekHeader
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -14,20 +15,13 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Velocity
 
 import com.simon.harmonichackernews.ui.theme.pageBackground
 import com.simon.harmonichackernews.resources.*
@@ -80,6 +74,7 @@ import com.simon.harmonichackernews.ui.common.HarmonicPullToRefreshIndicator
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,6 +92,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.network.AlgoliaSubmissionCount
@@ -217,7 +213,6 @@ fun SubmissionsScreen(
                 displaySettings = displaySettings,
                 contentVersion = state.revision,
                 listState = listState,
-                initiallyCollapsed = initialScrollRestoration?.appBarCollapsed == true,
                 onIntent = onIntent,
                 previewResources = previewResources,
                 includeStatusBarInset = includeStatusBarInset,
@@ -280,7 +275,6 @@ private fun BoxScope.SubmissionsList(
     displaySettings: StoryDisplaySettings,
     contentVersion: Int,
     listState: LazyListState,
-    initiallyCollapsed: Boolean,
     onIntent: (SubmissionsIntent) -> Unit,
     previewResources: StoryListResourceRuntime,
     includeStatusBarInset: Boolean,
@@ -299,53 +293,23 @@ private fun BoxScope.SubmissionsList(
     val scope = rememberCoroutineScope()
     var scrollToTopJob by remember { mutableStateOf<Job?>(null) }
     var headerHeightPx by remember { mutableIntStateOf(0) }
-    var headerOffsetPx by remember { mutableFloatStateOf(0f) }
-    var headerRestored by remember { mutableStateOf(!initiallyCollapsed) }
-    val headerScroll = remember(listState) {
-        object : NestedScrollConnection {
-            private var revealing = false
+    val peek = rememberFeedPeekHeader(listState, userName)
+    val topInsetPx = if (includeStatusBarInset) WindowInsets.statusBars.getTop(density) else 0
+    val bottomPadding = 24.dp
+    var filterHeightPx by remember { mutableIntStateOf(0) }
+    val filterAndPaddingPx = filterHeightPx + with(density) { bottomPadding.toPx() }
+    val compactHeightPx = if (showFilter) minOf(
+        headerHeightPx.toFloat(),
+        topInsetPx + with(density) { 4.dp.toPx() } + filterAndPaddingPx,
+    ) else headerHeightPx.toFloat()
+    SideEffect { peek.compactHeightPx = compactHeightPx }
 
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                // Follow the rows, not unconsumed input at an edge or on a short list.
-                if (consumed.y != 0f) revealing = consumed.y > 0f
-                headerOffsetPx = (headerOffsetPx + consumed.y)
-                    .coerceIn(-headerHeightPx.toFloat(), 0f)
-                return Offset.Zero
-            }
+    fun remainingPx(): Float = if (listState.firstVisibleItemIndex == 0) {
+        (headerHeightPx - listState.firstVisibleItemScrollOffset).coerceAtLeast(0).toFloat()
+    } else 0f
 
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                if (headerOffsetPx < 0f && headerOffsetPx > -headerHeightPx) {
-                    val collapseLimit = if (listState.firstVisibleItemIndex == 0) {
-                        minOf(headerHeightPx, listState.firstVisibleItemScrollOffset)
-                    } else {
-                        headerHeightPx
-                    }
-                    val target = if (revealing || !listState.canScrollBackward) 0f
-                        else -collapseLimit.toFloat()
-                    animate(headerOffsetPx, target, animationSpec = tween(180)) { value, _ ->
-                        headerOffsetPx = value
-                    }
-                }
-                return Velocity.Zero
-            }
-        }
-    }
-    // A jump to the top (including restoration) must not leave an empty header spacer.
-    LaunchedEffect(listState) {
-        snapshotFlow {
-            Triple(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, headerHeightPx)
-        }.collect { (index, offset, height) ->
-            if (!headerRestored && index > 0 && height > 0) {
-                headerOffsetPx = -height.toFloat()
-                headerRestored = true
-            } else if (index == 0) {
-                headerOffsetPx = headerOffsetPx.coerceAtLeast(-offset.toFloat())
-            }
-        }
+    fun expandedAlpha(): Float = if (!showFilter || headerHeightPx <= compactHeightPx) 1f else {
+        ((remainingPx() - compactHeightPx) / (headerHeightPx - compactHeightPx)).coerceIn(0f, 1f)
     }
 
     val resumedAt = rememberTimeOnResume()
@@ -355,7 +319,7 @@ private fun BoxScope.SubmissionsList(
             .then(contentWidthModifier)
             .fillMaxSize()
             .align(Alignment.TopCenter)
-            .nestedScroll(headerScroll),
+            .nestedScroll(peek),
         state = listState,
         overscrollEffect = overscrollEffect?.withoutVisualEffect(),
         contentPadding = PaddingValues(bottom = navigationBottom),
@@ -510,8 +474,8 @@ private fun BoxScope.SubmissionsList(
             .align(Alignment.TopCenter)
             .then(contentWidthModifier)
             .fillMaxWidth()
-            .graphicsLayer { translationY = headerOffsetPx }
-            .nestedScroll(headerScroll)
+            .graphicsLayer { translationY = peek.bottomPx(remainingPx()) - headerHeightPx }
+            .nestedScroll(peek)
             .scrollable(
                 state = listState,
                 orientation = Orientation.Vertical,
@@ -532,6 +496,15 @@ private fun BoxScope.SubmissionsList(
             sideMargin = sideMargin,
             includeStatusBarInset = includeStatusBarInset,
             reserveBackButtonSpace = reserveBackButtonSpace,
+            expandedAlpha = ::expandedAlpha,
+            bottomPadding = bottomPadding,
+            onFilterMeasured = { filterHeightPx = it },
+            backButtonClearance = {
+                // The floating row keeps its compact width throughout the reveal. Widen it
+                // only once the expanded header carries the filters below the back button.
+                val expansionPx = (remainingPx() - compactHeightPx).coerceAtLeast(0f)
+                with(density) { (56.dp.toPx() - expansionPx).coerceAtLeast(0f).toDp() }
+            },
             onFilterSelected = { filter ->
                 scrollToTopJob?.cancel()
                 if (filter == selectedFilter) {
@@ -557,12 +530,16 @@ private fun SubmissionsHeader(
     sideMargin: androidx.compose.ui.unit.Dp,
     includeStatusBarInset: Boolean,
     reserveBackButtonSpace: Boolean,
+    expandedAlpha: () -> Float,
+    bottomPadding: Dp,
+    onFilterMeasured: (Int) -> Unit,
+    backButtonClearance: () -> Dp,
     onFilterSelected: (SubmissionFilter) -> Unit,
 ) {
     val summary = listOfNotNull(
         formatSubmissionCount(storyCount, "story", "stories"),
         formatSubmissionCount(commentCount, "comment", "comments"),
-    ).joinToString(" · ")
+    ).joinToString(" \u00B7 ")
     val visibleSummary = if (showFilter) summary else ""
     val titleBottomPadding by animateDpAsState(
         targetValue = if (visibleSummary.isNotEmpty()) 4.dp else if (compact) 8.dp else 16.dp,
@@ -587,7 +564,7 @@ private fun SubmissionsHeader(
         val taggedTitle = if (userTag.isBlank()) title else "$title ($userTag)"
         Text(
             text = annotatedUserTagLabel(taggedTitle, userTag, userTagColor(tagColor)),
-            modifier = Modifier
+            modifier = Modifier.graphicsLayer { alpha = expandedAlpha() }
                 .fillMaxWidth()
                 .padding(
                     top = if (reserveBackButtonSpace) {
@@ -612,7 +589,7 @@ private fun SubmissionsHeader(
 
         AnimatedContent(
             targetState = visibleSummary,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = expandedAlpha() },
             contentAlignment = Alignment.TopStart,
             transitionSpec = {
                 (fadeIn(tween(200)) togetherWith fadeOut(tween(200)))
@@ -636,7 +613,9 @@ private fun SubmissionsHeader(
             }
         }
         if (showFilter) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            BoxWithConstraints(Modifier.fillMaxWidth()
+                .padding(start = if (reserveBackButtonSpace) backButtonClearance() else 0.dp)
+                .onSizeChanged { onFilterMeasured(it.height) }) {
                 val density = LocalDensity.current
                 val measurer = rememberTextMeasurer()
                 val textStyle = LocalTextStyle.current.copy(fontFamily = AppUiFontFamily,
@@ -645,10 +624,6 @@ private fun SubmissionsHeader(
                     with(density) { measurer.measure(it, textStyle, maxLines = 1).size.width.toDp().value }
                 }
                 val layout = submissionFilterLayout(maxWidth.value, widths)
-                val totalWeight = layout.weights.sum()
-                val weights = layout.weights.mapIndexed { index, weight ->
-                    animateFloatAsState(weight / totalWeight, tween(200), label = "submission filter $index width").value
-                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -661,7 +636,7 @@ private fun SubmissionsHeader(
                         selected = selectedFilter == SubmissionFilter.STORIES,
                         position = 0,
                         onClick = { onFilterSelected(SubmissionFilter.STORIES) },
-                        modifier = Modifier.weight(weights[0]),
+                        modifier = Modifier.weight(layout.weights[0]),
                         showIcons = layout.showIcons, showLabels = layout.showLabels,
                     )
                     SubmissionFilterButton(
@@ -670,7 +645,7 @@ private fun SubmissionsHeader(
                         selected = selectedFilter == SubmissionFilter.BOTH,
                         position = 1,
                         onClick = { onFilterSelected(SubmissionFilter.BOTH) },
-                        modifier = Modifier.weight(weights[1]),
+                        modifier = Modifier.weight(layout.weights[1]),
                         showIcons = layout.showIcons, showLabels = layout.showLabels,
                     )
                     SubmissionFilterButton(
@@ -679,13 +654,13 @@ private fun SubmissionsHeader(
                         selected = selectedFilter == SubmissionFilter.COMMENTS,
                         position = 2,
                         onClick = { onFilterSelected(SubmissionFilter.COMMENTS) },
-                        modifier = Modifier.weight(weights[2]),
+                        modifier = Modifier.weight(layout.weights[2]),
                         showIcons = layout.showIcons, showLabels = layout.showLabels,
                     )
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(bottomPadding))
     }
 }
 

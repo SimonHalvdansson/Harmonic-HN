@@ -19,6 +19,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -90,9 +92,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import com.simon.harmonichackernews.ui.common.rememberFeedPeekHeader
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -254,27 +254,7 @@ internal fun StoriesList(
             }
         }
     }
-    val revealThreshold = with(density) { 24.dp.toPx() }
-    val peek = remember(listState, searchMode, controller.presentation.selectedTypeIndex, revealThreshold) {
-        FeedControlsReveal(revealThreshold)
-    }
-    // A fling or programmatic return can reach the top after the last user scroll event.
-    LaunchedEffect(peek) {
-        snapshotFlow { listState.canScrollBackward }.collect { if (!it) peek.reset() }
-    }
-    val currentCollapse = rememberUpdatedState { headerCollapsePx }
-    val peekScroll = remember(peek, headerHeight) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput && !searchMode) {
-                    val collapse = currentCollapse.value()
-                    peek.onScroll(consumed.y, atTop = !listState.canScrollBackward,
-                        headerHidden = collapse > 0 && collapse >= headerHeight.height.intValue)
-                }
-                return Offset.Zero
-            }
-        }
-    }
+    val peek = rememberFeedPeekHeader(listState, controller.presentation.selectedTypeIndex)
 
     val storyIds = if (settings.markScrolledPostsRead) {
         remember(storyIdOrderKey(stories)) { stories.map { it.id } }
@@ -349,7 +329,13 @@ internal fun StoriesList(
                     onDismissWelcomeHint = onDismissWelcomeHint,
                     modifier = Modifier.zIndex(1f),
                     collapsePx = { headerCollapsePx },
-                    revealControls = !searchMode && peek.visible && listState.canScrollBackward,
+                    remainingPx = { headerHeight.height.intValue - headerCollapsePx },
+                    peek = peek,
+                    controlsScroll = Modifier.nestedScroll(peek).scrollable(
+                        state = listState,
+                        orientation = Orientation.Vertical,
+                        reverseDirection = true,
+                    ),
                 )
             },
             foreground = if (!searchMode) {
@@ -375,7 +361,7 @@ internal fun StoriesList(
                                 .background(MaterialTheme.colorScheme.pageBackground)
                             else Modifier,
                         )
-                        .nestedScroll(peekScroll)
+                        .then(if (searchMode) Modifier else Modifier.nestedScroll(peek))
                         .statusBarScrollToTop(
                             enabled = searchMode == controller.searching && !controller.isStoryPreviewShowing(),
                         ) { listState.animateScrollToItem(0) }

@@ -2,46 +2,48 @@ package com.simon.harmonichackernews.ui.stories
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.unit.Velocity
+import com.simon.harmonichackernews.ui.common.FeedPeekHeaderState
+import kotlinx.coroutines.test.runTest
 
 class StoriesHeaderCollapseTest {
     @Test
-    fun peekingControlsMoveMonotonicallyToTheirRestingPosition() {
-        for (lift in listOf(4f, 24f)) {
-            for (reveal in listOf(0f, .25f, .5f, .75f, 1f)) {
-                val height = 100f
-                var previous = storiesControlsOffsetPx(200, height, lift, reveal)
-                for (collapse in 199 downTo 0) {
-                    val offset = storiesControlsOffsetPx(collapse, height, lift, reveal)
-                    assertTrue(offset in previous..0f)
-                    previous = offset
-                }
-                assertEquals(0f, previous)
-            }
-            assertEquals(-lift, storiesControlsOffsetPx(200, 100f, lift, 1f))
-            assertEquals(-lift / 2, storiesControlsOffsetPx(50, 100f, lift, 1f))
-        }
+    fun peekFollowsConsumedDistanceAndDocksAtTheExpandedHeaderEdge() {
+        val peek = FeedPeekHeaderState().apply { compactHeightPx = 80f }
+        fun scroll(delta: Float) = peek.onPostScroll(Offset(0f, delta), Offset.Zero, NestedScrollSource.UserInput)
+
+        scroll(13f)
+        assertEquals(13f, peek.bottomPx(0f))
+        scroll(34f)
+        assertEquals(47f, peek.bottomPx(0f))
+        scroll(-11f)
+        assertEquals(36f, peek.bottomPx(0f))
+        scroll(200f)
+        assertEquals(80f, peek.bottomPx(79f))
+        assertEquals(80f, peek.bottomPx(80f))
+        assertEquals(81f, peek.bottomPx(81f))
+        peek.reset()
+        assertEquals(0f, peek.bottomPx(0f))
+        assertEquals(200f, peek.bottomPx(200f))
     }
 
     @Test
-    fun deliberateReverseScrollRevealsControlsUntilForwardScrollOrTop() {
-        val peek = FeedControlsReveal(24f)
-        peek.onScroll(30f, atTop = false, headerHidden = false)
-        assertFalse(peek.visible)
-        peek.onScroll(-8f, atTop = false, headerHidden = true)
-        peek.onScroll(15f, atTop = false, headerHidden = true)
-        assertFalse(peek.visible)
-        peek.onScroll(9f, atTop = false, headerHidden = true)
-        assertTrue(peek.visible)
-        peek.onScroll(-8f, atTop = false, headerHidden = true)
-        assertTrue(peek.visible)
-        peek.onScroll(-16f, atTop = false, headerHidden = true)
-        assertFalse(peek.visible)
-        peek.onScroll(30f, atTop = false, headerHidden = true)
-        peek.onScroll(1f, atTop = true, headerHidden = false)
-        assertFalse(peek.visible)
+    fun peekTracksFlingTravelAndIgnoresUnconsumedOrProgrammaticScroll() = runTest {
+        val peek = FeedPeekHeaderState().apply { compactHeightPx = 80f }
+        val distance = Offset(0f, 25f)
+        peek.onPostScroll(Offset.Zero, distance, NestedScrollSource.UserInput)
+        assertEquals(0f, peek.bottomPx(0f))
+
+        peek.onPreFling(Velocity(0f, 400f))
+        peek.onPostScroll(distance, Offset.Zero, NestedScrollSource.SideEffect)
+        peek.onPostFling(Velocity.Zero, Velocity.Zero)
+        assertEquals(25f, peek.bottomPx(0f))
+        peek.onPostScroll(distance, Offset.Zero, NestedScrollSource.SideEffect)
+        assertEquals(25f, peek.bottomPx(0f))
     }
+
     @Test
     fun firstItemTransitionKeepsCollapsingHeaderContinuously() {
         val itemHeights = listOf(180, 250)
