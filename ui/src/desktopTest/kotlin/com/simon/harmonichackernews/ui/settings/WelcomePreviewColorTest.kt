@@ -27,6 +27,10 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 class WelcomePreviewColorTest {
+    private data class SurfaceFrame(val fills: List<Color>, val actionRim: Color) {
+        val actionFill get() = fills.last()
+    }
+
     @Test
     fun presetChangesFadeSurfacesWithoutPassingThroughBlack() = SwingUtilities.invokeAndWait {
         val settings = AppSettingsRepository(InMemoryKeyValueStore(), emptyFlow()).snapshot()
@@ -55,15 +59,20 @@ class WelcomePreviewColorTest {
                 var time = 0L
                 fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
                 fun allNodes() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
-                fun sample(): List<Color> = scene.render(time.also { time += 16_666_667L }).use { image ->
+                fun sample(): SurfaceFrame = scene.render(time.also { time += 16_666_667L }).use { image ->
                     val pixels = image.toComposeImageBitmap().toPixelMap()
-                    listOf("welcome-story-preview", "welcome-comment-preview", "welcome-action").map { tag ->
-                        val bounds = allNodes().single {
+                    val surfaceBounds = listOf("welcome-story-preview", "welcome-comment-preview", "welcome-action").map { tag ->
+                        allNodes().single {
                             it.config.getOrNull(SemanticsProperties.TestTag) == tag
                         }.boundsInRoot
+                    }
+                    val fills = surfaceBounds.map { bounds ->
                         // Inside the surface, in the empty gutter to the left of the text.
                         pixels[(bounds.left + 20).toInt(), bounds.center.y.toInt()]
                     }
+                    val action = surfaceBounds.last()
+                    // Glass can match the frosted fill in dark mode. Its finish changes at the rim.
+                    SurfaceFrame(fills, pixels[action.center.x.toInt(), action.top.toInt()])
                 }
                 fun choose(label: String) {
                     val center = allNodes().single {
@@ -81,38 +90,38 @@ class WelcomePreviewColorTest {
                 val incoming = List(20) { sample() }
                 fun buttonDistance(a: Color, b: Color) =
                     kotlin.math.abs(a.red - b.red) + kotlin.math.abs(a.green - b.green) + kotlin.math.abs(a.blue - b.blue)
-                fun assertButtonTransition(from: Color, frames: List<List<Color>>, to: Color) {
+                fun assertButtonTransition(from: Color, frames: List<Color>, to: Color) {
                     val change = buttonDistance(from, to)
                     assertTrue(change > .05f, "Preset must change the action surface (dark=$dark)")
                     assertTrue(frames.any {
-                        buttonDistance(it.last(), from) > change * .2f && buttonDistance(it.last(), to) > change * .2f
+                        buttonDistance(it, from) > change * .2f && buttonDistance(it, to) > change * .2f
                     }, "The action surface must have intermediate frames (dark=$dark)")
                 }
-                assertButtonTransition(expressive.last(), outgoing, simple.last())
-                assertButtonTransition(simple.last(), incoming, expressive.last())
+                assertButtonTransition(expressive.actionFill, outgoing.map(SurfaceFrame::actionFill), simple.actionFill)
+                assertButtonTransition(simple.actionFill, incoming.map(SurfaceFrame::actionFill), expressive.actionFill)
                 choose("Glass")
                 val toGlass = List(36) { sample() }
-                val glass = toGlass.last().last()
+                val glass = toGlass.last()
                 choose("Expressive")
                 val toExpressive = List(36) { sample() }
-                for ((start, frames) in listOf(expressive.last() to toGlass, glass to toExpressive)) {
-                    val end = frames.last().last()
-                    assertButtonTransition(start, frames, end)
+                for ((start, frames) in listOf(expressive to toGlass, glass to toExpressive)) {
+                    val end = frames.last()
+                    assertButtonTransition(start.actionRim, frames.map(SurfaceFrame::actionRim), end.actionRim)
                     for (frame in frames) {
-                        val color = frame.last()
+                        val color = frame.actionFill
                         for (channel in listOf(Color::red, Color::green, Color::blue)) {
-                            val low = minOf(channel(start), channel(end)) - .012f
-                            val high = maxOf(channel(start), channel(end)) + .012f
+                            val low = minOf(channel(start.actionFill), channel(end.actionFill)) - .012f
+                            val high = maxOf(channel(start.actionFill), channel(end.actionFill)) + .012f
                             assertTrue(channel(color) in low..high, "Glass finish flashed outside its endpoints (dark=$dark)")
                         }
                     }
                 }
                 for ((frameIndex, frame) in (outgoing + incoming).withIndex()) {
-                    for (row in frame.indices) {
+                    for (row in frame.fills.indices) {
                         fun channels(color: Color) = listOf(color.red, color.green, color.blue)
-                        val from = channels(expressive[row])
-                        val to = channels(simple[row])
-                        for ((channel, value) in channels(frame[row]).withIndex()) {
+                        val from = channels(expressive.fills[row])
+                        val to = channels(simple.fills[row])
+                        for ((channel, value) in channels(frame.fills[row]).withIndex()) {
                             assertTrue(value >= minOf(from[channel], to[channel]) - .04f,
                                 "Surface must not darken below either endpoint (dark=$dark, row=$row, frame=$frameIndex, channel=$channel, value=$value, endpoints=${from[channel]}, ${to[channel]})")
                         }
