@@ -26,10 +26,13 @@ class StoredSettingsMutator(
         store.update { writePostBackgroundStyle(style) }
     }
 
-    private fun KeyValueStore.Editor.writePostBackgroundStyle(style: PostBackgroundStyle) {
+    private fun KeyValueStore.Editor.writePostBackgroundStyle(
+        style: PostBackgroundStyle,
+        enableTint: Boolean = style == PostBackgroundStyle.Gradient,
+    ) {
         putBoolean(UserPreferenceKeys.GRADIENT_POSTS, style == PostBackgroundStyle.Gradient)
         putBoolean(UserPreferenceKeys.REPEAT_STORY_IMAGE, style == PostBackgroundStyle.RepeatImage)
-        if (style == PostBackgroundStyle.Gradient) {
+        if (enableTint) {
             putBoolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, true)
             ensureTintedCardStyle()
         }
@@ -49,16 +52,21 @@ class StoredSettingsMutator(
         val tint = when (style) {
             PostBackgroundStyle.Gradient -> CommentsHeaderTint.GRADIENT
             PostBackgroundStyle.RepeatImage -> CommentsHeaderTint.REPEAT_IMAGE
-            PostBackgroundStyle.Solid -> CommentsHeaderTint.IMAGE
+            // Off and Theme already produce solid backgrounds. Keep the user's tint source.
+            PostBackgroundStyle.Solid -> storedHeaderTint().takeIf { it.backgroundStyle == PostBackgroundStyle.Solid }
+                ?: CommentsHeaderTint.IMAGE
         }
-        // Off and Theme already produce solid backgrounds. Preserve their source on a repeated selection.
-        if (style != PostBackgroundStyle.Solid || storedHeaderBackgroundStyle() != PostBackgroundStyle.Solid) {
-            writeHeaderTint(tint)
-        }
+        writeHeaderTint(tint)
     }
 
-    private fun storedHeaderBackgroundStyle() =
-        CommentsHeaderTint.fromStored(store.getString(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE)).backgroundStyle
+    private fun storedHeaderTint(): CommentsHeaderTint {
+        val legacyEnabled = store.getBoolean(UserPreferenceKeys.COMMENTS_HEADER_TINT, true) &&
+            store.getBoolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, true)
+        return CommentsHeaderTint.fromStored(
+            store.getString(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE),
+            if (legacyEnabled) CommentsHeaderTint.IMAGE else CommentsHeaderTint.OFF,
+        )
+    }
 
     fun setStoryString(preference: StoryStringPreference, value: String) {
         when (preference) {
@@ -360,9 +368,10 @@ class StoredSettingsMutator(
         writeSurfaceEffectMode(value)
         val background = when (value) {
             SurfaceEffectMode.Solid -> PostBackgroundStyle.Solid
-            SurfaceEffectMode.Frosted, SurfaceEffectMode.Glass -> PostBackgroundStyle.Gradient
+            SurfaceEffectMode.Frosted -> PostBackgroundStyle.Gradient
+            SurfaceEffectMode.Glass -> PostBackgroundStyle.RepeatImage
         }
-        writePostBackgroundStyle(background)
+        writePostBackgroundStyle(background, enableTint = value != SurfaceEffectMode.Solid)
         writeHeaderBackgroundStyle(background)
     }
 
@@ -393,7 +402,8 @@ class StoredSettingsMutator(
     private fun KeyValueStore.Editor.clearBackgroundStyles() {
         remove(UserPreferenceKeys.GRADIENT_POSTS)
         remove(UserPreferenceKeys.REPEAT_STORY_IMAGE)
-        if (storedHeaderBackgroundStyle() != PostBackgroundStyle.Solid) {
+        val tint = storedHeaderTint()
+        if (tint != CommentsHeaderTint.OFF && tint != CommentsHeaderTint.THEME) {
             remove(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE)
             remove(UserPreferenceKeys.COMMENTS_HEADER_TINT)
         }
@@ -417,9 +427,9 @@ class StoredSettingsMutator(
     fun applyWelcomePreset(preset: WelcomePreset) {
         store.update {
             writeSurfaceEffectMode(preset.surfaceMode)
-            writePostBackgroundStyle(if (preset == WelcomePreset.Glass) PostBackgroundStyle.Gradient else PostBackgroundStyle.Solid)
+            writePostBackgroundStyle(preset.postBackgroundStyle)
             if (preset == WelcomePreset.Glass) {
-                writeHeaderBackgroundStyle(PostBackgroundStyle.Gradient)
+                writeHeaderBackgroundStyle(preset.postBackgroundStyle)
                 GlassSurface.entries.forEach { remove(it.presetKey) }
             }
             putString(UserPreferenceKeys.STORY_DISPLAY_STYLE, preset.displayStyle.storedValue)

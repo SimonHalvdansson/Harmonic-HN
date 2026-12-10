@@ -361,7 +361,7 @@ fun HeaderDisplaySettingsRoute(
                         },
                         options = CommentsHeaderTint.entries.map { it to it.label },
                         selected = displaySettings.headerTint,
-                        disabledOptions = if (displaySettings.glassHeader && displaySettings.showHeaderPreviewImage) emptySet() else setOf(CommentsHeaderTint.REPEAT_IMAGE),
+                        disabledOptions = if (displaySettings.showHeaderPreviewImage) emptySet() else setOf(CommentsHeaderTint.REPEAT_IMAGE),
                         enabled = !state.pureBlackDarkMode,
                         onSelected = repository::setCommentsHeaderTint,
                     )

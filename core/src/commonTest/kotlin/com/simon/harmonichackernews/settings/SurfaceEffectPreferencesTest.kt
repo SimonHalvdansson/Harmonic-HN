@@ -51,12 +51,33 @@ class SurfaceEffectPreferencesTest {
             }
             assertEquals(mode == SurfaceEffectMode.Glass, settings.story.glassPosts)
             assertEquals(mode == SurfaceEffectMode.Glass, settings.comments.glassHeader)
-            val background = if (mode == SurfaceEffectMode.Solid) PostBackgroundStyle.Solid else PostBackgroundStyle.Gradient
+            val background = when (mode) {
+                SurfaceEffectMode.Solid -> PostBackgroundStyle.Solid
+                SurfaceEffectMode.Frosted -> PostBackgroundStyle.Gradient
+                SurfaceEffectMode.Glass -> PostBackgroundStyle.RepeatImage
+            }
             assertEquals(background, settings.story.backgroundStyle)
             assertEquals(background, settings.comments.headerTint.backgroundStyle)
             assertEquals(mode != SurfaceEffectMode.Solid, settings.story.tintCardsFromImages)
             assertEquals(if (mode == SurfaceEffectMode.Solid) DisplayStyle.FLAT else DisplayStyle.STANDARD, settings.story.displayStyle)
         }
+    }
+
+    @Test fun glassHostDefaultsToBlurredBackgroundsAndHonorsExplicitChoices() {
+        fun assertBackgrounds(settings: AppSettings, expected: PostBackgroundStyle) {
+            assertEquals(expected, settings.story.backgroundStyle)
+            assertEquals(expected, settings.comments.headerTint.backgroundStyle)
+        }
+        assertBackgrounds(repository.snapshot(), PostBackgroundStyle.RepeatImage)
+        val restored = InMemoryKeyValueStore()
+        SettingsTransfer(restored, InMemoryKeyValueStore()).import(SettingsTransfer(store, InMemoryKeyValueStore()).export())
+        val restoredSettings = AppSettingsRepository(restored, emptyFlow(), defaultSurfaceEffectMode = SurfaceEffectMode.Glass)
+        assertBackgrounds(restoredSettings.snapshot(), PostBackgroundStyle.RepeatImage)
+        repository.setPostBackgroundStyle(PostBackgroundStyle.Solid)
+        repository.setHeaderBackgroundStyle(PostBackgroundStyle.Solid)
+        assertBackgrounds(repository.snapshot(), PostBackgroundStyle.Solid)
+        repository.resetSurfaceEffects()
+        assertBackgrounds(repository.snapshot(), PostBackgroundStyle.RepeatImage)
     }
 
     @Test fun resetRestoresTheHostMaterialAndEveryPresetAfterManualOverrides() {
@@ -96,8 +117,8 @@ class SurfaceEffectPreferencesTest {
             repository.setGlassPreset(surface, GlassPreset.Ripple)
             repository.setGlassEnabled(surface, false)
         }
-        repository.setPostBackgroundStyle(PostBackgroundStyle.RepeatImage)
-        repository.setHeaderBackgroundStyle(PostBackgroundStyle.RepeatImage)
+        repository.setPostBackgroundStyle(PostBackgroundStyle.Gradient)
+        repository.setHeaderBackgroundStyle(PostBackgroundStyle.Solid)
         repository.setPostBlurRadius(8)
         repository.setHeaderBlurRadius(40)
 
@@ -125,6 +146,7 @@ class SurfaceEffectPreferencesTest {
     }
 
     @Test fun backgroundChoicesAreExclusivePerSurfaceAndSurviveBackup() {
+        repository.setSurfaceEffectMode(SurfaceEffectMode.Solid)
         repository.setStoryBoolean(StoryBooleanPreference.TINT_CARD_USING_PREVIEW, false)
         repository.setStoryString(StoryStringPreference.DISPLAY_STYLE, DisplayStyle.FLAT.storedValue)
         store.putBoolean(UserPreferenceKeys.GRADIENT_POSTS, true)
@@ -145,14 +167,14 @@ class SurfaceEffectPreferencesTest {
                 assertEquals(DisplayStyle.STANDARD, settings.story.displayStyle)
             }
         }
-        assertEquals(PostBackgroundStyle.Solid, PostBackgroundStyle.RepeatImage.effective(glass = false))
-        assertEquals(PostBackgroundStyle.Gradient, PostBackgroundStyle.Gradient.effective(glass = false))
+        assertEquals(PostBackgroundStyle.RepeatImage, PostBackgroundStyle.RepeatImage.effective(previewImage = true, tint = false))
+        assertEquals(PostBackgroundStyle.Solid, PostBackgroundStyle.RepeatImage.effective(previewImage = false))
         for (reset in listOf({ repository.resetSurfaceEffects() }, { repository.clearPaletteTint() })) {
             repository.setPostBackgroundStyle(PostBackgroundStyle.Gradient)
             repository.setHeaderBackgroundStyle(PostBackgroundStyle.RepeatImage)
             reset()
-            assertEquals(PostBackgroundStyle.Solid, repository.snapshot().story.backgroundStyle)
-            assertEquals(CommentsHeaderTint.IMAGE, repository.snapshot().comments.headerTint)
+            assertEquals(PostBackgroundStyle.RepeatImage, repository.snapshot().story.backgroundStyle)
+            assertEquals(CommentsHeaderTint.REPEAT_IMAGE, repository.snapshot().comments.headerTint)
             for (tint in listOf(CommentsHeaderTint.THEME, CommentsHeaderTint.OFF)) {
                 repository.setCommentsHeaderTint(tint)
                 repository.setHeaderBackgroundStyle(PostBackgroundStyle.Solid)

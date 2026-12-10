@@ -122,7 +122,7 @@ data class CommentDisplaySettings(
             headerLayout = if (preferences.minimalisticHeader) CommentsHeaderLayout.BALANCED else preferences.headerLayout,
             headerEdge = preferences.headerEdge,
             headerMetaInfo = if (preferences.minimalisticHeader) CommentsHeaderMetaInfo.SMALL else preferences.headerMetaInfo,
-            headerTint = preferences.headerTint.effective(preferences.glassHeader, preferences.displaysHeaderPreviewImage),
+            headerTint = preferences.headerTint.effective(preferences.displaysHeaderPreviewImage),
             showUpButton = preferences.showUpButton,
             peekStoryHeader = preferences.peekStoryHeader,
             paletteTintMode = PaletteTintPreferences.normalizeConfigKey(

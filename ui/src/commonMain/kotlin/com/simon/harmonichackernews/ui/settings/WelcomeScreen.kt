@@ -1,7 +1,5 @@
 package com.simon.harmonichackernews.ui.settings
 
-import com.simon.harmonichackernews.settings.PostBackgroundStyle
-
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.updateTransition
@@ -442,7 +440,7 @@ private fun WelcomeStoryPreview(
         font = preset.font,
         previewImageMode = preset.previewMode,
         glassPosts = preset == WelcomePreset.Glass,
-        backgroundStyle = if (preset == WelcomePreset.Glass) PostBackgroundStyle.Gradient else PostBackgroundStyle.Solid,
+        backgroundStyle = preset.postBackgroundStyle,
     ).forPureBlackDarkMode(LocalHazePreferences.current?.pureBlackDarkMode == true)
     StoryRow(
         model = model,

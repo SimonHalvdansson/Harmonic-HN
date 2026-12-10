@@ -196,7 +196,7 @@ fun StoriesSettingsScreen(
             }
             row {
                 BackgroundStyleSetting(
-                    "Background", state.backgroundStyle, state.glassPosts, state.pureBlackDarkMode,
+                    "Background", state.backgroundStyle, state.pureBlackDarkMode,
                     onBackgroundStyleChanged, tint = state.tint, previewImage = state.previewImageMode != StoryPreviewMode.OFF,
                 )
             }

@@ -217,7 +217,7 @@ class StoredUserSettings(
                 glassPosts = boolean(UserPreferenceKeys.GLASS_POSTS, false),
                 backgroundStyle = PostBackgroundStyle.fromStored(
                     boolean(UserPreferenceKeys.GRADIENT_POSTS, false),
-                    boolean(UserPreferenceKeys.REPEAT_STORY_IMAGE, false),
+                    boolean(UserPreferenceKeys.REPEAT_STORY_IMAGE, surfaceEffectMode() == SurfaceEffectMode.Glass),
                 ),
                 tintCardsFromImages =
                     boolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, true),
@@ -255,7 +255,12 @@ class StoredUserSettings(
                 boolean(UserPreferenceKeys.COMMENTS_HEADER_PREVIEW_IMAGE, true)
             val headerTintEnabled = boolean(UserPreferenceKeys.COMMENTS_HEADER_TINT, true)
             val headerTint = CommentsHeaderTint.fromStored(
-                store.getString(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE), headerTintEnabled && tintCard,
+                store.getString(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE),
+                when {
+                    !headerTintEnabled || !tintCard -> CommentsHeaderTint.OFF
+                    surfaceEffectMode() == SurfaceEffectMode.Glass -> CommentsHeaderTint.REPEAT_IMAGE
+                    else -> CommentsHeaderTint.IMAGE
+                },
             )
             return CommentPreferences(
                 collapseParent = boolean(UserPreferenceKeys.COLLAPSE_PARENT, false),
@@ -453,10 +458,7 @@ class StoredUserSettings(
                 landscapeSplitRatio = SplitRatioPreferences.sanitize(
                     store.getFloat(UserPreferenceKeys.SPLIT_RATIO_LANDSCAPE, Float.NaN),
                 ),
-                surfaceEffectMode = SurfaceEffectMode.fromStored(
-                    store.getString(SurfaceEffectMode.STORAGE_KEY),
-                    defaultSurfaceEffectMode,
-                ),
+                surfaceEffectMode = surfaceEffectMode(),
                 glass = GlassPreferences(
                     enabled = GlassSurface.entries.filter { store.contains(it.enabledKey) }
                         .associateWith { store.getBoolean(it.enabledKey, false) },
@@ -487,6 +489,9 @@ class StoredUserSettings(
             StoryCachePreferences.sanitizeCount(count),
         )
     }
+
+    private fun surfaceEffectMode() =
+        SurfaceEffectMode.fromStored(store.getString(SurfaceEffectMode.STORAGE_KEY), defaultSurfaceEffectMode)
 
     private fun paletteTintConfigKey(): String = PaletteTintPreferences.configKey(
         string(UserPreferenceKeys.PALETTE_TINT_MODE, PaletteTintPreferences.DEFAULT),

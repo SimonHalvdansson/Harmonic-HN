@@ -9,7 +9,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class CommentsHeaderPreferencesTest {
-    @Test fun blurredHeaderRequiresAVisiblePreviewAndGlassIncludingRestoredPreferences() {
+    @Test fun restoredBlurredHeaderRequiresAVisiblePreviewWithEitherMaterial() {
         val store = InMemoryKeyValueStore()
         store.putString(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE, "repeat_image")
         val repository = AppSettingsRepository(store, emptyFlow())
@@ -24,7 +24,7 @@ class CommentsHeaderPreferencesTest {
         assertEquals(CommentsHeaderTint.IMAGE, tint())
         repository.setCommentBoolean(CommentBooleanPreference.HEADER_MINIMALISTIC, false)
         repository.setGlassEnabled(GlassSurface.Header, false)
-        assertEquals(CommentsHeaderTint.IMAGE, tint())
+        assertEquals(CommentsHeaderTint.REPEAT_IMAGE, tint())
     }
 
     @Test fun headerSummaryIsOptInAndSurvivesBackupWithThePreviewImageOff() {

@@ -24,8 +24,8 @@ enum class CommentsHeaderTint(val storedValue: String, val label: String) {
     OFF("off", "Off"), THEME("theme", "Theme"), IMAGE("image", "Image"), GRADIENT("gradient", "Gradient"),
     REPEAT_IMAGE("repeat_image", "Blurred image");
 
-    fun effective(glass: Boolean, previewImage: Boolean): CommentsHeaderTint =
-        if (this == REPEAT_IMAGE && (!glass || !previewImage)) IMAGE else this
+    fun effective(previewImage: Boolean): CommentsHeaderTint =
+        if (this == REPEAT_IMAGE && !previewImage) IMAGE else this
 
     val backgroundStyle: PostBackgroundStyle get() = when (this) {
         GRADIENT -> PostBackgroundStyle.Gradient
@@ -34,9 +34,8 @@ enum class CommentsHeaderTint(val storedValue: String, val label: String) {
     }
 
     companion object {
-        fun fromStored(value: String?, legacyEnabled: Boolean = true) =
-            entries.firstOrNull { it.storedValue == value }
-                ?: if (legacyEnabled) IMAGE else OFF
+        fun fromStored(value: String?, fallback: CommentsHeaderTint = IMAGE) =
+            entries.firstOrNull { it.storedValue == value } ?: fallback
     }
 }
 

@@ -104,8 +104,9 @@ class SettingsTransfer(private val store: KeyValueStore, private val scheduleSto
         if (source === store) {
             // Resolve read-through theme migration so backups do not depend on legacy key names.
             val settings = StoredUserSettings(store, kotlinx.coroutines.flow.emptyFlow())
-            if (!source.contains(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE)) {
-                put(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE, settings.comments.headerTint.storedValue)
+            // Preserve legacy opt-outs while allowing an unset background to follow the base effect.
+            if (!source.contains(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE) && settings.comments.headerTint == CommentsHeaderTint.OFF) {
+                put(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE, CommentsHeaderTint.OFF.storedValue)
             }
             if (!source.contains(UserPreferenceKeys.COMMENTS_HEADER_META_INFO)) {
                 put(UserPreferenceKeys.COMMENTS_HEADER_META_INFO, settings.comments.headerMetaInfo.storedValue)

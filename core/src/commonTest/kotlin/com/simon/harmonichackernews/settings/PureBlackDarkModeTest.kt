@@ -44,6 +44,7 @@ class PureBlackDarkModeTest {
             putString(UserPreferenceKeys.STORY_DISPLAY_STYLE, DisplayStyle.RAISED.storedValue)
             putString(UserPreferenceKeys.COMMENT_DISPLAY_STYLE, DisplayStyle.OUTLINED.storedValue)
             putBoolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, true)
+            putBoolean(UserPreferenceKeys.REPEAT_STORY_IMAGE, true)
         }
         val stored = StoredUserSettings(store, store.changes)
         val beforeStory = stored.story
@@ -55,6 +56,7 @@ class PureBlackDarkModeTest {
         selection = selection.copy(pureBlackDarkMode = true)
         assertEquals(DisplayStyle.FLAT, effective.story.displayStyle)
         assertFalse(effective.story.tintCardsFromImages)
+        assertEquals(PostBackgroundStyle.Solid, effective.story.backgroundStyle)
         assertEquals(DisplayStyle.FLAT, effective.comments.displayStyle)
         assertFalse(effective.comments.headerTintEnabled)
         assertFalse(effective.comments.tintHeader)

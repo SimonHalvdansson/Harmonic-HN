@@ -12,7 +12,12 @@ class ThemeUserSettings(
 }
 
 fun StoryPreferences.forPureBlackDarkMode(active: Boolean): StoryPreferences =
-    if (active) copy(displayStyle = DisplayStyle.FLAT, tintCardsFromImages = false, glassPosts = false) else this
+    if (active) copy(
+        displayStyle = DisplayStyle.FLAT,
+        tintCardsFromImages = false,
+        glassPosts = false,
+        backgroundStyle = PostBackgroundStyle.Solid,
+    ) else this
 
 fun CommentPreferences.forPureBlackDarkMode(active: Boolean): CommentPreferences =
     if (active) copy(

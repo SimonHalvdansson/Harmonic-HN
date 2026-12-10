@@ -22,13 +22,13 @@ class BlurredPostBackgroundTest {
     fun darkArtworkLeavesEnoughContrastForLightThemeText() = SwingUtilities.invokeAndWait {
         val tint = Color(0xFF999999)
         val text = Color(0xFF1D1B20)
-        for (header in listOf(false, true)) {
+        for (glass in listOf(false, true)) for (header in listOf(false, true)) {
             val scene = ImageComposeScene(192, 192, Density(1f)) {
                 PostSurfaceBackground(
                     modifier = Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(12.dp),
                     background = { tint },
-                    glass = true,
+                    glass = glass,
                     style = PostBackgroundStyle.RepeatImage,
                     imageUrl = null,
                     bundledImage = ColorPainter(Color.Black),
@@ -44,8 +44,8 @@ class BlurredPostBackgroundTest {
                 scene.render().use { image ->
                     val background = image.toComposeImageBitmap().toPixelMap()[96, 96]
                     val contrast = (background.luminance() + 0.05f) / (text.luminance() + 0.05f)
-                    assertTrue(contrast >= 4.5f, "Contrast was $contrast for header=$header")
-                    assertTrue(background.luminance() < tint.luminance(), "Artwork should still be visible")
+                    assertTrue(contrast >= 4.5f, "Contrast was $contrast for glass=$glass, header=$header")
+                    assertTrue(background.luminance() < tint.luminance(), "Artwork should be visible for glass=$glass, header=$header")
                 }
             } finally {
                 scene.close()

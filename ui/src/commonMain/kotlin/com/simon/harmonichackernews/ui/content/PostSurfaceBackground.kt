@@ -1,6 +1,5 @@
 package com.simon.harmonichackernews.ui.content
 
-import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.settings.PostBackgroundStyle
 
 import androidx.compose.animation.Crossfade
@@ -97,6 +96,7 @@ private fun rememberSurfacePainter(url: String?): Painter? {
 internal fun StoryRowSurfaceBackground(
     model: StoryRowModel,
     style: StoryRowStyle,
+    backgroundStyle: PostBackgroundStyle,
     previewAvailable: Boolean,
     baseColorArgb: Int,
     background: () -> Color,
@@ -111,7 +111,7 @@ internal fun StoryRowSurfaceBackground(
             ?: model.previewImageFallback?.let { painterResource(it) }
     } else if (!model.tintFaviconFallback) painterResource(model.faviconFallback) else null
     PostSurfaceBackground(
-        modifier, shape, background, style.glassPosts, style.backgroundStyle.effective(style.glassPosts, style.tintCard, style.previewImageMode != StoryPreviewMode.OFF),
+        modifier, shape, background, style.glassPosts, backgroundStyle,
         url, bundled, baseColorArgb, style.paletteTintConfigKey, pageBackground,
         hasStoryImage = previewAvailable,
         tintOpacity = { if (style.dimClickedBackground) dimAlpha else 1f },
@@ -164,7 +164,7 @@ internal fun PostSurfaceBackground(
     val glassPreferences = LocalHazePreferences.current?.glass
     val blurRadius = (if (header) glassPreferences?.headerBlurRadius else glassPreferences?.postBlurRadius)
         ?: GlassPreferences.DEFAULT_BLUR_RADIUS
-    val repeatRequested = glass && style == PostBackgroundStyle.RepeatImage
+    val repeatRequested = style == PostBackgroundStyle.RepeatImage
     val repeatImage = repeatRequested && hasStoryImage
     val gradient = style == PostBackgroundStyle.Gradient || (repeatRequested && !hasStoryImage)
     val cachedPalette = remember(imageUrl) { imageUrl?.let { surfacePalettes[it] } }

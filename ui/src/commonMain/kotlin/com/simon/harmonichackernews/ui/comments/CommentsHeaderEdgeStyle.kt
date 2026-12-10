@@ -102,7 +102,6 @@ internal fun PostHeaderSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(modifier) {
-        val style = settings.headerTint.backgroundStyle.effective(settings.glassHeader, previewImage = settings.showHeaderPreviewImage)
         if (LocalAnimatePostBackground.current || settings.hasArtworkHeader ||
             (LocalPostHeaderArtwork.current?.toolbarHeightPx ?: 0) > 0
         ) {
@@ -113,7 +112,7 @@ internal fun PostHeaderSurface(
                 shape = RoundedCornerShape(bottomStart = edge.bottomRadius, bottomEnd = edge.bottomRadius),
                 background = background,
                 glass = settings.glassHeader,
-                style = style,
+                style = settings.headerTint.backgroundStyle.effective(settings.showHeaderPreviewImage),
                 imageUrl = surfaceImageUrl,
                 bundledImage = bundledImage,
                 baseColorArgb = tintBaseColor,

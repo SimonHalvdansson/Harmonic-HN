@@ -14,8 +14,8 @@ enum class SurfaceEffectMode(val storedValue: String) {
 enum class PostBackgroundStyle(val label: String) {
     Solid("Solid"), Gradient("Gradient"), RepeatImage("Blurred image");
 
-    fun effective(glass: Boolean, tint: Boolean = true, previewImage: Boolean = true): PostBackgroundStyle = when {
-        this == RepeatImage && (!glass || !previewImage) -> Solid
+    fun effective(previewImage: Boolean, tint: Boolean = true): PostBackgroundStyle = when {
+        this == RepeatImage && !previewImage -> Solid
         this == Gradient && !tint -> Solid
         else -> this
     }

@@ -42,7 +42,7 @@ internal fun BackgroundStyleSettings(
     val headerPreviewImage = settings.comments.displaysHeaderPreviewImage
     SettingsCategory("Backgrounds") {
         BackgroundStyleSetting(
-            "Post background", settings.story.backgroundStyle, settings.story.glassPosts,
+            "Post background", settings.story.backgroundStyle,
             settings.pureBlackDarkMode, onPostSelected, tint = settings.story.tintCardsFromImages,
             previewImage = postPreviewImage,
         )
@@ -50,14 +50,14 @@ internal fun BackgroundStyleSettings(
             BlurRadiusSetting(
                 title = "Post blur radius",
                 radius = settings.appearance.glass.postBlurRadius,
-                visible = !settings.pureBlackDarkMode && settings.story.glassPosts && postPreviewImage &&
+                visible = !settings.pureBlackDarkMode && postPreviewImage &&
                     settings.story.backgroundStyle == PostBackgroundStyle.RepeatImage,
                 onRadiusChanged = onPostBlurRadiusChanged,
             )
         }
         SettingsDivider()
         BackgroundStyleSetting(
-            "Header background", settings.comments.headerTint.backgroundStyle, settings.comments.glassHeader,
+            "Header background", settings.comments.headerTint.backgroundStyle,
             settings.pureBlackDarkMode, onHeaderSelected,
             previewImage = headerPreviewImage,
         )
@@ -65,7 +65,7 @@ internal fun BackgroundStyleSettings(
             BlurRadiusSetting(
                 title = "Header blur radius",
                 radius = settings.appearance.glass.headerBlurRadius,
-                visible = !settings.pureBlackDarkMode && settings.comments.glassHeader && headerPreviewImage &&
+                visible = !settings.pureBlackDarkMode && headerPreviewImage &&
                     settings.comments.headerTint.backgroundStyle == PostBackgroundStyle.RepeatImage,
                 onRadiusChanged = onHeaderBlurRadiusChanged,
             )
@@ -100,7 +100,6 @@ private fun BlurRadiusSetting(title: String, radius: Int, visible: Boolean, onRa
 internal fun BackgroundStyleSetting(
     title: String,
     style: PostBackgroundStyle,
-    glass: Boolean,
     pureBlack: Boolean,
     onSelected: (PostBackgroundStyle) -> Unit,
     tint: Boolean = true,
@@ -111,12 +110,11 @@ internal fun BackgroundStyleSetting(
         summary = when {
             pureBlack -> "Solid in pure black mode"
             !previewImage -> "Blurred image requires a preview image"
-            !glass -> "Blurred image requires glass"
             else -> null
         },
         options = PostBackgroundStyle.entries.map { it to it.label },
-        selected = if (pureBlack) PostBackgroundStyle.Solid else style.effective(glass, tint, previewImage),
-        disabledOptions = if (glass && previewImage) emptySet() else setOf(PostBackgroundStyle.RepeatImage),
+        selected = if (pureBlack) PostBackgroundStyle.Solid else style.effective(previewImage, tint),
+        disabledOptions = if (previewImage) emptySet() else setOf(PostBackgroundStyle.RepeatImage),
         optionWeights = mapOf(PostBackgroundStyle.RepeatImage to 1.2f),
         enabled = !pureBlack,
         onSelected = onSelected,

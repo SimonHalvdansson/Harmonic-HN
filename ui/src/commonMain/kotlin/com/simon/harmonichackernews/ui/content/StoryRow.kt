@@ -675,7 +675,8 @@ private fun StoryCardSurface(
     dimAlpha: Float,
     content: @Composable () -> Unit,
 ) {
-    val painted = style.glassPosts || (style.tintCard && style.backgroundStyle == PostBackgroundStyle.Gradient)
+    val backgroundStyle = style.backgroundStyle.effective(style.previewImageMode != StoryPreviewMode.OFF, style.tintCard)
+    val painted = style.glassPosts || backgroundStyle != PostBackgroundStyle.Solid
     // Capture just the painted card. Sampling the scrolling list would include the tags themselves.
     val badgeBackdrop = if (painted && hasBadgesOnCard &&
         LocalHazePreferences.current?.modeFor(GlassSurface.Buttons) == SurfaceEffectMode.Glass
@@ -683,7 +684,7 @@ private fun StoryCardSurface(
     Box(modifier) {
         if (painted || LocalAnimatePostBackground.current) {
             StoryRowSurfaceBackground(
-                model, style, previewAvailable, baseColorArgb, background,
+                model, style, backgroundStyle, previewAvailable, baseColorArgb, background,
                 pageBackground, dimAlpha, StoryCardShape, Modifier.matchParentSize().sharedHazeSource(badgeBackdrop),
             )
         }

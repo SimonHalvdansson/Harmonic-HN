@@ -41,7 +41,7 @@ import com.simon.harmonichackernews.settings.PostBackgroundStyle
 import com.simon.harmonichackernews.ui.theme.pageBackground
 
 internal val CommentDisplaySettings.hasArtworkHeader: Boolean
-    get() = glassHeader || headerTint.backgroundStyle == PostBackgroundStyle.Gradient
+    get() = glassHeader || headerTint.backgroundStyle.effective(showHeaderPreviewImage) != PostBackgroundStyle.Solid
 
 internal class PostHeaderArtwork {
     class Source(val layer: GraphicsLayer, val opacity: () -> Float)
