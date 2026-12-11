@@ -895,6 +895,7 @@ class PostHeaderPreviewTest {
             AppSettingsRepository(InMemoryKeyValueStore(), emptyFlow()).snapshot().comments,
             false, false, false, false,
         ).copy(headerEdge = CommentsHeaderEdge.FADE, headerTint = CommentsHeaderTint.THEME)
+        val tint = mutableStateOf(CommentsHeaderTint.THEME)
         val listState = LazyListState()
         var previewBounds = Rect.Zero
         val scene = ImageComposeScene(600, 900, Density(1f)) {
@@ -904,7 +905,9 @@ class PostHeaderPreviewTest {
                     pinnedContentBackground = Color.Transparent,
                     pinnedContent = {
                         Box(Modifier.onGloballyPositioned { previewBounds = it.boundsInRoot() }) {
-                            HeaderDisplayPreview(settings, true, {}, HeaderPreviewSample.LINK_WITHOUT_IMAGE)
+                            val sample = if (tint.value == CommentsHeaderTint.REPEAT_IMAGE) HeaderPreviewSample.LINK_WITH_IMAGE
+                                else HeaderPreviewSample.LINK_WITHOUT_IMAGE
+                            HeaderDisplayPreview(settings.copy(headerTint = tint.value), true, {}, sample)
                         }
                     },
                 ) {
@@ -917,17 +920,26 @@ class PostHeaderPreviewTest {
             fun settle() = repeat(60) { scene.render(time.also { time += 16_666_667L }).close() }
             settle()
             listState.dispatchRawDelta(100f)
-            settle()
-            scene.render(time).use { image ->
-                val pixels = image.toComposeImageBitmap().toPixelMap()
-                val bottom = previewBounds.bottom.toInt()
-                val top = pixels[300, bottom - 32]
-                val middle = pixels[300, bottom - 16]
-                val end = pixels[300, bottom - 1]
-                assertTrue(top.green > middle.green && middle.green > end.green,
-                    "The underlying magenta row must become progressively visible through the fade")
-                assertTrue(end.green < 0.05f && end.red > 0.95f && end.blue > 0.95f,
-                    "The fade must end in transparency, without an opaque page-colored strip")
+            for (source in listOf(CommentsHeaderTint.THEME, CommentsHeaderTint.REPEAT_IMAGE)) {
+                tint.value = source
+                settle()
+                scene.render(time).use { image ->
+                    val pixels = image.toComposeImageBitmap().toPixelMap()
+                    val bottom = previewBounds.bottom.toInt()
+                    val top = pixels[300, bottom - 32]
+                    val middle = pixels[300, bottom - 16]
+                    val end = pixels[300, bottom - 1]
+                    for (x in listOf(20, 300, 580)) {
+                        val lastHeaderPixel = pixels[x, bottom - 33]
+                        val firstFadePixel = pixels[x, bottom - 32]
+                        assertEquals(lastHeaderPixel.green, firstFadePixel.green, 0.015f,
+                            "The $source header must join the fade smoothly at x=$x")
+                    }
+                    assertTrue(top.green > middle.green && middle.green > end.green,
+                        "The underlying magenta row must become progressively visible through the fade")
+                    assertTrue(end.green < 0.05f && end.red > 0.95f && end.blue > 0.95f,
+                        "The fade must end in transparency, without an opaque page-colored strip")
+                }
             }
         } finally { scene.close() }
     }

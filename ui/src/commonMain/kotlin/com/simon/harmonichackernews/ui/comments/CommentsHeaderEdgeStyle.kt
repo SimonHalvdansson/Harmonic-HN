@@ -20,12 +20,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.simon.harmonichackernews.settings.CommentsHeaderEdge
+import com.simon.harmonichackernews.settings.PostBackgroundStyle
 import com.simon.harmonichackernews.ui.common.sharedHazeSource
 import dev.chrisbanes.haze.HazeState
 
@@ -84,6 +86,18 @@ internal fun Modifier.commentsHeaderFade(
         onDrawBehind { drawRect(brush) }
     }
 
+private fun Modifier.blendArtworkIntoFade(edge: CommentsHeaderEdgeStyle, background: () -> Color): Modifier =
+    drawWithCache {
+        val tint = background()
+        val band = Rect(0f, (size.height - edge.edgeHeight.toPx()).coerceAtLeast(0f), size.width, size.height)
+        val brush = Brush.verticalGradient(listOf(tint.copy(alpha = 0f), tint), startY = band.top, endY = band.bottom)
+        onDrawWithContent {
+            drawContent()
+            // The fade below the action row starts at the header tint across its entire width.
+            if (edge.fadeAlpha > 0f && !band.isEmpty) drawRect(brush, band.topLeft, band.size, alpha = edge.fadeAlpha)
+        }
+    }
+
 @Composable
 internal fun PostHeaderSurface(
     modifier: Modifier,
@@ -105,14 +119,18 @@ internal fun PostHeaderSurface(
         if (LocalAnimatePostBackground.current || settings.hasArtworkHeader ||
             (LocalPostHeaderArtwork.current?.toolbarHeightPx ?: 0) > 0
         ) {
+            val style = settings.headerTint.backgroundStyle.effective(settings.showHeaderPreviewImage)
+            val fade = if (style == PostBackgroundStyle.RepeatImage && hasStoryImage) {
+                Modifier.blendArtworkIntoFade(edge, background)
+            } else Modifier
             PostSurfaceBackground(
                 modifier = Modifier.matchParentSize().sharedHazeSource(summaryBackdrop)
                     .capturePostHeaderArtwork(peek, artworkOpacity)
-                    .graphicsLayer { alpha = progress() },
+                    .graphicsLayer { alpha = progress() }.then(fade),
                 shape = RoundedCornerShape(bottomStart = edge.bottomRadius, bottomEnd = edge.bottomRadius),
                 background = background,
                 glass = settings.glassHeader,
-                style = settings.headerTint.backgroundStyle.effective(settings.showHeaderPreviewImage),
+                style = style,
                 imageUrl = surfaceImageUrl,
                 bundledImage = bundledImage,
                 baseColorArgb = tintBaseColor,
