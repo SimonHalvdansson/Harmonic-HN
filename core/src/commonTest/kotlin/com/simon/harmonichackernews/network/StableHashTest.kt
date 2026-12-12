@@ -51,7 +51,7 @@ class StableHashTest {
     @Test
     fun sha256PreservesPlatformMalformedUtf8Replacement() {
         val malformed = listOf("\uD800", "\uDC00", "\uD800\uD800", "\uDC00\uD800", "\uD800x\uDC00")
-        for (prefixLength in listOf(0, 55, 63, 4092, 4093, 4095, 4096, 8191)) {
+        for (prefixLength in listOf(0, 55, 63, 4092, 4093, 4095, 4096, 8191, 8192, 16383)) {
             for (suffix in malformed) {
                 val value = "a".repeat(prefixLength) + suffix + "😀漢"
                 assertEquals(
@@ -60,6 +60,18 @@ class StableHashTest {
                     "Malformed input after $prefixLength characters",
                 )
             }
+        }
+    }
+
+    @Test
+    fun sha256KeepsSurrogatePairsTogetherAcrossChunks() {
+        // Independent hashlib vectors with the high surrogate in the last slot of a chunk.
+        val vectors = listOf(
+            8191 to "0d8c455aa71a8e25e093d3853018e5c927c9001da5478273c6a334d800828893",
+            16383 to "fd9847dc9e36c57e8cc3fac13a2a4cf8f048cfc446e83920cdd42af26945a58f",
+        )
+        for ((length, expected) in vectors) {
+            assertEquals(expected, StableHash.sha256Hex("a".repeat(length) + "\uD83D\uDE00z"))
         }
     }
 

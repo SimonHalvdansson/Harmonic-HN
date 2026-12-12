@@ -65,6 +65,20 @@ class PreparedCommentsBenchmark {
     @Test fun jsonPrepareAndWriteMedium() = write("medium", PreparedCommentCodec.Encoding.JSON)
     @Test fun jsonPrepareAndWriteLarge() = write("large", PreparedCommentCodec.Encoding.JSON)
 
+    @Test fun unchangedRefreshMedium() = unchangedRefresh("medium")
+    @Test fun unchangedRefreshLarge() = unchangedRefresh("large")
+
+    /** A refresh still has to identify the response before it can reuse the cached thread. */
+    private fun unchangedRefresh(size: String) {
+        val raw = fixture(size)
+        val cached = runBlocking { parser.prepare(raw) }
+        benchmarkRule.measureRepeated {
+            runBlocking(Dispatchers.Default) {
+                check(parser.prepare(raw, cachedThread = cached) === cached)
+            }
+        }
+    }
+
     private fun fixture(size: String): String {
         val suffix = when (size) { "small" -> ""; "2000" -> "_large"; else -> "_$size" }
         val raw = instrumentation.context.createPackageContext(BenchmarkPackageName, 0).assets

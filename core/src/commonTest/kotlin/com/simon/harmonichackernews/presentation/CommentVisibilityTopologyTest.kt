@@ -133,6 +133,28 @@ class CommentVisibilityTopologyTest {
     }
 
     @Test
+    fun duplicateParentIntroducedByLegacyMutationKeepsTheOriginalVisibilityRules() {
+        val story = story()
+        val source = listOf(
+            comment(1, -1, 0).apply { expanded = false },
+            comment(2, 1, 1),
+            comment(3, 2, 2),
+            comment(4, -1, 0),
+        )
+        val store = store(story, source)
+        // Visibility comes from the preceding occurrence, expansion from the final occurrence.
+        source.last().id = 2
+        store.setStory(story)
+        assertMatchesUncached(store)
+        source.last().expanded = false
+        store.toggleExpanded(1)
+        assertMatchesUncached(store)
+        source.last().expanded = true
+        store.setStory(story)
+        assertMatchesUncached(store)
+    }
+
+    @Test
     fun duplicateMissingOutOfOrderAndCyclicParentsMatchUncachedVisibility() {
         val random = Random(821)
         repeat(30) {

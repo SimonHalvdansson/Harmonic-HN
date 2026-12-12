@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.presentation
 
 import com.simon.harmonichackernews.data.Comment
 import com.simon.harmonichackernews.data.Story
+import com.simon.harmonichackernews.utils.CommentSorter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -459,9 +460,53 @@ class CommentThreadStoreTest {
 
         val state = store.state.value
         val snapshot = state.allComments[1]
+        assertSame(state.allComments, state.filteredComments)
         assertSame(snapshot, state.filteredComments[1])
         assertSame(snapshot, state.searchResults[0])
         assertSame(snapshot, state.visibleComments[0].comment)
+    }
+
+    @Test
+    fun sharingUnfilteredSnapshotsKeepsEarlierSearchResultsAndExpansionIntact() {
+        val store = CommentThreadStore()
+        store.reset(story())
+        store.appendLoadedComments(
+            story(),
+            listOf(comment(1, -1, 0, "first").apply { expanded = true }, comment(2, 1, 1, "[delayed]")),
+            CommentSorter.DEFAULT,
+            collapseTopLevel = false,
+        )
+        val original = store.state.value
+        assertTrue(store.allComments !== store.filteredComments)
+        store.toggleExpanded(1)
+        val collapsed = store.state.value
+        assertSame(collapsed.allComments, collapsed.filteredComments)
+        assertFalse(collapsed.searchResults.first().expanded)
+        assertTrue(original.searchResults.first().expanded)
+
+        store.setHideDelayedComments(true)
+        val filtered = store.state.value
+        assertEquals(listOf(1), filtered.searchResults.map { it.id })
+        assertEquals(2, filtered.filteredComments.size)
+        assertEquals(3, filtered.allComments.size)
+        store.setHideDelayedComments(false)
+        store.reset(story())
+        assertEquals(listOf(1, 2), original.searchResults.map { it.id })
+        assertEquals(listOf(1, 2), collapsed.searchResults.map { it.id })
+    }
+
+    @Test
+    fun fullSearchUsesTheCommentIndexAfterLiveIdsChange() {
+        val store = CommentThreadStore()
+        store.reset(story())
+        store.replaceParsedComments(story(), comments(), CommentSorter.DEFAULT, collapseTopLevel = false)
+        store.allComments[1].id = 2
+        store.allComments[2].id = 1
+        store.notifyCommentsChanged()
+
+        val state = store.state.value
+        assertEquals(listOf(2, 1, 3), state.searchResultIds)
+        assertEquals(state.searchResultIds.map { store.findComment(it)?.text }, state.searchResults.map { it.text })
     }
 
     @Test

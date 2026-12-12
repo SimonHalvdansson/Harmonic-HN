@@ -5,6 +5,7 @@ import androidx.benchmark.junit4.measureRepeated
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.simon.harmonichackernews.data.SavedItemCodec
 import com.simon.harmonichackernews.data.TimestampedItem
+import com.simon.harmonichackernews.network.StableHash
 import com.simon.harmonichackernews.utils.CollectedReferenceLinks.ReferenceLink
 import com.simon.harmonichackernews.utils.HtmlTextUtils
 import com.simon.harmonichackernews.utils.referenceLinkFallbackLabel
@@ -32,6 +33,10 @@ class SmallCoreOperationsBenchmark {
         "and <a href='https://example.org/source'>https://example.org/...</a> for details.</p>"
     private val shortenedAnchors = "<p>See <a href='https://example.com/article'>https://example.com/...</a> " +
         "and <a href='https://example.org/source'>https://example.org/...</a> for details.</p>"
+
+    @Test fun previewUrlHash() = benchmarkRule.measureRepeated {
+        sink = StableHash.sha256Hex("https://example.com/articles/2026/12/12/a-small-database?ref=front-page")
+    }
 
     @Test fun encodeSavedItems500() = benchmarkRule.measureRepeated {
         sink = SavedItemCodec.encode(savedItems)
