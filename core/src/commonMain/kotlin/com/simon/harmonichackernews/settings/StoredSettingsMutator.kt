@@ -515,6 +515,18 @@ class StoredSettingsMutator(
 
     fun setTranslationLanguage(language: String) = store.putString(UserPreferenceKeys.TRANSLATION_LANGUAGE, language)
 
+    fun setTranslationProvider(provider: CommentTranslationProvider) =
+        store.putString(UserPreferenceKeys.TRANSLATION_PROVIDER, provider.name)
+
+    fun setTranslationApiKey(apiKey: String) =
+        store.putString(UserPreferenceKeys.TRANSLATION_API_KEY, apiKey.trim())
+
+    fun setTranslationBaseUrl(baseUrl: String) =
+        store.putString(UserPreferenceKeys.TRANSLATION_BASE_URL, baseUrl.trim())
+
+    fun setTranslationModel(model: String) =
+        store.putString(UserPreferenceKeys.TRANSLATION_MODEL, model.trim())
+
     fun setUserAvatarsEnabled(value: Boolean) {
         store.putBoolean(UserPreferenceKeys.USER_AVATARS_ENABLED, value)
     }

@@ -226,6 +226,10 @@ class SettingsTransfer(private val store: KeyValueStore, private val scheduleSto
             put(UserPreferenceKeys.COMMENT_DISPLAY_STYLE, choice(DisplayStyle.entries.map { it.storedValue } + "card"))
             put(UserPreferenceKeys.STORY_PREVIEW_IMAGE_MODE, choice(StoryPreviewMode.entries.map { it.storedValue }))
             put(UserPreferenceKeys.TRANSLATION_MODE, choice(CommentTranslationMode.entries.map { it.name }))
+            put(UserPreferenceKeys.TRANSLATION_PROVIDER, choice(CommentTranslationProvider.entries.map { it.name }))
+            // The translation API key is deliberately not transferable: backups must not carry secrets.
+            put(UserPreferenceKeys.TRANSLATION_BASE_URL, stringRule { it.trim().takeIf { url -> url.length <= 512 } })
+            put(UserPreferenceKeys.TRANSLATION_MODEL, stringRule { it.trim().takeIf { model -> model.length <= 256 } })
             put(UserPreferenceKeys.TRANSLATION_LANGUAGE, stringRule { language ->
                 language.takeIf { it.isEmpty() || it.matches(Regex("[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?")) }
             })

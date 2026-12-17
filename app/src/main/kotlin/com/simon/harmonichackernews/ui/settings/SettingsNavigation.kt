@@ -74,7 +74,7 @@ fun SettingsShell(
         directive = directive,
         supportsTwoPane = supportsTwoPane,
         searchCapabilities = SettingsSearchCapabilities(twoPane = supportsTwoPane, commentsSwipeBack = true,
-            commentTranslation = dependencies.platform.commentTranslation != null,
+            commentTranslation = true,
             articleCategories = showArticleCategories, naturalVoiceAvailable = naturalVoiceAvailable == true),
         isFoldable = isFoldable,
         tabletPaneHorizontalPadding = animatedExtraPanePadding(),
@@ -158,9 +158,7 @@ fun SettingsShell(
                     onThreadDepthRequested = { onNavigate(SettingsSection.ThreadDepth, true) },
                     onQuoteHighlightingRequested = { onNavigate(SettingsSection.QuoteHighlighting, true) },
                     onMonoBlocksRequested = { onNavigate(SettingsSection.MonoBlocks, true) },
-                    onTranslationRequested = dependencies.platform.commentTranslation?.let {
-                        { onNavigate(SettingsSection.CommentTranslation, true) }
-                    },
+                    onTranslationRequested = { onNavigate(SettingsSection.CommentTranslation, true) },
                     onUserAvatarsRequested = { onNavigate(SettingsSection.UserAvatars, true) },
                 )
                 SettingsSection.QuoteHighlighting -> QuoteHighlightingSettingsRoute(dependencies.settings, onBack)
