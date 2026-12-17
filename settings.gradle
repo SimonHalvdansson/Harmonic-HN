@@ -1,6 +1,14 @@
 pluginManagement {
+    // Cold GitHub runners can hit Maven Central's rate limit, including via
+    // Plugin Portal redirects. Prefer Google's Central mirror for both lookups.
+    settings.ext.ciCentralMirror = providers.environmentVariable('GITHUB_ACTIONS')
+        .filter { it == 'true' }
+        .map { 'https://maven-central.storage-download.googleapis.com/maven2/' }
     repositories {
         google()
+        if (ciCentralMirror.present) {
+            maven { url = ciCentralMirror.get() }
+        }
         gradlePluginPortal()
     }
 }
@@ -12,6 +20,9 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        if (ciCentralMirror.present) {
+            maven { url = ciCentralMirror.get() }
+        }
         mavenCentral()
     }
 }
