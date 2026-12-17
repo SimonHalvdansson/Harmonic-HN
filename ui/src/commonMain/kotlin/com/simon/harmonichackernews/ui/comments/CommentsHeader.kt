@@ -611,7 +611,7 @@ fun CommentsHeader(
                                     glassBackdrop = summaryBackdrop,
                                     onAsk = controller::openPostAsk,
                                     askVisible = controller.postAsk?.let { it.coveringSource && it.subject is AskSource.Post } == true,
-                                    selectionState = controller.summarySelectionState,
+                                    selectionController = controller,
                                 )
                             }
                             if (story.isComment && !settings.minimalisticHeader) {

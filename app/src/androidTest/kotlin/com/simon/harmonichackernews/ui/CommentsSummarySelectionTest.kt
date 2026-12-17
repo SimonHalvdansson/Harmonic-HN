@@ -26,6 +26,7 @@ import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.HarmonicThemeCatalog
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -41,14 +42,18 @@ class CommentsSummarySelectionTest {
         val summary = compose.onNodeWithText(summaryText)
         summary.performTouchInput { longClick(Offset(80f, 20f)) }
         compose.runOnIdle {
-            assertTrue(controller.summarySelectionState.selectedTexts.isNotEmpty())
+            assertTrue(controller.summarySelections.single().selectedTexts.isNotEmpty())
+            assertTrue(controller.sheetGesturesBlocked)
         }
         dragDown(summary)
         compose.runOnIdle {
             assertEquals("Selection drags must not move the comments sheet", 1f, controller.sheetSlideOffset, 0.001f)
         }
 
-        compose.runOnIdle { controller.summarySelectionState.clear() }
+        compose.runOnIdle {
+            controller.summarySelections.single().clear()
+            assertFalse(controller.sheetGesturesBlocked)
+        }
         dragDown(summary)
         compose.runOnIdle {
             assertTrue("Normal sheet dragging must resume after clearing selection", controller.sheetSlideOffset < 0.99f)
@@ -67,7 +72,7 @@ class CommentsSummarySelectionTest {
         }
         compose.runOnIdle {
             assertEquals(1f, controller.sheetSlideOffset, 0.001f)
-            val selected = controller.summarySelectionState.selectedTexts.joinToString { it.text }
+            val selected = controller.summarySelections.single().selectedTexts.joinToString { it.text }
             assertTrue("Dragging should select more than a word: $selected", selected.length > 30)
         }
     }
@@ -101,7 +106,7 @@ class CommentsSummarySelectionTest {
                                 Text("Article header", Modifier.height(120.dp))
                                 StoryAiSummary(
                                     story, settings, onOpenLink = {},
-                                    selectionState = controller.summarySelectionState,
+                                    selectionController = controller,
                                 )
                             }
                         }

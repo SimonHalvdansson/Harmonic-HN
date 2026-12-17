@@ -1,15 +1,32 @@
 package com.simon.harmonichackernews.ui.comments
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import com.simon.harmonichackernews.adapters.CommentDisplaySettings
 import com.simon.harmonichackernews.app.DesktopHarmonicAppBootstrap
+import com.simon.harmonichackernews.data.StoryPresentationSnapshot
+import com.simon.harmonichackernews.data.StorySnapshot
 import com.simon.harmonichackernews.navigation.StoryRoute
+import com.simon.harmonichackernews.presentation.StoryListItemSnapshot
+import com.simon.harmonichackernews.settings.AppSettingsRepository
+import com.simon.harmonichackernews.settings.InMemoryKeyValueStore
+import com.simon.harmonichackernews.summary.DiscussionSummaryState
+import com.simon.harmonichackernews.ui.theme.HarmonicTheme
+import com.simon.harmonichackernews.ui.theme.HarmonicThemeCatalog
+import javax.swing.SwingUtilities
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -105,6 +122,74 @@ class CommentsSheetRecompositionTest {
                 assertEquals(initialCommits + 3, commits)
                 assertEquals(true, expanded)
                 assertEquals(false, websiteVisible)
+            }
+        }
+    }
+
+    @Test
+    fun overlappingHeadersOwnIndependentSelectionsAndReleaseThemOnDisposal() = runTest {
+        withController { controller ->
+            val story = StoryListItemSnapshot(
+                StorySnapshot(42, title = "Article"),
+                StoryPresentationSnapshot(loaded = true, aiSummaryText = "Post summary", summaryGeneratedSuccessfully = true),
+            )
+            controller.updateContent(CommentsScreenState(
+                story = story,
+                discussionSummary = DiscussionSummaryState(text = "Discussion summary"),
+            ))
+            val preferences = AppSettingsRepository(InMemoryKeyValueStore(), emptyFlow()).snapshot().comments
+            val settings = CommentDisplaySettings.from(preferences, false, false, false, true).copy(font = "devicedefault")
+            SwingUtilities.invokeAndWait {
+                val headers = mutableStateOf(1)
+                val scene = ImageComposeScene(360, 540, Density(1f)) {
+                    val palette = HarmonicThemeCatalog.resolve("material_light", false)
+                    HarmonicTheme(palette.colorScheme, palette.dark) {
+                        Box {
+                            repeat(headers.value) {
+                                LazyColumn {
+                                    item(key = "header") {
+                                        Column {
+                                            StoryAiSummary(
+                                                controller.story, settings, onOpenLink = {},
+                                                selectionController = controller,
+                                            )
+                                            DiscussionSummaryCard(controller, settings, {})
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                var time = 0L
+                fun frames() = repeat(3) { scene.render(time.also { time += 16_000_000L }).close() }
+                try {
+                    for (count in listOf(1, 2, 1)) {
+                        headers.value = count
+                        frames()
+                        assertEquals(2 * count, controller.summarySelections.size)
+                        assertEquals(2 * count, controller.summarySelections.distinct().size)
+                        assertEquals(false, controller.sheetGesturesBlocked)
+                        if (count == 2) {
+                            controller.summarySelections.last().selectAll()
+                            assertEquals(true, controller.sheetGesturesBlocked)
+                        }
+                    }
+                    // The article can lose its summary while the discussion stays on screen.
+                    controller.summarySelections.single {
+                        it.getSelectableTexts().any { text -> "Post summary" in text.text }
+                    }.selectAll()
+                    assertEquals(true, controller.sheetGesturesBlocked)
+                    controller.updateContent(controller.screenState.copy(
+                        story = story.copy(presentation = story.presentation.copy(aiSummaryText = null)),
+                    ))
+                    frames()
+                    assertEquals(1, controller.summarySelections.size)
+                    assertEquals(false, controller.sheetGesturesBlocked)
+                } finally {
+                    scene.close()
+                }
+                assertEquals(0, controller.summarySelections.size)
             }
         }
     }

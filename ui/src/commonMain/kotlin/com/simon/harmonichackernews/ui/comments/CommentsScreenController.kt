@@ -7,6 +7,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
@@ -106,9 +107,6 @@ class CommentsScreenController private constructor(
     private var headerRefreshObserved = false
 
     val story: StoryListItemSnapshot get() = screenState.story
-    /** Hosts observe selection so text-selection drags cannot also move the comments sheet. */
-    val summarySelectionState = SelectionState()
-    val discussionSelectionState = SelectionState()
     val accountUser: String? get() = screenState.accountUser
     val comments: List<PortableCommentItem> get() = screenState.comments
     val visibleComments: List<PortableVisibleComment> get() = screenState.visibleComments
@@ -584,11 +582,16 @@ class CommentsScreenController private constructor(
     var askSurfaceVisible by mutableStateOf(false)
         internal set
 
+    // A retained controller can outlive a header and serve overlapping compositions.
+    internal val summarySelections = mutableStateListOf<SelectionState>()
+    private val hasSummarySelection by derivedStateOf {
+        summarySelections.any { it.selectedTexts.isNotEmpty() }
+    }
+
     /** Modal interactions own gestures until their exit animation has finished. */
     val sheetGesturesBlocked: Boolean
         get() = askOpen || askSurfaceVisible || predictiveBackActive ||
-            isCommentActionOverlayShowing() || isLinkPreviewOverlayShowing() ||
-            summarySelectionState.selectedTexts.isNotEmpty() || discussionSelectionState.selectedTexts.isNotEmpty()
+            isCommentActionOverlayShowing() || isLinkPreviewOverlayShowing() || hasSummarySelection
     var askOpen by mutableStateOf(false)
         private set
     var askBackProgress by mutableFloatStateOf(0f)

@@ -16,7 +16,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
@@ -33,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +72,22 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import org.jetbrains.compose.resources.painterResource
 
+/** Each summary owns its selection. The sheet observes all mounted summaries for drag handling. */
+@Composable
+internal fun SummarySelectionContainer(
+    controller: CommentsScreenController?,
+    content: @Composable () -> Unit,
+) {
+    val state = rememberSelectionState()
+    if (controller != null) {
+        DisposableEffect(controller, state) {
+            controller.summarySelections.add(state)
+            onDispose { controller.summarySelections.remove(state) }
+        }
+    }
+    SelectionContainer(state = state, content = content)
+}
+
 @Composable
 fun StoryAiSummary(
     story: StoryListItemSnapshot,
@@ -83,7 +99,7 @@ fun StoryAiSummary(
     onAsk: ((PostAskState) -> Unit)? = null,
     askVisible: Boolean = false,
     containerColorProvider: () -> Color = { containerColor },
-    selectionState: SelectionState = rememberSelectionState(),
+    selectionController: CommentsScreenController? = null,
     glassBackdrop: HazeState? = null,
 ) {
     val summary = story.aiSummaryText.orEmpty()
@@ -153,7 +169,7 @@ fun StoryAiSummary(
                     )
                 }
             } else if (summary.isNotBlank()) {
-                SelectionContainer(state = selectionState) {
+                SummarySelectionContainer(selectionController) {
                     SummaryMarkdownText(
                         markdown = summary,
                         baseUrl = story.url ?: "https://news.ycombinator.com/item?id=${story.id}",
