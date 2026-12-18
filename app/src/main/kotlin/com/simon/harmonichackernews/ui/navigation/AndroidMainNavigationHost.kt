@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBars
 import com.simon.harmonichackernews.AndroidReadAloud
@@ -25,6 +26,7 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -36,12 +38,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.dimensionResource
@@ -69,6 +73,7 @@ import com.simon.harmonichackernews.ui.debug.CoulombGasScreen
 import com.simon.harmonichackernews.ui.editor.EditorSubmissionState
 import com.simon.harmonichackernews.ui.editor.AndroidEditorCoordinator
 import com.simon.harmonichackernews.ui.editor.ComposeEditorScreen
+import com.simon.harmonichackernews.ui.settings.LocalSettingsDialogsVisible
 import com.simon.harmonichackernews.ui.settings.SettingsChangelogDialog
 import com.simon.harmonichackernews.ui.settings.SettingsSection
 import com.simon.harmonichackernews.ui.settings.SettingsShell
@@ -429,13 +434,13 @@ private fun MainNavigation(
         onBack = controller::closeSubmissions,
     )
     val editorRequest = navigationSnapshot.editorRequest
+    val editorIsCurrent = navigationSnapshot.currentDestination == MainDestination.EDITOR
     var editorPredictiveBackEnabled by remember(editorRequest?.serial) {
         mutableStateOf(false)
     }
     val editorPredictiveBack = rememberDefaultActivityPredictiveBackState(
         requestKey = editorRequest?.let { MainNavigationSurfaceKey(MainDestination.EDITOR, it.serial) },
-        enabled = navigationSnapshot.currentDestination == MainDestination.EDITOR &&
-            editorPredictiveBackEnabled,
+        enabled = editorIsCurrent && editorPredictiveBackEnabled,
         completedFrameHoldCount = 3,
         onBack = controller::closeEditor,
     )
@@ -666,7 +671,15 @@ private fun MainNavigation(
         },
         editor = { request ->
             key(request.serial) {
-                Box(Modifier.fillMaxSize()) {
+                val isCurrent = editorIsCurrent && editorRequest?.serial == request.serial
+                // A shared story can cover the editor without disposing its draft. Only
+                // release focus if it still belongs to this editor, never the new screen.
+                var hasFocus by remember { mutableStateOf(false) }
+                val focusManager = LocalFocusManager.current
+                LaunchedEffect(isCurrent, hasFocus) {
+                    if (!isCurrent && hasFocus) focusManager.clearFocus(force = true)
+                }
+                Box(Modifier.fillMaxSize().onFocusChanged { hasFocus = it.hasFocus }.focusGroup()) {
                     val editorController = remember(request.serial) {
                         EditorSubmissionState()
                     }
@@ -684,19 +697,23 @@ private fun MainNavigation(
                     SideEffect {
                         coordinator.attachController(editorController)
                     }
-                    ComposeEditorScreen(
-                        type = coordinator.type,
-                        parentText = coordinator.parentText,
-                        postTitle = coordinator.postTitle,
-                        user = coordinator.user,
-                        submitting = editorController.submitting,
-                        onPredictiveBackEnabledChanged = {
-                            editorPredictiveBackEnabled = it
-                        },
-                        onClose = controller::closeEditor,
-                        onSubmit = coordinator::submit,
-                        onOpenLink = { uiDependencies.links.open(it) },
-                    )
+                    CompositionLocalProvider(LocalSettingsDialogsVisible provides isCurrent) {
+                        ComposeEditorScreen(
+                            type = coordinator.type,
+                            parentText = coordinator.parentText,
+                            postTitle = coordinator.postTitle,
+                            user = coordinator.user,
+                            submitting = editorController.submitting,
+                            isCurrent = isCurrent,
+                            predictiveBackEnabled = editorPredictiveBackEnabled,
+                            onPredictiveBackEnabledChanged = {
+                                editorPredictiveBackEnabled = it
+                            },
+                            onClose = controller::closeEditor,
+                            onSubmit = coordinator::submit,
+                            onOpenLink = { uiDependencies.links.open(it) },
+                        )
+                    }
                 }
             }
         },

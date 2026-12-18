@@ -235,7 +235,7 @@ private fun IosApp(
     ]
     val settingsControllers = remember { RetainedDestinationControllers<SettingsNavigationStore>() }
     val settingsNavigation = settingsControllers[navigation.settingsRequest?.serial]
-    var editorBackRequestVersion by remember { mutableIntStateOf(0) }
+    var editorBackRequestVersion by remember(navigation.editorRequest?.serial) { mutableIntStateOf(0) }
     var completedBackTarget by remember { mutableStateOf(IosBackVisualTarget.None) }
 
     val fontSettings by bootstrap.app.settings.updates.collectAsState(bootstrap.app.settings.snapshot())

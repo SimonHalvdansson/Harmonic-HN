@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -28,10 +27,13 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.simon.harmonichackernews.HarmonicApplication
 
 /** Android lifecycle/back-dispatch adapter around the platform-neutral editor screen. */
@@ -43,6 +45,8 @@ internal fun ComposeEditorScreen(
     postTitle: String?,
     user: String?,
     submitting: Boolean,
+    isCurrent: Boolean,
+    predictiveBackEnabled: Boolean,
     onPredictiveBackEnabledChanged: (Boolean) -> Unit,
     onClose: () -> Unit,
     onSubmit: (EditorSubmission) -> Unit,
@@ -83,6 +87,29 @@ internal fun ComposeEditorScreen(
             if (failures > 0) reportDraftFailure(EditorDraftStorageFailure.SAVE)
         }
     }
+    // A Back press is a one-shot event. Restoring it would replay a canceled discard.
+    var backRequestVersion by remember { mutableIntStateOf(0) }
+    val view = LocalView.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val keyboardShowingOrAnimating = WindowInsets.isImeVisible ||
+        WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        // The IME can release Back before its insets settle. Even an empty editor needs
+        // this handler until the host has enabled its predictive exit.
+        isBackEnabled = isCurrent && !predictiveBackEnabled,
+    ) {
+        // Root insets reflect the target visibility immediately. A second Back while
+        // the IME is sliding away belongs to the editor, even with a nonzero inset.
+        val imeVisible = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime())
+            ?: keyboardShowingOrAnimating
+        if (imeVisible) {
+            keyboard?.hide()
+        } else if (restored) {
+            backRequestVersion++
+        }
+    }
+
     // Keep the saveable field registrations absent until overflow text is in memory.
     if (!restored) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -90,17 +117,6 @@ internal fun ComposeEditorScreen(
         }
         return
     }
-    var backRequestVersion by rememberSaveable { mutableIntStateOf(0) }
-    var predictiveBackEnabled by rememberSaveable { mutableStateOf(false) }
-    // Back belongs to the IME until it finishes hiding, including an in-flight back gesture.
-    // Otherwise the draft guard can turn keyboard dismissal into a request to discard the post.
-    val keyboardShowing = WindowInsets.isImeVisible ||
-        WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    NavigationBackHandler(
-        state = rememberNavigationEventState(NavigationEventInfo.None),
-        isBackEnabled = !predictiveBackEnabled && !keyboardShowing,
-    ) { backRequestVersion++ }
-    SideEffect { onPredictiveBackEnabledChanged(predictiveBackEnabled && !keyboardShowing) }
 
     EditorScreen(
         type = type,
@@ -110,7 +126,7 @@ internal fun ComposeEditorScreen(
         submitting = submitting,
         backRequestVersion = backRequestVersion,
         onPredictiveBackEnabledChanged = { enabled ->
-            predictiveBackEnabled = enabled
+            if (isCurrent) onPredictiveBackEnabledChanged(enabled && !keyboardShowingOrAnimating)
         },
         onClose = onClose,
         onSubmit = onSubmit,

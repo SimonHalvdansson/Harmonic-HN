@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.Parcel
 import android.os.SystemClock
@@ -10,6 +11,7 @@ import android.view.MotionEvent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -29,6 +31,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.simon.harmonichackernews.MainActivity
 import com.simon.harmonichackernews.navigation.EditorDestination
 import com.simon.harmonichackernews.navigation.EditorType
+import com.simon.harmonichackernews.navigation.MainDestination
+import com.simon.harmonichackernews.ui.navigation.MainLaunchIntentRouter
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -127,6 +131,99 @@ class EditorDraftRestorationTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         awaitDiscardDialog()
         compose.onNodeWithText("Cancel", substring = false).performClick()
+        assertFieldText(COMMENT, draft)
+        discardEditor()
+    }
+
+    @Test
+    fun replyKeepsBackHandlerDuringKeyboardDismissal() {
+        openEditor(EditorType.COMMENT_REPLY)
+        val draft = "A multiline reply that scrolls while typing.\n".repeat(20)
+        compose.onNodeWithTag(COMMENT).performTextReplacement(draft)
+        compose.onNodeWithTag(COMMENT).performClick()
+        awaitKeyboard(visible = true)
+
+        dismissKeyboardThroughActivity()
+        compose.onNodeWithText("Discard comment?").assertDoesNotExist()
+        assertFieldText(COMMENT, draft)
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        awaitDiscardDialog()
+        compose.onNodeWithText("Cancel").performClick()
+        assertFieldText(COMMENT, draft)
+    }
+
+    @Test
+    fun emptyReplyKeepsBackHandlerEvenAfterDeletingTheDraft() {
+        openEditor(EditorType.COMMENT_REPLY)
+        val field = compose.onNodeWithTag(COMMENT)
+        field.performClick()
+        awaitKeyboard(visible = true)
+        dismissKeyboardThroughActivity()
+        assertFieldText(COMMENT, "")
+
+        field.performClick()
+        awaitKeyboard(visible = true)
+        field.performTextReplacement("Temporary reply")
+        field.performTextReplacement("")
+        dismissKeyboardThroughActivity()
+        assertFieldText(COMMENT, "")
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("compose_editor_container").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    // Simulate Android relinquishing IME Back before Compose sees the final hidden insets.
+    private fun dismissKeyboardThroughActivity() {
+        compose.runOnIdle {
+            val dispatcher = compose.activity.onBackPressedDispatcher
+            assertTrue("The reply must keep a Back handler while typing", dispatcher.hasEnabledCallbacks())
+            dispatcher.onBackPressed()
+        }
+        awaitKeyboard(visible = false)
+    }
+
+    @Test
+    fun sharedStoryTakesKeyboardFocusAndBackAwayFromCoveredReply() {
+        openEditor(EditorType.COMMENT_REPLY)
+        val draft = "Keep this reply under the shared story."
+        compose.onNodeWithTag(COMMENT).performTextReplacement(draft)
+        compose.onNodeWithTag(COMMENT).performClick()
+        awaitKeyboard(visible = true)
+        val navigation = compose.activity.navigationController
+        compose.runOnIdle {
+            val share = Intent(Intent.ACTION_SEND).putExtra(
+                Intent.EXTRA_TEXT, "https://news.ycombinator.com/item?id=47938184",
+            )
+            assertTrue(MainLaunchIntentRouter(navigation).route(share))
+            assertEquals(MainDestination.STORY, navigation.navigationState.state.value.currentDestination)
+        }
+        awaitKeyboard(visible = false)
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(10_000) {
+            navigation.navigationState.state.value.currentDestination == MainDestination.EDITOR
+        }
+        compose.onNodeWithText("Discard comment?").assertDoesNotExist()
+        compose.onNodeWithTag(COMMENT).assertIsNotFocused()
+        assertFieldText(COMMENT, draft)
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        awaitDiscardDialog()
+        compose.onNodeWithText("Cancel").performClick()
+    }
+
+    @Test
+    fun canceledBackIsNotReplayedAfterRecreation() {
+        openEditor(EditorType.COMMENT_REPLY)
+        val draft = "Draft to keep"
+        compose.onNodeWithTag(COMMENT).performTextReplacement(draft)
+        compose.onNodeWithTag(COMMENT).performClick()
+        awaitKeyboard(visible = true)
+        dismissKeyboardThroughActivity()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        awaitDiscardDialog()
+        compose.onNodeWithText("Cancel").performClick()
+        backgroundAndRecreate()
+        compose.onNodeWithText("Discard comment?").assertDoesNotExist()
         assertFieldText(COMMENT, draft)
         discardEditor()
     }

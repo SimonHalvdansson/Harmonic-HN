@@ -156,7 +156,7 @@ fun main() {
             ]
             val settingsControllers = remember { RetainedDestinationControllers<SettingsNavigationStore>() }
             val settingsNavigation = settingsControllers[navigation.settingsRequest?.serial]
-            var editorBackRequestVersion by remember { mutableIntStateOf(0) }
+            var editorBackRequestVersion by remember(navigation.editorRequest?.serial) { mutableIntStateOf(0) }
             val windowState = rememberWindowState(width = 1180.dp, height = 840.dp)
             Window(
                 onCloseRequest = ::exitApplication,
