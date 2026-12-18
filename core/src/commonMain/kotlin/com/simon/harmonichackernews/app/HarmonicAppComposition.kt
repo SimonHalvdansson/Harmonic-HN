@@ -60,7 +60,9 @@ import com.simon.harmonichackernews.summary.UnavailableStorySummaryBackend
 import com.simon.harmonichackernews.summary.LocalSummarySettingsRuntime
 import com.simon.harmonichackernews.summary.LocalSummaryBehavior
 import com.simon.harmonichackernews.settings.GeminiNanoSummaryMode
+import com.simon.harmonichackernews.data.BufferedEditorDraftStorage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.map
 
@@ -79,6 +81,11 @@ class HarmonicAppComposition(
     val metadata: AppMetadata = host.metadata
     val localModels = host.localModels
     val nowMillis = host.nowMillis
+    val editorDrafts = BufferedEditorDraftStorage(
+        host.editorDrafts,
+        CoroutineScope(network.scope.coroutineContext + Dispatchers.Main.immediate),
+        nowMillis,
+    ).also { it.prune() }
     val storyUpdates = StoryUpdateBus()
     val webContent = WebContentService()
     val launchState = AppLaunchStateStore(host.appDataStore)

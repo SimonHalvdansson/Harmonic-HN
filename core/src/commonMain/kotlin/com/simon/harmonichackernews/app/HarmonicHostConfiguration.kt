@@ -6,6 +6,8 @@ import com.simon.harmonichackernews.data.SavedItemsRepository
 import com.simon.harmonichackernews.data.StoryResourceTintStore
 import com.simon.harmonichackernews.data.StoryCacheRepository
 import com.simon.harmonichackernews.network.DownloadStore
+import com.simon.harmonichackernews.platform.EditorDraftStorage
+import com.simon.harmonichackernews.platform.InMemoryEditorDraftStorage
 import com.simon.harmonichackernews.settings.InMemoryKeyValueStore
 import com.simon.harmonichackernews.settings.KeyValueStore
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
@@ -47,6 +49,7 @@ class HarmonicHostConfiguration(
     val articleSnapshotStore: DownloadStore? = null,
     val pdfDownloadStore: DownloadStore? = null,
     val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    val editorDrafts: EditorDraftStorage = InMemoryEditorDraftStorage(),
     val storyResourceTints: StoryResourceTintStore? = null,
 ) {
     companion object {

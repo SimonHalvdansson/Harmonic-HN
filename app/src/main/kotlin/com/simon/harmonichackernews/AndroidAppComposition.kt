@@ -46,6 +46,7 @@ internal fun createAndroidAppComposition(
     val persistentStorage = HarmonicPersistentStorageFactory.create(
         roots = HarmonicStorageRoots(
             files = filesRoot,
+            privateFiles = Path(context.noBackupFilesDir.absolutePath),
             pdfCache = Path(
                 (context.externalCacheDir ?: context.cacheDir).absolutePath,
                 StorageKeyPolicy.PDF_CACHE_DIRECTORY,
@@ -97,6 +98,7 @@ internal fun createAndroidAppComposition(
             },
             systemDark = { AndroidActivityTheme.uiModeNight(context) },
             localModels = localModels,
+            editorDrafts = persistentStorage.editorDrafts,
             storyCacheRepository = persistentStorage.storyCacheRepository,
             articleEmbeddingCache = persistentStorage.articleEmbeddingCache,
             articleEmbeddingEngine = com.simon.harmonichackernews.categorization.AndroidArticleEmbeddingEngine(context),

@@ -73,6 +73,7 @@ import com.simon.harmonichackernews.ui.debug.CoulombGasScreen
 import com.simon.harmonichackernews.ui.editor.EditorSubmissionState
 import com.simon.harmonichackernews.ui.editor.AndroidEditorCoordinator
 import com.simon.harmonichackernews.ui.editor.ComposeEditorScreen
+import com.simon.harmonichackernews.ui.editor.rememberEditorDraft
 import com.simon.harmonichackernews.ui.settings.LocalSettingsDialogsVisible
 import com.simon.harmonichackernews.ui.settings.SettingsChangelogDialog
 import com.simon.harmonichackernews.ui.settings.SettingsSection
@@ -688,7 +689,12 @@ private fun MainNavigation(
                             activity,
                             request.destination,
                             controller,
-                            controller::closeEditor,
+                            onFinished = {
+                                val state = controller.navigationState.state.value
+                                if (state.currentDestination == MainDestination.EDITOR &&
+                                    state.editorRequest?.serial == request.serial
+                                ) controller.closeEditor()
+                            },
                         )
                     }
                     DisposableEffect(coordinator) {
@@ -700,6 +706,9 @@ private fun MainNavigation(
                     CompositionLocalProvider(LocalSettingsDialogsVisible provides isCurrent) {
                         ComposeEditorScreen(
                             type = coordinator.type,
+                            draftStorage = rememberEditorDraft(
+                                controller.scene.app, request.destination, controller.scene.userMessages,
+                            ),
                             parentText = coordinator.parentText,
                             postTitle = coordinator.postTitle,
                             user = coordinator.user,

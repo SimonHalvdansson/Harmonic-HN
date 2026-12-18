@@ -98,6 +98,7 @@ class IosHarmonicAppBootstrap(
             systemDark = runtime.systemDark,
             showCommentsUpButtonByDefault = true,
             defaultSurfaceEffectMode = SurfaceEffectMode.Glass,
+            editorDrafts = persistentStorage.editorDrafts,
             storyCacheRepository = persistentStorage.storyCacheRepository,
             articleEmbeddingCache = persistentStorage.articleEmbeddingCache,
             // WKWebView cannot consume the stored snapshot format yet.

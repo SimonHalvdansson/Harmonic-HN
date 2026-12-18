@@ -11,6 +11,7 @@ import com.simon.harmonichackernews.app.HarmonicAppComposition
 import com.simon.harmonichackernews.app.HarmonicSceneComposition
 import com.simon.harmonichackernews.app.createEditorFeatureSession
 import com.simon.harmonichackernews.navigation.MainEditorRequest
+import com.simon.harmonichackernews.navigation.MainDestination
 import com.simon.harmonichackernews.presentation.EditorPresentationCopy
 import com.simon.harmonichackernews.presentation.EditorWorkflowResult
 import com.simon.harmonichackernews.ui.session.EditorScreenSession
@@ -27,6 +28,7 @@ fun EditorRoute(
     val screenSession = remember(app, request.serial, scope) {
         EditorScreenSession(
             scope = scope,
+            accounts = app.platform.accounts,
             feature = app.createEditorFeatureSession(
                 scope = scope,
                 type = destination.type,
@@ -45,7 +47,10 @@ fun EditorRoute(
             when (result) {
                 EditorWorkflowResult.Success -> {
                     scene.userMessages.show(EditorPresentationCopy.successMessage(destination.type))
-                    scene.navigation.closeEditor()
+                    val state = scene.navigation.state.value
+                    if (state.currentDestination == MainDestination.EDITOR &&
+                        state.editorRequest?.serial == request.serial
+                    ) scene.navigation.closeEditor()
                 }
                 is EditorWorkflowResult.Failure -> scene.navigation.showFailureDetailDialog(
                     result.title,
@@ -64,7 +69,9 @@ fun EditorRoute(
         }
     }
 
+    val draft = rememberEditorDraft(app, destination, scene.userMessages) ?: return
     EditorScreen(
+        draftStorage = draft,
         type = destination.type,
         parentText = destination.parentText,
         postTitle = destination.postTitle,
@@ -72,7 +79,7 @@ fun EditorRoute(
         submitting = submitting,
         backRequestVersion = backRequestVersion,
         onClose = scene.navigation::closeEditor,
-        onSubmit = screenSession::submit,
+        onSubmit = { screenSession.submit(it, draft) },
         onOpenLink = { scene.links.open(it) },
     )
 }

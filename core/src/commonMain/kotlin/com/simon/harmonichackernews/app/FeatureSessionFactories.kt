@@ -57,8 +57,8 @@ class EditorFeatureSession internal constructor(
     val events: SharedFlow<EditorFeatureSessionEvent> = mutableEvents.asSharedFlow()
     val isSubmitting: Boolean get() = workflow.isSubmitting
 
-    fun submit(submission: EditorSubmission) {
-        scope.launch { emitResult(workflow.submit(submission)) }
+    fun submit(submission: EditorSubmission, account: String?) {
+        scope.launch { emitResult(workflow.submitForAccount(submission, account)) }
     }
 
     fun respondToCaptcha(challenge: HackerNewsCaptchaChallenge, response: String) {

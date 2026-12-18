@@ -84,7 +84,10 @@ class EditorSubmissionWorkflow(
     private var pendingChallenge: HackerNewsCaptchaChallenge? = null
     private var pendingAccountName: String? = null
 
-    suspend fun submit(submission: EditorSubmission): EditorWorkflowResult {
+    suspend fun submit(submission: EditorSubmission): EditorWorkflowResult =
+        submitForAccount(submission, service.accountUsername())
+
+    suspend fun submitForAccount(submission: EditorSubmission, account: String?): EditorWorkflowResult {
         if (isSubmitting || !submission.validate(type, titleMaxLength).canSubmit) {
             return EditorWorkflowResult.Ignored
         }
@@ -94,7 +97,7 @@ class EditorSubmissionWorkflow(
         pendingChallenge = null
         setSubmitting(true)
         return runRequest {
-            pendingAccountName = service.accountUsername()
+            pendingAccountName = account
             initialRequest(submission)
         }
     }
@@ -153,7 +156,12 @@ class EditorSubmissionWorkflow(
         request: suspend () -> HackerNewsActionResult,
     ): EditorWorkflowResult = try {
         when (val result = request()) {
-            is HackerNewsActionResult.Success -> EditorWorkflowResult.Success
+            is HackerNewsActionResult.Success -> {
+                // The editor can still be open if the author changed the draft during submission.
+                pendingSubmission = null
+                setSubmitting(false)
+                EditorWorkflowResult.Success
+            }
             is HackerNewsActionResult.Captcha -> {
                 pendingChallenge = result.challenge
                 EditorWorkflowResult.Captcha(result.challenge)

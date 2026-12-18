@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews.ui
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Parcel
 import android.os.SystemClock
@@ -32,11 +33,16 @@ import com.simon.harmonichackernews.MainActivity
 import com.simon.harmonichackernews.navigation.EditorDestination
 import com.simon.harmonichackernews.navigation.EditorType
 import com.simon.harmonichackernews.navigation.MainDestination
+import com.simon.harmonichackernews.navigation.StoryDestination
+import com.simon.harmonichackernews.platform.HackerNewsAccountState
 import com.simon.harmonichackernews.ui.navigation.MainLaunchIntentRouter
+import com.simon.harmonichackernews.widget.widgetStoriesIntent
+import com.simon.harmonichackernews.widget.widgetStoryIntent
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +51,9 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EditorDraftRestorationTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    // Keep each test's comment targets distinct even if a previous test failed mid-edit.
+    private val firstParentId = kotlin.random.Random.nextInt(1_000_000_000, Int.MAX_VALUE - 1)
 
     @After
     fun closeTestEditor() {
@@ -150,6 +159,7 @@ class EditorDraftRestorationTest {
         awaitDiscardDialog()
         compose.onNodeWithText("Cancel").performClick()
         assertFieldText(COMMENT, draft)
+        discardEditor()
     }
 
     @Test
@@ -190,6 +200,7 @@ class EditorDraftRestorationTest {
         compose.onNodeWithTag(COMMENT).performTextReplacement(draft)
         compose.onNodeWithTag(COMMENT).performClick()
         awaitKeyboard(visible = true)
+        compose.onNodeWithTag(COMMENT).performTextInputSelection(TextRange(5, 9))
         val navigation = compose.activity.navigationController
         compose.runOnIdle {
             val share = Intent(Intent.ACTION_SEND).putExtra(
@@ -205,10 +216,11 @@ class EditorDraftRestorationTest {
         }
         compose.onNodeWithText("Discard comment?").assertDoesNotExist()
         compose.onNodeWithTag(COMMENT).assertIsNotFocused()
-        assertFieldText(COMMENT, draft)
+        assertField(COMMENT, draft, TextRange(5, 9))
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         awaitDiscardDialog()
         compose.onNodeWithText("Cancel").performClick()
+        discardEditor()
     }
 
     @Test
@@ -284,7 +296,7 @@ class EditorDraftRestorationTest {
     }
 
     @Test
-    fun ordinaryReplyRestoresTextAndSelectionWithoutCreatingDraftFiles() {
+    fun ordinaryReplyRestoresTextAndSelectionAndDeletesFileOnDiscard() {
         val originalFiles = draftFiles()
         openEditor(EditorType.COMMENT_REPLY)
         val text = "A normal reply with a useful point."
@@ -298,8 +310,11 @@ class EditorDraftRestorationTest {
 
         compose.waitUntil(10_000) { compose.onAllNodesWithTag(COMMENT).fetchSemanticsNodes().isNotEmpty() }
         assertField(COMMENT, text, selection)
-        assertEquals(originalFiles, draftFiles())
+        compose.waitUntil(10_000) { (draftFiles() - originalFiles).size == 1 }
         discardEditor()
+        compose.waitUntil(10_000) { draftFiles() == originalFiles }
+        openEditor(EditorType.COMMENT_REPLY)
+        assertFieldText(COMMENT, "")
     }
 
     @Test
@@ -349,7 +364,7 @@ class EditorDraftRestorationTest {
     }
 
     @Test
-    fun postFieldsRestoreIndependentlyWhenBodySpillsToDisk() {
+    fun postFieldsRestoreIndependentlyWithLargeBody() {
         val originalFiles = draftFiles()
         openEditor(EditorType.POST)
         val title = "Ask HN: draft restoration"
@@ -370,17 +385,120 @@ class EditorDraftRestorationTest {
         compose.waitUntil(10_000) { draftFiles() == originalFiles }
     }
 
-    private fun openEditor(type: EditorType) {
+    @Test
+    fun widgetAndExternalLinkOfferResumeWithSelectionAndBackProtection() {
+        for (intent in listOf(
+            widgetStoriesIntent(compose.activity),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://news.ycombinator.com/item?id=47938184")),
+        )) {
+            openEditor(EditorType.COMMENT_REPLY)
+            val draft = "Keep this draft through an interruption."
+            compose.onNodeWithTag(COMMENT).performTextReplacement(draft)
+            compose.onNodeWithTag(COMMENT).performTextInputSelection(TextRange(5, 9))
+            assertField(COMMENT, draft, TextRange(5, 9))
+            compose.runOnIdle {
+                assertTrue(MainLaunchIntentRouter(compose.activity.navigationController).route(intent))
+            }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("Resume").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Draft saved").assertExists()
+            compose.onNodeWithText("Resume").performClick()
+            awaitEditor()
+            assertField(COMMENT, draft, TextRange(5, 9))
+            discardEditor()
+        }
+    }
+
+    @Test
+    fun widgetRowReturnsToThePostWithAllFieldsAndSelectionsIntact() {
+        openEditor(EditorType.POST)
+        val fields = listOf(
+            Triple("compose_editor_title", "Ask HN: draft", TextRange(4)),
+            Triple("compose_editor_url", "https://example.com", TextRange(8, 15)),
+            Triple("compose_editor_text", "Keep all three fields", TextRange(5, 8)),
+        )
+        for ((tag, text, range) in fields) {
+            compose.onNodeWithTag(tag).performTextReplacement(text)
+            compose.onNodeWithTag(tag).performTextInputSelection(range)
+        }
+        val navigation = compose.activity.navigationController
+        compose.runOnIdle {
+            val row = widgetStoryIntent(compose.activity, StoryDestination(storyId = 47938184))
+            assertTrue(MainLaunchIntentRouter(navigation).route(row))
+            assertEquals(MainDestination.STORY, navigation.navigationState.state.value.currentDestination)
+        }
+        awaitKeyboard(visible = false)
+        compose.onNodeWithText("Draft saved").assertDoesNotExist()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(10_000) {
+            navigation.navigationState.state.value.currentDestination == MainDestination.EDITOR
+        }
+        awaitEditor()
+        for ((tag, text, range) in fields) assertField(tag, text, range)
+        discardEditor()
+    }
+
+    @Test
+    fun signedOutSubmissionFailsLocallyAndPreservesReplyOnReopen() {
+        openEditor(EditorType.COMMENT_REPLY)
+        val navigation = compose.activity.navigationController
+        val accounts = navigation.scene.app.platform.accounts
+        assumeTrue(accounts.accountState.value == HackerNewsAccountState.LoggedOut)
+        val text = "Unsent reply"
+        compose.onNodeWithTag(COMMENT).performTextReplacement(text)
+        compose.onNodeWithTag("compose_editor_submit").performClick()
+        compose.waitUntil(10_000) { navigation.navigationState.state.value.failureRequest != null }
+        compose.runOnIdle { navigation.dismissFailureDetailDialog() }
+        closeTestEditor()
+        openEditor(EditorType.COMMENT_REPLY)
+        assertFieldText(COMMENT, text)
+        discardEditor()
+    }
+
+    @Test
+    fun differentParentsAndEditorTypesRestoreIndependentlyAfterLeavingAndClearing() {
+        val originalFiles = draftFiles()
+        val cases = listOf(
+            Triple(EditorType.COMMENT_REPLY, firstParentId, "First reply"),
+            Triple(EditorType.COMMENT_REPLY, firstParentId + 1, "Second reply"),
+            Triple(EditorType.TOP_LEVEL_COMMENT, firstParentId, "Top-level comment"),
+        )
+        for ((type, id, text) in cases) {
+            openEditor(type, id)
+            assertFieldText(COMMENT, "")
+            compose.onNodeWithTag(COMMENT).performTextReplacement(text)
+            closeTestEditor()
+        }
+        compose.waitUntil(10_000) { (draftFiles() - originalFiles).size == cases.size }
+        for ((type, id, text) in cases.reversed()) {
+            openEditor(type, id)
+            assertFieldText(COMMENT, text)
+            compose.onNodeWithTag(COMMENT).performTextReplacement("")
+            closeTestEditor()
+            openEditor(type, id)
+            assertFieldText(COMMENT, "")
+            closeTestEditor()
+        }
+        compose.waitUntil(10_000) { draftFiles() == originalFiles }
+    }
+
+    private fun openEditor(type: EditorType, itemId: Int = firstParentId) {
         compose.runOnIdle {
             compose.activity.navigationController.apply {
                 closeWelcome()
                 dismissChangelogDialog()
-                openEditor(EditorDestination(type = type, itemId = 1, parentText = "Parent comment", postTitle = "Draft test"))
+                openEditor(EditorDestination(type = type, itemId = itemId, parentText = "Parent comment", postTitle = "Draft test"))
             }
         }
+        awaitEditor()
+    }
+
+    private fun awaitEditor() {
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithTag("compose_editor_container").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("compose_editor_container").fetchSemanticsNodes().size == 1
         }
+        compose.waitForIdle()
     }
 
     private fun assertSmallSavedState() {
@@ -438,7 +556,7 @@ class EditorDraftRestorationTest {
     private fun draftFiles(): Set<String> = File(
         InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir,
         "editor-drafts",
-    ).walkTopDown().filter { it.isFile }.map { it.absolutePath }.toSet()
+    ).walkTopDown().filter { it.isFile && it.extension == "draft" }.map { it.absolutePath }.toSet()
 
     private companion object {
         const val COMMENT = "compose_editor_comment"

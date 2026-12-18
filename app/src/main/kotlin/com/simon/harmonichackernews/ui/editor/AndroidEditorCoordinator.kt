@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.ui.editor
 
 import androidx.lifecycle.lifecycleScope
 import com.simon.harmonichackernews.MainActivity
+import com.simon.harmonichackernews.data.BufferedEditorDraftStorage.Buffer
 import com.simon.harmonichackernews.harmonicAppComposition
 import com.simon.harmonichackernews.app.createEditorFeatureSession
 import com.simon.harmonichackernews.ui.navigation.AndroidMainNavigationController
@@ -33,7 +34,9 @@ class AndroidEditorCoordinator(
         itemId = id,
         rootStoryId = destination.rootStoryId,
     )
-    private val screenSession = EditorScreenSession(activity.lifecycleScope, featureSession)
+    private val screenSession = EditorScreenSession(
+        activity.lifecycleScope, featureSession, appComposition.platform.accounts,
+    )
     private val submittingCollectionJob: Job = activity.lifecycleScope.launch {
         screenSession.submitting.collect { controller?.updateSubmitting(it) }
     }
@@ -49,9 +52,11 @@ class AndroidEditorCoordinator(
         controller.updateSubmitting(screenSession.submitting.value)
     }
 
-    fun submit(submission: EditorSubmission) {
+    fun submit(submission: EditorSubmission, buffer: Buffer) {
+        if (awaitingWorkflowResult) return
+        // A local failure can be delivered synchronously on the main dispatcher.
         awaitingWorkflowResult = true
-        screenSession.submit(submission)
+        if (!screenSession.submit(submission, buffer)) awaitingWorkflowResult = false
     }
 
     fun close() {

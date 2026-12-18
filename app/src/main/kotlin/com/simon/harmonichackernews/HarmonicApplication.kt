@@ -11,8 +11,6 @@ import coil3.network.DeDupeConcurrentRequestStrategy
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.allowPartialImage
 import coil3.svg.SvgDecoder
-import com.simon.harmonichackernews.data.BufferedEditorDraftStorage
-import com.simon.harmonichackernews.data.FileEditorDraftStorage
 import com.simon.harmonichackernews.network.PreviewCachePolicy
 import com.simon.harmonichackernews.app.AppBootstrapPolicy
 import com.simon.harmonichackernews.app.HarmonicAppComposition
@@ -30,7 +28,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.io.files.Path
 
 /** Application-level configuration for libraries that require process-wide coordination.  */
 class HarmonicApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
@@ -38,25 +35,6 @@ class HarmonicApplication : Application(), Configuration.Provider, SingletonImag
         com.simon.harmonichackernews.network.AndroidLocalNetworkAccess(this)
     }
     private val localAiSupport: LocalAiApplicationSupport = LocalAiApplicationSupportImpl()
-    private val draftScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val editorDrafts = mutableMapOf<String, BufferedEditorDraftStorage>()
-
-    internal fun editorDraft(id: String): BufferedEditorDraftStorage =
-        editorDrafts.getOrPut(id) {
-            BufferedEditorDraftStorage(
-                FileEditorDraftStorage(
-                    Path(noBackupFilesDir.absolutePath, "editor-drafts", id),
-                ),
-                draftScope,
-                inlineLimit = 8 * 1024,
-                dispatcher = Dispatchers.IO,
-            )
-        }
-
-    internal fun discardEditorDraft(id: String) {
-        editorDrafts.remove(id)?.clear()
-    }
-
     private val preloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var deferredServicesStarted = false
     private lateinit var startup: AndroidAppStartup<HarmonicAppComposition>
@@ -144,6 +122,7 @@ class HarmonicApplication : Application(), Configuration.Provider, SingletonImag
     }
 
     internal fun onUiForeground() {
+        compositionOrNull?.editorDrafts?.prune()
         if (deferredServicesStarted) compositionOrNull?.articleCategories?.setForeground(true)
     }
 

@@ -22,9 +22,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /** The application context is inherited by ComposeWindow and all of its dialog compositions. */
-internal fun desktopApplication(content: @Composable ApplicationScope.() -> Unit) {
+internal fun desktopApplication(
+    beforeExit: suspend () -> Unit = {},
+    content: @Composable ApplicationScope.() -> Unit,
+) {
     val motion = DesktopMotionDurationScale()
     runBlocking(motion) {
         val observer = launch(Dispatchers.IO) {
@@ -35,6 +39,7 @@ internal fun desktopApplication(content: @Composable ApplicationScope.() -> Unit
         }
         try {
             awaitApplication(content)
+            withContext(Dispatchers.Main) { beforeExit() }
         } finally {
             observer.cancelAndJoin()
         }

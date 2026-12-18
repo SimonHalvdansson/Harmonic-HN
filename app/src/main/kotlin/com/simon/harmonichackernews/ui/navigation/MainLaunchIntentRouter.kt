@@ -10,8 +10,10 @@ import com.simon.harmonichackernews.navigation.AppLaunchResult
 import com.simon.harmonichackernews.navigation.AppLaunchRouter
 import com.simon.harmonichackernews.navigation.AppDestinationCodec
 import com.simon.harmonichackernews.navigation.EditorDestination
+import com.simon.harmonichackernews.navigation.MainDestination
 import com.simon.harmonichackernews.navigation.StoryDestination
 import com.simon.harmonichackernews.navigation.SubmissionsDestination
+import com.simon.harmonichackernews.platform.EditorDraftKey
 import com.simon.harmonichackernews.ui.debug.CoulombGasContract
 import com.simon.harmonichackernews.ui.editor.ComposeEditorContract
 import com.simon.harmonichackernews.ui.settings.SettingsIntents
@@ -25,8 +27,11 @@ internal class MainLaunchIntentRouter(
     private val launches = AppLaunchRouter(navigation.navigationState)
 
     fun route(intent: Intent?): Boolean {
+        val before = navigation.navigationState.state.value
+        val editor = before.editorRequest?.destination.takeIf { before.currentDestination == MainDestination.EDITOR }
         if (intent?.action == ACTION_OPEN_WIDGET_STORIES) {
             navigation.navigationState.returnToStories()
+            editor?.let(::offerResume)
             return true
         }
         return when (
@@ -35,6 +40,7 @@ internal class MainLaunchIntentRouter(
             AppLaunchResult.Routed -> {
                 if (Intent.ACTION_VIEW.equals(intent?.action, ignoreCase = true)) {
                     navigation.markExternalStoryEntry()
+                    editor?.let(::offerResume)
                 }
                 true
             }
@@ -42,6 +48,25 @@ internal class MainLaunchIntentRouter(
             is AppLaunchResult.Invalid -> {
                 navigation.showMessage(result.message)
                 false
+            }
+        }
+    }
+
+    // Shares and widget rows retain the editor as the Back destination. Only offer a shortcut
+    // when the new launch replaces the task root, and never redirect after further navigation.
+    private fun offerResume(editor: EditorDestination) {
+        val scene = navigation.scene
+        val accounts = scene.app.platform.accounts
+        val key = EditorDraftKey(accounts.currentAccount?.username, editor)
+        val buffer = scene.app.editorDrafts.active(key) ?: return
+        val target = navigation.navigationState.state.value.destinationStack
+        fun stillHere() = buffer.draft != null && accounts.currentAccount?.username == key.account &&
+            navigation.navigationState.state.value.destinationStack == target
+        buffer.whenSaved {
+            if (stillHere()) {
+                scene.userMessages.show("Draft saved", actionLabel = "Resume") {
+                    if (stillHere()) navigation.openEditor(editor)
+                }
             }
         }
     }

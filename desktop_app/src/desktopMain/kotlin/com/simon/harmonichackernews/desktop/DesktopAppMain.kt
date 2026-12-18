@@ -146,7 +146,7 @@ fun main() {
     }
     val sceneOwner = HarmonicSceneOwner(bootstrap.app)
     try {
-        desktopApplication {
+        desktopApplication(beforeExit = bootstrap.app.editorDrafts::flushAll) {
             val windowIcon = remember(desktopAppIcon) { desktopAppIcon?.toPainter() }
             val navigation by sceneOwner.scene.navigation.state.collectAsState()
             var storiesController by remember { mutableStateOf<StoriesScreenController?>(null) }

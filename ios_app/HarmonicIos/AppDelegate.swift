@@ -103,6 +103,12 @@ final class HarmonicProcess {
             at: cacheDirectory,
             withIntermediateDirectories: true
         )
+        // Keep unfinished writing on this device, outside iCloud backups.
+        var drafts = filesDirectory.appendingPathComponent("editor-drafts", isDirectory: true)
+        try? fileManager.createDirectory(at: drafts, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? drafts.setResourceValues(values)
         let runtime = IosHostRuntimeBindings(
             metadata: metadata,
             currentMinutesFromMidnight: {

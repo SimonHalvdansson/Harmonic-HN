@@ -28,6 +28,7 @@ import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.net.URI
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.Path
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +99,14 @@ class DesktopHarmonicAppBootstrap(
         ): DesktopHarmonicAppBootstrap {
             Files.createDirectories(paths.configDirectory)
             Files.createDirectories(paths.filesDirectory)
+            val privateFiles = paths.filesDirectory.resolve("private")
+            if ("posix" in privateFiles.fileSystem.supportedFileAttributeViews()) {
+                val ownerOnly = PosixFilePermissions.fromString("rwx------")
+                Files.createDirectories(privateFiles, PosixFilePermissions.asFileAttribute(ownerOnly))
+                Files.setPosixFilePermissions(privateFiles, ownerOnly)
+            } else {
+                Files.createDirectories(privateFiles)
+            }
             Files.createDirectories(paths.cacheDirectory)
             val stores = mutableListOf<DataStoreKeyValueStore>()
             fun openStore(path: Path): DataStoreKeyValueStore = runBlocking(Dispatchers.IO) {
@@ -120,6 +129,7 @@ class DesktopHarmonicAppBootstrap(
             val persistentStorage = HarmonicPersistentStorageFactory.create(
                 roots = HarmonicStorageRoots(
                     files = KotlinPath(paths.filesDirectory.toString()),
+                    privateFiles = KotlinPath(privateFiles.toString()),
                     pdfCache = KotlinPath(paths.cacheDirectory.resolve("pdf").toString()),
                 ),
                 appDataStore = appData,
@@ -142,6 +152,7 @@ class DesktopHarmonicAppBootstrap(
                 localModels = localAi.models,
                 articleEmbeddingEngine = localAi.articleEmbeddings,
                 nativeArticleEmbeddingEngine = com.simon.harmonichackernews.categorization.DesktopSystemArticleEmbeddingEngine(paths.cacheDirectory),
+                editorDrafts = persistentStorage.editorDrafts,
                 storyCacheRepository = persistentStorage.storyCacheRepository,
                 articleEmbeddingCache = persistentStorage.articleEmbeddingCache,
                 articleSnapshotStore = persistentStorage.articleSnapshotStore.takeIf {

@@ -108,6 +108,23 @@ class CaptchaActionContinuationTest {
     }
 
     @Test
+    fun editorCannotSubmitAnotherAccountsDraftEvenIfLoginChangesBeforeDispatch() = runTest {
+        var requests = 0
+        val transport = HttpClient(MockEngine {
+            requests++
+            respond("unexpected")
+        })
+        try {
+            val workflow = editor(service(transport))
+            val draft = EditorSubmission(comment = "Private reply")
+            val failure = assertIs<EditorWorkflowResult.Failure>(workflow.submitForAccount(draft, "previous-user"))
+            assertEquals(draft.comment, failure.commentDraft)
+            assertFalse(workflow.isSubmitting)
+            assertEquals(0, requests)
+        } finally { transport.close() }
+    }
+
+    @Test
     fun editorCannotResumeCapturedFormAfterAnAccountSwitch() = runTest {
         for (type in listOf(EditorType.POST, EditorType.COMMENT_REPLY)) {
             var requests = 0
@@ -218,6 +235,7 @@ class CaptchaActionContinuationTest {
             assertTrue(workflow.isSubmitting)
             release.complete(Unit)
             assertEquals(EditorWorkflowResult.Success, response.await())
+            assertFalse(workflow.isSubmitting)
             assertEquals(3, requests)
         } finally { transport.close() }
     }

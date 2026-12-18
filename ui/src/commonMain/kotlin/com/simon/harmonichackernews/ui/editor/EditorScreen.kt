@@ -96,8 +96,8 @@ import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import com.simon.harmonichackernews.ui.content.htmlAnnotatedString
 import com.simon.harmonichackernews.ui.settings.SettingsAlertDialog
 import com.simon.harmonichackernews.navigation.EditorType
+import com.simon.harmonichackernews.data.BufferedEditorDraftStorage.Buffer
 import com.simon.harmonichackernews.platform.EditorDraftField
-import com.simon.harmonichackernews.platform.EditorDraftStorage
 import com.simon.harmonichackernews.presentation.EditorSubmission
 import com.simon.harmonichackernews.presentation.EditorPolicy
 import com.simon.harmonichackernews.presentation.formatEditorCodeBlock
@@ -112,12 +112,6 @@ private enum class EditorDialog {
     Discard,
 }
 
-private enum class PostEditorField {
-    Title,
-    Url,
-    Text,
-}
-
 @Composable
 fun EditorScreen(
     type: EditorType,
@@ -130,37 +124,18 @@ fun EditorScreen(
     onClose: () -> Unit,
     onSubmit: (EditorSubmission) -> Unit,
     onOpenLink: (String) -> Unit = {},
-    draftStorage: EditorDraftStorage? = null,
-    onDraftStorageFailure: (EditorDraftStorageFailure) -> Unit = {},
+    draftStorage: Buffer? = null,
+    isCurrent: Boolean = true,
 ) {
     val titleMaxLength = EditorPolicy.TITLE_MAX_LENGTH
-    val title = rememberSaveable(
-        saver = rememberEditorTextFieldSaver(EditorDraftField.TITLE, draftStorage, onDraftStorageFailure),
-    ) {
-        TextFieldState()
+    val fields = rememberEditorDraftFields(draftStorage, type)
+    LaunchedEffect(fields, isCurrent) {
+        if (isCurrent) fields.restoreSelections() else fields.flush()
     }
-    val url = rememberSaveable(
-        saver = rememberEditorTextFieldSaver(EditorDraftField.URL, draftStorage, onDraftStorageFailure),
-    ) {
-        TextFieldState()
-    }
-    val text = rememberSaveable(
-        saver = rememberEditorTextFieldSaver(EditorDraftField.TEXT, draftStorage, onDraftStorageFailure),
-    ) {
-        TextFieldState()
-    }
-    val comment = rememberSaveable(
-        saver = rememberEditorTextFieldSaver(EditorDraftField.COMMENT, draftStorage, onDraftStorageFailure),
-    ) {
-        TextFieldState()
-    }
-    SideEffect {
-        draftStorage?.stage(EditorDraftField.TITLE, title.text.toString())
-        draftStorage?.stage(EditorDraftField.URL, url.text.toString())
-        draftStorage?.stage(EditorDraftField.TEXT, text.text.toString())
-        draftStorage?.stage(EditorDraftField.COMMENT, comment.text.toString())
-    }
-    var focusedPostField by remember { mutableStateOf<PostEditorField?>(null) }
+    val title = fields.title
+    val url = fields.url
+    val text = fields.text
+    val comment = fields.comment
     var dialog by rememberSaveable { mutableStateOf<EditorDialog?>(null) }
     var discardRequested by rememberSaveable { mutableStateOf(false) }
     var discardConfirmed by rememberSaveable { mutableStateOf(false) }
@@ -190,7 +165,10 @@ fun EditorScreen(
     }
 
     val isPost = type == EditorType.POST
-    val submission = EditorSubmission(title.text.toString(), url.text.toString(), text.text.toString(), comment.text.toString())
+    fun currentSubmission() = EditorSubmission(
+        title.text.toString(), url.text.toString(), text.text.toString(), comment.text.toString(),
+    )
+    val submission = currentSubmission()
     val validation = submission.validate(type, titleMaxLength)
     val titleTooLong = validation.titleTooLong
     val canSubmit = validation.canSubmit
@@ -221,8 +199,8 @@ fun EditorScreen(
             compact = compact,
             submitEnabled = canSubmit,
             formattingEnabled = !isPost ||
-                focusedPostField == null ||
-                focusedPostField == PostEditorField.Text,
+                fields.focused == null ||
+                fields.focused == EditorDraftField.TEXT,
             submitting = submitting,
             onItalic = {
                 applyItalicFormatting(if (isPost) text else comment)
@@ -233,9 +211,8 @@ fun EditorScreen(
             onInformation = { dialog = EditorDialog.Information },
             onSubmit = {
                 if (canSubmit && !submitting) {
-                    onSubmit(
-                        submission,
-                    )
+                    fields.flush()
+                    onSubmit(currentSubmission())
                 }
             },
         )
@@ -291,13 +268,7 @@ fun EditorScreen(
                             title = title,
                             url = url,
                             text = text,
-                            onFieldFocusChange = { field, isFocused ->
-                                if (isFocused) {
-                                    focusedPostField = field
-                                } else if (focusedPostField == field) {
-                                    focusedPostField = null
-                                }
-                            },
+                            onFieldFocusChange = fields::focusChanged,
                             titleMaxLength = titleMaxLength,
                             titleTooLong = titleTooLong,
                             modifier = Modifier.weight(1f),
@@ -317,7 +288,9 @@ fun EditorScreen(
                             state = comment,
                             reply = type == EditorType.COMMENT_REPLY,
                             compact = compactToolbar,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).onFocusChanged {
+                                fields.focusChanged(EditorDraftField.COMMENT, it.isFocused)
+                            },
                         )
                     }
                 }
@@ -357,6 +330,7 @@ fun EditorScreen(
             negativeLabel = "Cancel",
             onPositive = {
                 dialog = null
+                draftStorage?.discard()
                 discardConfirmed = true
             },
             onNegative = { dialog = null },
@@ -555,7 +529,7 @@ private fun PostFields(
     title: TextFieldState,
     url: TextFieldState,
     text: TextFieldState,
-    onFieldFocusChange: (PostEditorField, Boolean) -> Unit,
+    onFieldFocusChange: (EditorDraftField, Boolean) -> Unit,
     titleMaxLength: Int,
     titleTooLong: Boolean,
     modifier: Modifier = Modifier,
@@ -577,7 +551,7 @@ private fun PostFields(
                     .fillMaxWidth()
                     .padding(start = 16.dp, top = 8.dp, end = 16.dp)
                     .heightIn(min = 80.75.dp)
-                    .onFocusChanged { onFieldFocusChange(PostEditorField.Title, it.isFocused) }
+                    .onFocusChanged { onFieldFocusChange(EditorDraftField.TITLE, it.isFocused) }
                     .testTag("compose_editor_title"),
                 label = { Text("Title") },
                 supportingText = {
@@ -609,7 +583,7 @@ private fun PostFields(
                     .fillMaxWidth()
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp)
                     .heightIn(min = 61.25.dp)
-                    .onFocusChanged { onFieldFocusChange(PostEditorField.Url, it.isFocused) }
+                    .onFocusChanged { onFieldFocusChange(EditorDraftField.URL, it.isFocused) }
                     .testTag("compose_editor_url"),
                 label = { Text("URL") },
                 textStyle = editorTextStyle,
@@ -629,7 +603,7 @@ private fun PostFields(
                     // Weight can expand this height; long text should scroll inside the field.
                     .height(160.dp)
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp)
-                    .onFocusChanged { onFieldFocusChange(PostEditorField.Text, it.isFocused) }
+                    .onFocusChanged { onFieldFocusChange(EditorDraftField.TEXT, it.isFocused) }
                     .testTag("compose_editor_text"),
                 label = { Text("Text") },
                 textStyle = editorTextStyle,
