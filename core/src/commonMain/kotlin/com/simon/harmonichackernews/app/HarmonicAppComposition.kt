@@ -81,11 +81,13 @@ class HarmonicAppComposition(
     val metadata: AppMetadata = host.metadata
     val localModels = host.localModels
     val nowMillis = host.nowMillis
-    val editorDrafts = BufferedEditorDraftStorage(
-        host.editorDrafts,
-        CoroutineScope(network.scope.coroutineContext + Dispatchers.Main.immediate),
-        nowMillis,
-    ).also { it.prune() }
+    val editorDrafts: BufferedEditorDraftStorage by lazy {
+        BufferedEditorDraftStorage(
+            host.editorDrafts,
+            CoroutineScope(network.scope.coroutineContext + Dispatchers.Main.immediate),
+            nowMillis,
+        ).also { it.prune() }
+    }
     val storyUpdates = StoryUpdateBus()
     val webContent = WebContentService()
     val launchState = AppLaunchStateStore(host.appDataStore)
