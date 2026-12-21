@@ -617,6 +617,8 @@ internal fun HeaderDisplayPreview(
     }
 }
 
+internal const val HeaderPreviewStoryId = -1
+
 @Composable
 internal fun HeaderDisplayPreviewContent(
     settings: CommentDisplaySettings,
@@ -639,7 +641,7 @@ internal fun HeaderDisplayPreviewContent(
             shouldSmoothScroll = { false },
             story = StoryListItemSnapshot(
                 story = StorySnapshot(
-                    id = -1,
+                    id = HeaderPreviewStoryId,
                     author = "willow",
                     title = when (sample) {
                         HeaderPreviewSample.TEXT_POST -> "Ask HN: What have you built just for yourself?"

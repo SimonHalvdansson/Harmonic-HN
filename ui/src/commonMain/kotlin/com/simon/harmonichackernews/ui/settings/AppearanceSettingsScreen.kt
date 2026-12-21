@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import com.simon.harmonichackernews.resources.Res
+import com.simon.harmonichackernews.resources.ic_animation
 import com.simon.harmonichackernews.resources.ic_view_agenda
 import com.simon.harmonichackernews.resources.ic_design_services
 import com.simon.harmonichackernews.resources.ic_font_download
@@ -21,6 +22,7 @@ import com.simon.harmonichackernews.resources.settings_section_appearance
 import com.simon.harmonichackernews.settings.ExtraSidePadding
 import com.simon.harmonichackernews.settings.AppearanceBooleanPreference
 import com.simon.harmonichackernews.settings.StoryListSelector
+import com.simon.harmonichackernews.settings.StoryOpeningMode
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
 
 data class AppearanceSettingsUiState(
@@ -34,6 +36,7 @@ data class AppearanceSettingsUiState(
     val extraSidePadding: ExtraSidePadding = ExtraSidePadding.Standard,
     val storyListSelector: StoryListSelector = StoryListSelector.DROPDOWN,
     val surfaceEffectMode: SurfaceEffectMode = SurfaceEffectMode.Frosted,
+    val storyOpeningMode: StoryOpeningMode = StoryOpeningMode.Default,
 )
 
 enum class AppearanceBooleanSetting(internal val preference: AppearanceBooleanPreference) {
@@ -50,6 +53,7 @@ fun AppearanceSettingsScreen(
     onStyleRequested: () -> Unit,
     contentVersion: Int = 0,
     onExtraSidePaddingChanged: (ExtraSidePadding) -> Unit = {},
+    onStoryOpeningRequested: () -> Unit,
 ) {
     if (state.paletteTintEnabled) PreloadPalettePreviewResources()
     SettingsPage(
@@ -100,6 +104,13 @@ fun AppearanceSettingsScreen(
                     summary = "Selector, compactness",
                     icon = Res.drawable.ic_view_agenda,
                     onClick = { onNavigate(SettingsSection.StoriesHeader) },
+                )
+                SettingsDivider()
+                SettingRow(
+                    title = "Story opening",
+                    summary = state.storyOpeningMode.label,
+                    icon = Res.drawable.ic_animation,
+                    onClick = onStoryOpeningRequested,
                 )
                 SettingsDivider()
                 SettingRow(

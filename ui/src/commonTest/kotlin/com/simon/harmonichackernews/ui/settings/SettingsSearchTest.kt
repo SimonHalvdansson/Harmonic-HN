@@ -8,6 +8,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SettingsSearchTest {
+    @Test fun storyOpeningIsDiscoverableByAnimationAndModeOutsideDebug() {
+        val index = SettingsSearchIndex(entries())
+        for (query in listOf("animation", "transition", "Trace", "Bloom")) {
+            val entry = index.search(query).single { it.title == "Story opening" }
+            assertEquals(SettingsSection.Appearance.route, entry.screenRoute)
+            assertEquals(listOf("Appearance", "Layout and surfaces"), entry.path)
+        }
+    }
+
     @Test fun voiceChoiceIsOnlyIndexedWhenAvailable() {
         assertEquals("Text to speech", target("Read aloud").path.last())
         assertEquals("Text to speech", target("Show mini-player").path.last())

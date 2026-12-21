@@ -126,6 +126,8 @@ internal fun settingsSearchCatalog(
     page(SettingsSection.Licenses, "open source libraries copyright dependencies")
 
     group(SettingsSection.Appearance, "", "Choose your style" to "preset preview glass expressive simple default appearance")
+    group(SettingsSection.Appearance, "Layout and surfaces",
+        "Story opening" to "animation transition image preview post comments dissolve drift trace bloom glide lift expand")
     if (capabilities.twoPane) group(SettingsSection.Appearance, "Layout and surfaces",
         "Extra side padding" to "margins width space tablet")
     group(SettingsSection.Theme, "Color scheme",

@@ -344,6 +344,7 @@ fun AppearanceSettingsRoute(
     onStyleRequested: () -> Unit,
 ) {
     val presenter = remember(repository) { AppearanceSettingsPresenter(repository) }
+    var showStoryOpening by rememberSaveable { mutableStateOf(false) }
     val settings by repository.updates.collectAsStateWithLifecycle(initialValue = repository.snapshot())
     val splitLayout = LocalSplitPaneLayout.current
     AppearanceSettingsScreen(
@@ -362,8 +363,16 @@ fun AppearanceSettingsRoute(
         onNavigate = onNavigate,
         onStyleRequested = onStyleRequested,
         onExtraSidePaddingChanged = repository::setExtraSidePadding,
+        onStoryOpeningRequested = { showStoryOpening = true },
         contentVersion = settings.hashCode(),
     )
+    if (showStoryOpening) {
+        StoryOpeningDialog(
+            settings = settings,
+            onApply = repository::setStoryOpeningMode,
+            onDismiss = { showStoryOpening = false },
+        )
+    }
 }
 
 @Composable

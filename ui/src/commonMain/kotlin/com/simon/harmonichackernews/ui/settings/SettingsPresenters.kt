@@ -275,6 +275,7 @@ class AppearanceSettingsPresenter(
             compactHeader = settings.story.compactHeader,
             storyListSelector = settings.story.listSelector,
             surfaceEffectMode = settings.appearance.surfaceEffectMode,
+            storyOpeningMode = settings.appearance.storyOpeningMode,
         )
     }
 

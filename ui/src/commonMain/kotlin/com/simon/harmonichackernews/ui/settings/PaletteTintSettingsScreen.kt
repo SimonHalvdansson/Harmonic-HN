@@ -72,7 +72,7 @@ internal val SkylinePreviewStory = StoryRowModel(
     faviconFallback = Res.drawable.nyc_favicon, tintFaviconFallback = false,
 )
 
-private val PalettePreviewSamples = listOf(
+internal val PalettePreviewSamples = listOf(
     StoryRowModel(
         index = "1.", title = "How machines learn to see", previewText = "",
         points = 28, domain = "mit.edu", domainWithoutTopLevel = "mit",
