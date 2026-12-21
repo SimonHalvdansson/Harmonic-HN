@@ -12,6 +12,7 @@ object UserPreferenceKeys {
     const val SPLIT_RATIO_PORTRAIT = "pref_split_ratio_portrait"
     const val SPLIT_RATIO_LANDSCAPE = "pref_split_ratio_landscape"
     const val EXTRA_SIDE_PADDING = "pref_extra_side_padding"
+    const val STORY_OPENING_MODE = "pref_story_opening_mode"
     const val SHOW_POINTS = "pref_show_points"
     const val COMPACT_POINTS = "pref_compact_points"
     const val INCLUDE_TOP_LEVEL_DOMAIN = "pref_include_top_level_domain"
@@ -471,6 +472,9 @@ class StoredUserSettings(
                 ),
                 extraSidePadding = ExtraSidePadding.fromStored(
                     store.getString(UserPreferenceKeys.EXTRA_SIDE_PADDING),
+                ),
+                storyOpeningMode = StoryOpeningMode.fromStored(
+                    store.getString(UserPreferenceKeys.STORY_OPENING_MODE),
                 ),
             )
         }

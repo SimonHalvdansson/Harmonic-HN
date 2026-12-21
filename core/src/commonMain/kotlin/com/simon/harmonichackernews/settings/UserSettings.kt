@@ -199,6 +199,7 @@ data class AppearancePreferences(
     val extraSidePadding: ExtraSidePadding = ExtraSidePadding.Standard,
     val surfaceEffectMode: SurfaceEffectMode = SurfaceEffectMode.Frosted,
     val glass: GlassPreferences = GlassPreferences(),
+    val storyOpeningMode: StoryOpeningMode = StoryOpeningMode.Default,
 ) {
     fun splitRatio(orientation: SplitOrientation): Float? = when (orientation) {
         SplitOrientation.Portrait -> portraitSplitRatio

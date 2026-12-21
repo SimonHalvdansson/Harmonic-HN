@@ -315,6 +315,10 @@ class StoredSettingsMutator(
         store.putString(UserPreferenceKeys.EXTRA_SIDE_PADDING, value.storedValue)
     }
 
+    fun setStoryOpeningMode(value: StoryOpeningMode) {
+        store.putString(UserPreferenceKeys.STORY_OPENING_MODE, value.storedValue)
+    }
+
     fun setStoryListSelector(value: StoryListSelector) {
         store.putString(UserPreferenceKeys.STORY_LIST_SELECTOR, value.storedValue)
     }

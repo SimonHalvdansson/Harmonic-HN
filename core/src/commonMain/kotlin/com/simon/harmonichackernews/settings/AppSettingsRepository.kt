@@ -265,6 +265,8 @@ class AppSettingsRepository(
 
     fun setExtraSidePadding(value: ExtraSidePadding) = mutator.setExtraSidePadding(value)
 
+    fun setStoryOpeningMode(value: StoryOpeningMode) = mutator.setStoryOpeningMode(value)
+
     fun setStoryListSelector(value: StoryListSelector) = mutator.setStoryListSelector(value)
 
 
