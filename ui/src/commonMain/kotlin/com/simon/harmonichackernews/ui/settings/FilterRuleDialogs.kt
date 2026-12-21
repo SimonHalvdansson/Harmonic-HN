@@ -12,7 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
@@ -60,35 +60,18 @@ fun TitleFilterRulesDialog(
     onDismiss: () -> Unit,
     editable: Boolean = true,
 ) {
-    var rules by remember(initialRules) { mutableStateOf(initialRules.distinctBy { it.mode to it.text.lowercase() }) }
-    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-    var adding by rememberSaveable { mutableStateOf(false) }
-    fun update(updated: List<TitleFilterRule>) {
-        rules = updated.distinctBy { it.mode to it.text.lowercase() }
-        onRulesChanged(rules)
-    }
     FilterRulesDialog(
         title = "Filter by story title",
         description = "Hide stories whose titles match any of these rules. Tap a rule to edit its matching mode.",
-        rows = rules.map { FilterRuleRow("${it.mode}:${it.text.lowercase()}", it.text, it.mode.label) },
         emptyMessage = "No story title rules",
+        initialRules = initialRules,
+        keyOf = { "${it.mode}:${it.text.lowercase()}" },
+        titleOf = TitleFilterRule::text,
+        modeOf = { it.mode.label },
         editable = editable,
-        onAdd = { adding = true },
-        onEdit = { editing = it },
-        onRemove = { index -> update(rules.filterIndexed { i, _ -> i != index }) },
+        onRulesChanged = onRulesChanged,
         onDismiss = onDismiss,
-        nestedDialog = {
-            if (adding || editing != null) TitleFilterRuleEditor(
-                initialRule = editing?.let(rules::getOrNull),
-                onSave = { rule ->
-                    val index = editing
-                    update(if (index == null) rules + rule else rules.toMutableList().apply { set(index, rule) })
-                    adding = false
-                    editing = null
-                },
-                onDismiss = { adding = false; editing = null },
-            )
-        },
+        editor = { rule, save, dismiss -> TitleFilterRuleEditor(rule, save, dismiss) },
     )
 }
 
@@ -99,46 +82,25 @@ fun DomainFilterRulesDialog(
     onDismiss: () -> Unit,
     editable: Boolean = true,
 ) {
-    var rules by remember(initialRules) { mutableStateOf(initialRules.distinct()) }
-    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-    var adding by rememberSaveable { mutableStateOf(false) }
-    fun update(updated: List<DomainFilterRule>) {
-        rules = updated.distinct()
-        onRulesChanged(rules)
-    }
     FilterRulesDialog(
         title = "Filter by domain",
         description = "Hide stories from matching hosts. Each rule can include subdomains.",
-        rows = rules.map { rule ->
-            FilterRuleRow(
-                key = "${rule.legacyContainsText}:${rule.includeSubdomains}:${rule.domain}",
-                title = rule.domain,
-                mode = when {
-                    rule.legacyContainsText -> "Contains text · previous behavior"
-                    DomainFilterHostPolicy.isIpv4(rule.domain) -> "Exact IPv4 address"
-                    rule.includeSubdomains -> "Hostname and subdomains"
-                    else -> "Exact hostname"
-                },
-            )
-        },
         emptyMessage = "No domain rules",
-        editable = editable,
-        onAdd = { adding = true },
-        onEdit = { editing = it },
-        onRemove = { index -> update(rules.filterIndexed { i, _ -> i != index }) },
-        onDismiss = onDismiss,
-        nestedDialog = {
-            if (adding || editing != null) DomainFilterRuleEditor(
-                initialRule = editing?.let(rules::getOrNull),
-                onSave = { rule ->
-                    val index = editing
-                    update(if (index == null) rules + rule else rules.toMutableList().apply { set(index, rule) })
-                    adding = false
-                    editing = null
-                },
-                onDismiss = { adding = false; editing = null },
-            )
+        initialRules = initialRules,
+        keyOf = { "${it.legacyContainsText}:${it.includeSubdomains}:${it.domain}" },
+        titleOf = DomainFilterRule::domain,
+        modeOf = { rule ->
+            when {
+                rule.legacyContainsText -> "Contains text · previous behavior"
+                DomainFilterHostPolicy.isIpv4(rule.domain) -> "Exact IPv4 address"
+                rule.includeSubdomains -> "Hostname and subdomains"
+                else -> "Exact hostname"
+            }
         },
+        editable = editable,
+        onRulesChanged = onRulesChanged,
+        onDismiss = onDismiss,
+        editor = { rule, save, dismiss -> DomainFilterRuleEditor(rule, save, dismiss) },
     )
 }
 
@@ -151,18 +113,30 @@ private val TitleFilterMatchMode.label: String
     }
 
 @Composable
-private fun FilterRulesDialog(
+private fun <T : Any> FilterRulesDialog(
     title: String,
     description: String,
-    rows: List<FilterRuleRow>,
     emptyMessage: String,
+    initialRules: List<T>,
+    keyOf: (T) -> String,
+    titleOf: (T) -> String,
+    modeOf: (T) -> String,
     editable: Boolean,
-    onAdd: () -> Unit,
-    onEdit: (Int) -> Unit,
-    onRemove: (Int) -> Unit,
+    onRulesChanged: (List<T>) -> Unit,
     onDismiss: () -> Unit,
-    nestedDialog: @Composable () -> Unit,
+    editor: @Composable (T?, (T) -> Unit, () -> Unit) -> Unit,
 ) {
+    var rules by remember(initialRules) { mutableStateOf(initialRules.distinctBy(keyOf)) }
+    var editingKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    fun update(updated: List<T>) {
+        rules = updated.distinctBy(keyOf)
+        onRulesChanged(rules)
+    }
+    fun dismissEditor() {
+        adding = false
+        editingKey = null
+    }
     SettingsAlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("filter-rules-dialog"),
@@ -170,10 +144,40 @@ private fun FilterRulesDialog(
         scrollableContent = true,
         compactSpacing = true,
         text = {
-            FilterRuleListContent(description, rows, emptyMessage, editable, onAdd, onEdit, onRemove)
+            FilterRuleListContent(
+                description, rules.map { FilterRuleRow(keyOf(it), titleOf(it), modeOf(it)) },
+                emptyMessage, editable,
+                onAdd = {
+                    editingKey = null
+                    adding = true
+                },
+                onEdit = { key ->
+                    if (rules.any { keyOf(it) == key }) {
+                        adding = false
+                        editingKey = key
+                    }
+                },
+                onRemove = { key -> update(rules.filterNot { keyOf(it) == key }) },
+            )
         },
         confirmButton = { SettingsDialogTextButton(onClick = onDismiss) { Text("Done") } },
-        foreground = { nestedDialog() },
+        foreground = {
+            val key = editingKey
+            val original = if (key == null) null else rules.firstOrNull { keyOf(it) == key }
+            if (editable && (adding || original != null)) {
+                // Saving waits for the keyboard to close. Resolve the same row in the latest list.
+                val save by rememberUpdatedState<(T) -> Unit> { rule ->
+                    if (key == null) {
+                        update(rules + rule)
+                    } else {
+                        val index = rules.indexOfFirst { keyOf(it) == key }
+                        if (index >= 0) update(rules.toMutableList().apply { set(index, rule) })
+                    }
+                    dismissEditor()
+                }
+                editor(original, { save(it) }, ::dismissEditor)
+            }
+        },
     )
 }
 
@@ -184,8 +188,8 @@ internal fun FilterRuleListContent(
     emptyMessage: String,
     editable: Boolean,
     onAdd: () -> Unit,
-    onEdit: (Int) -> Unit,
-    onRemove: (Int) -> Unit,
+    onEdit: (String) -> Unit,
+    onRemove: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("filter-rule-list-content")) {
         if (!editable) Text(
@@ -210,13 +214,13 @@ internal fun FilterRuleListContent(
                         fontFamily = AppUiFontFamily, fontSize = 15.sp)
                 }
             }
-            itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
+            items(rows, key = FilterRuleRow::key) { row ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 56.dp)
                         // A disappearing item's retained layer would keep the wrap-content
                         // viewport tall; the list's size animation owns the removal instead.
                         .animateItem(tween(160), tween(280, easing = FastOutSlowInEasing), fadeOutSpec = null)
-                        .clickable(enabled = editable) { onEdit(index) }.padding(vertical = 2.dp),
+                        .clickable(enabled = editable) { onEdit(row.key) }.padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -225,10 +229,10 @@ internal fun FilterRuleListContent(
                         Text(row.mode, fontFamily = AppUiFontFamily, fontSize = 13.sp, lineHeight = 16.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
                     }
-                    IconButton(onClick = { onEdit(index) }, enabled = editable, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = { onEdit(row.key) }, enabled = editable, modifier = Modifier.size(48.dp)) {
                         Icon(painterResource(Res.drawable.ic_edit), "Edit ${row.title}")
                     }
-                    IconButton(onClick = { onRemove(index) }, enabled = editable, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = { onRemove(row.key) }, enabled = editable, modifier = Modifier.size(48.dp)) {
                         Icon(painterResource(Res.drawable.ic_close), "Remove ${row.title}")
                     }
                 }

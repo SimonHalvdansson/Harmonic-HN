@@ -4,14 +4,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import com.simon.harmonichackernews.settings.DomainFilterRule
 import com.simon.harmonichackernews.settings.TitleFilterMatchMode
+import com.simon.harmonichackernews.settings.TitleFilterRule
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.HarmonicThemeCatalog
 import java.io.File
@@ -22,6 +25,58 @@ import kotlin.test.assertTrue
 import org.jetbrains.skia.EncodedImageFormat
 
 class ConstrainedFilterRulesTest {
+    @Test
+    fun removedTitleCannotBeEditedBeforeTheNextFrame() = SwingUtilities.invokeAndWait {
+        val rules = mutableStateOf(listOf(TitleFilterRule("test.com")))
+        val harness = Harness(600, 960, 1f) {
+            TitleFilterRulesDialog(rules.value, { rules.value = it }, {})
+        }
+        try {
+            harness.removeThenEditBeforeNextFrame("test.com")
+            assertTrue(rules.value.isEmpty())
+        } finally { harness.close() }
+    }
+
+    @Test
+    fun removedDomainCannotOpenAnEditorForItsNeighbour() = SwingUtilities.invokeAndWait {
+        val remaining = DomainFilterRule("other.com")
+        val rules = mutableStateOf(listOf(DomainFilterRule("test.com"), remaining))
+        val harness = Harness(600, 960, 1f) {
+            DomainFilterRulesDialog(rules.value, { rules.value = it }, {})
+        }
+        try {
+            harness.removeThenEditBeforeNextFrame("test.com")
+            assertEquals(listOf(remaining), rules.value)
+        } finally { harness.close() }
+    }
+
+    @Test
+    fun savingDuringAListReorderUpdatesOnlyTheOriginalDomain() = SwingUtilities.invokeAndWait {
+        val first = DomainFilterRule("first.com")
+        val second = DomainFilterRule("second.com")
+        val rules = mutableStateOf(listOf(first, second))
+        val harness = Harness(600, 960, 1f) {
+            DomainFilterRulesDialog(rules.value, { rules.value = it }, {})
+        }
+        try {
+            harness.frames()
+            val edit = harness.byDescription("Edit second.com")
+            assertTrue(edit.config[SemanticsActions.OnClick].action!!.invoke())
+            harness.frames()
+            val field = harness.nodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "domain-filter-rule-input" }
+            assertTrue(field.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("updated.com")))
+            harness.frames()
+            val save = harness.nodes().first {
+                it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Save rule" } == true
+            }
+            assertTrue(save.config[SemanticsActions.OnClick].action!!.invoke())
+            // The editor defers its save callback until the keyboard has closed.
+            rules.value = listOf(second, first)
+            harness.frames()
+            assertEquals(listOf(DomainFilterRule("updated.com"), first), rules.value)
+        } finally { harness.close() }
+    }
+
     @Test
     fun titleEditorChoicesAndPreviewRemainReachableAtDoubleTextSize() = SwingUtilities.invokeAndWait {
         for (width in listOf(208, 280, 480)) for (scale in listOf(1f, 2f)) {
@@ -51,8 +106,8 @@ class ConstrainedFilterRulesTest {
     fun longModeRowsGrowAndKeepTheirEditAndRemoveTargets() = SwingUtilities.invokeAndWait {
         for (width in listOf(208, 280, 480)) for (scale in listOf(1f, 2f)) {
             val mode = "Contains text · previous behavior"
-            var edited = -1
-            var removed = -1
+            var edited: String? = null
+            var removed: String? = null
             val harness = Harness(width, 1_600, scale) {
                 FilterRuleListContent("Saved domain rules", listOf(FilterRuleRow("legacy", "a-long-domain.example", mode)),
                     "No rules", true, {}, { edited = it }, { removed = it })
@@ -68,8 +123,8 @@ class ConstrainedFilterRulesTest {
                 harness.assertTouchTarget(remove)
                 assertTrue(edit.config[SemanticsActions.OnClick].action!!.invoke())
                 assertTrue(remove.config[SemanticsActions.OnClick].action!!.invoke())
-                assertEquals(0, edited)
-                assertEquals(0, removed)
+                assertEquals("legacy", edited)
+                assertEquals("legacy", removed)
                 harness.evidence("filter-list-$width-${scale}x")
             } finally { harness.close() }
         }
@@ -108,6 +163,18 @@ class ConstrainedFilterRulesTest {
         }
         fun byDescription(text: String): SemanticsNode = nodes().first {
             it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf(text)
+        }
+        fun removeThenEditBeforeNextFrame(label: String) {
+            frames()
+            val remove = byDescription("Remove $label").boundsInRoot.center
+            val edit = byDescription("Edit $label").boundsInRoot.center
+            for (point in listOf(remove, edit)) {
+                scene.sendPointerEvent(PointerEventType.Press, point)
+                scene.sendPointerEvent(PointerEventType.Release, point)
+            }
+            frames()
+            assertTrue(nodes().none { it.config.getOrNull(SemanticsActions.SetText) != null },
+                "A queued tap on a deleted rule must not open an editor")
         }
         private fun scroll(tag: String, amount: Float) {
             val node = nodes().single { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
