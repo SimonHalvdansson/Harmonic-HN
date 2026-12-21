@@ -70,9 +70,10 @@ class StoryFeedRuntime(
                     store.fail(StoryLoadFailure.GENERAL)
                     StoryFeedApplication(false, loadVisibleStories = false)
                 } else {
-                    store.replace(result.stories)
+                    val stories = result.stories.distinctBy(Story::id)
+                    store.replace(stories)
                     store.markLoadedThrough(store.stories.lastIndex)
-                    StoryFeedApplication(true, loadVisibleStories = false, result.stories)
+                    StoryFeedApplication(true, loadVisibleStories = false, stories)
                 }
             }
         }
@@ -104,7 +105,7 @@ class StoryFeedRuntime(
         sessionState.scrapedFrontpageNextPageUrl = page.nextPageUrl
         val newStories = StoryPlaceholderFactory.createNew(
             existingStories = store.stories,
-            itemIds = page.itemIds,
+            itemIds = page.itemIds.distinct(),
             commentIds = page.commentIds.toSet(),
             readIds = readStoryIds(),
             hiddenIds = hiddenStoryIds(),
@@ -154,7 +155,8 @@ class StoryFeedRuntime(
         cachedStories: Map<Int, Story> = emptyMap(),
     ): MutableList<Story> = StoryPlaceholderFactory.reconcile(
         existingStories = existingStories,
-        itemIds = itemIds,
+        // The list uses the story ID as its row key. Keep the first occurrence in feed order.
+        itemIds = itemIds.distinct(),
         commentIds = commentIds,
         readIds = readStoryIds(),
         hiddenIds = hiddenStoryIds(),

@@ -12,6 +12,40 @@ import kotlin.test.assertTrue
 
 class StoryFeedRuntimeTest {
     @Test
+    fun duplicateIdsProduceOneRowPerStoryInFirstSeenOrderAcrossRefreshes() {
+        val runtime = runtime(StoriesSessionState())
+        val store = StoryListStore()
+        fun apply(vararg ids: Int) = runtime.applyInitial(
+            store, StoryType.TOP_STORIES, StoryFeedResult.ItemIds(ids.toList()),
+        )
+
+        val initial = apply(101, 102, 101)
+        assertEquals(listOf(101, 102), store.state.value.items.map { it.id })
+        assertEquals(listOf(101, 102), initial.loadedStories.map(Story::id))
+        val retained = store.stories.first()
+
+        val refreshed = apply(103, 103, 101, 102, 101)
+        assertEquals(listOf(103, 101, 102), store.state.value.items.map { it.id })
+        assertEquals(listOf(103, 101, 102), refreshed.loadedStories.map(Story::id))
+        assertSame(retained, store.stories[1])
+    }
+
+    @Test
+    fun directoryKeepsOnlyTheFirstRowWithEachKey() {
+        val first = Story("First", -1, true, false)
+        val second = Story("Second", -2, true, false)
+        val store = StoryListStore()
+        val result = runtime(StoriesSessionState()).applyInitial(
+            store, StoryType.TOP_STORIES,
+            StoryFeedResult.LinkDirectory(listOf(first, second, Story("Duplicate", -1, true, false))),
+        )
+
+        assertEquals(listOf(first, second), store.stories)
+        assertEquals(listOf(first, second), result.loadedStories)
+        assertSame(first, store.stories.first())
+    }
+
+    @Test
     fun rejectedFeedKeepsCachedLabelUntilAFeedIsApplied() {
         val store = StoryListStore()
         val runtime = runtime(StoriesSessionState())
@@ -87,7 +121,7 @@ class StoryFeedRuntimeTest {
             StoryType.BEST_STORIES,
             StoryFeedResult.Scraped(
                 HackerNewsListPage(
-                    itemIds = listOf(1, 2),
+                    itemIds = listOf(1, 2, 1),
                     commentIds = listOf(2),
                     nextPageUrl = "page-2",
                 ),
@@ -103,13 +137,14 @@ class StoryFeedRuntimeTest {
             store,
             StoryType.BEST_STORIES,
             HackerNewsListPage(
-                itemIds = listOf(2, 3),
+                itemIds = listOf(2, 3, 3),
                 commentIds = emptyList(),
                 nextPageUrl = null,
             ),
         )
 
         assertTrue(next.applied)
+        assertEquals(listOf(3), next.loadedStories.map(Story::id))
         assertEquals(listOf(1, 2, 3), store.stories.map(Story::id))
         assertFalse(store.state.value.canLoadMore)
         assertEquals(null, session.scrapedFrontpageNextPageUrl)
