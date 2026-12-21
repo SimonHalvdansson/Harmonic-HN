@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.time.Clock
 
 /** Persistent, size-bounded metadata for offline bookmark and history search. */
 class SavedStorySearchCache internal constructor(
@@ -90,6 +91,8 @@ internal data class SavedStorySearchMetadata(
     val pdfTitle: String?,
     val videoTitle: String?,
     val rootStory: CommentMasterSnapshot? = null,
+    // Older entries have no timestamp. They can still be shown while we refresh them.
+    val loadedAtMillis: Long? = null,
 ) {
     fun toStory(read: Boolean): Story = Story().also { applyTo(it, read) }
 
@@ -114,11 +117,15 @@ internal data class SavedStorySearchMetadata(
     }
 
     companion object {
-        fun from(story: Story) = SavedStorySearchMetadata(
+        fun from(
+            story: Story,
+            loadedAtMillis: Long = Clock.System.now().toEpochMilliseconds(),
+        ) = SavedStorySearchMetadata(
             story.toSnapshot().let { snapshot ->
                 story.originalCreatedAtEpochSeconds?.let { snapshot.copy(createdAtEpochSeconds = it) } ?: snapshot
             }, story.isLink, story.pdfTitle, story.videoTitle,
             if (story.isComment && story.rootStoryId > 0) story.rootStorySnapshot() else null,
+            loadedAtMillis,
         )
     }
 }

@@ -67,6 +67,7 @@ class StorySearchStore(
     private val controller: StorySearchController = StorySearchController(),
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val savedSearchCache: SavedStorySearchCache? = null,
+    private val isOnline: () -> Boolean = { true },
 ) {
     private val mutableState = MutableStateFlow(StorySearchUiState())
     val state: StateFlow<StorySearchUiState> = mutableState.asStateFlow()
@@ -312,10 +313,11 @@ class StorySearchStore(
 
         val retainedIds = ids.toSet()
         val now = nowMillis()
+        val online = isOnline()
         collectionMetadata.entries.removeAll { (id, cached) ->
-            val expired = id !in retainedIds || now < cached.loadedAt || now - cached.loadedAt >= COLLECTION_METADATA_TTL_MILLIS
-            if (expired) collectionMetadataBytes -= cached.estimatedBytes
-            expired
+            val removed = id !in retainedIds
+            if (removed) collectionMetadataBytes -= cached.estimatedBytes
+            removed
         }
 
         fun isRead(id: Int) = source == StorySearchSource.HISTORY || isStoryRead(id)
@@ -329,7 +331,7 @@ class StorySearchStore(
         if (requestGeneration != generation) throw CancellationException("Search was superseded")
 
         val matches = mutableMapOf<Int, Story>()
-        val missing = ArrayList<IndexedValue<Int>>()
+        val toLoad = ArrayList<IndexedValue<Int>>()
         fun addMatch(index: Int, story: Story) {
             if (controller.shouldIncludeCollectionStory(story, normalizedQuery, filter)) matches[index] = story
         }
@@ -340,17 +342,22 @@ class StorySearchStore(
         ids.forEachIndexed { index, id ->
             val metadata = collectionMetadata[id]?.metadata ?: cached[id]
             if (metadata == null) {
-                missing.add(IndexedValue(index, id))
+                toLoad.add(IndexedValue(index, id))
             } else if (metadata.story.title?.lowercase()?.contains(normalizedQuery) == true) {
                 addMatch(index, metadata.toStory(isRead(id)))
+                // Refresh even when stale point or comment counts currently exclude the story.
+                val loadedAt = metadata.loadedAtMillis
+                if (online && (loadedAt == null || now < loadedAt || now - loadedAt >= COLLECTION_METADATA_TTL_MILLIS)) {
+                    toLoad.add(IndexedValue(index, id))
+                }
             }
         }
-        for ((id, metadata) in cached) rememberCollectionStory(id, CachedCollectionStory(metadata, now))
+        for ((id, metadata) in cached) rememberCollectionStory(id, CachedCollectionStory(metadata))
         var publishedMatches = matches.size
-        if (matches.isNotEmpty() && missing.isNotEmpty()) publish { copy(stories = sortedMatches()) }
+        if (matches.isNotEmpty() && toLoad.isNotEmpty()) publish { copy(stories = sortedMatches()) }
 
         var failed = 0
-        for ((batchNumber, batch) in missing.asSequence().chunked(COLLECTION_BATCH_SIZE).withIndex()) {
+        for ((batchNumber, batch) in toLoad.asSequence().chunked(COLLECTION_BATCH_SIZE).withIndex()) {
             val loaded = arrayOfNulls<CollectionStoryLoad>(batch.size)
             val nextIndexMutex = Mutex()
             var nextIndex = 0
@@ -376,16 +383,20 @@ class StorySearchStore(
             val records = ArrayList<SavedStorySearchMetadata>()
             batch.forEachIndexed { batchIndex, (index, id) ->
                 val outcome = checkNotNull(loaded[batchIndex])
-                if (outcome.failed) failed++
+                if (outcome.failed) {
+                    failed++
+                    return@forEachIndexed
+                }
+                matches.remove(index)
                 outcome.story?.let { story ->
                     story.isRead = isRead(id)
-                    val metadata = SavedStorySearchMetadata.from(story)
-                    rememberCollectionStory(id, CachedCollectionStory(metadata, nowMillis()))
+                    val metadata = SavedStorySearchMetadata.from(story, nowMillis())
+                    rememberCollectionStory(id, CachedCollectionStory(metadata))
                     records += metadata
                     addMatch(index, story)
                 }
             }
-            if (matches.size != publishedMatches && batch.last() != missing.last() &&
+            if (matches.size != publishedMatches && batch.last() != toLoad.last() &&
                 (publishedMatches == 0 || batchNumber % COLLECTION_BATCHES_PER_UPDATE == 0)
             ) {
                 publish { copy(stories = sortedMatches()) }
@@ -397,7 +408,7 @@ class StorySearchStore(
         SearchResult(
             stories = sortedMatches(),
             canLoadMore = false,
-            failure = StoryLoadFailure.GENERAL.takeIf { failed == ids.size },
+            failure = StoryLoadFailure.GENERAL.takeIf { failed == ids.size && matches.isEmpty() },
         )
     }
 
@@ -491,10 +502,7 @@ class StorySearchStore(
         collectionMetadataBytes += cached.estimatedBytes
     }
 
-    private data class CachedCollectionStory(
-        val metadata: SavedStorySearchMetadata,
-        val loadedAt: Long,
-    ) {
+    private class CachedCollectionStory(val metadata: SavedStorySearchMetadata) {
         private val story get() = metadata.story
         val estimatedBytes = 512L + 2L * ((story.title?.length ?: 0) + (story.text?.length ?: 0) +
             (story.url?.length ?: 0) + (story.author?.length ?: 0) +

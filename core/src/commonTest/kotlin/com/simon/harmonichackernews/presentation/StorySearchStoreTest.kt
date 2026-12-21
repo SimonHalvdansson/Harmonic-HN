@@ -7,6 +7,7 @@ import com.simon.harmonichackernews.network.AlgoliaSearchPage
 import com.simon.harmonichackernews.data.Comment
 import com.simon.harmonichackernews.data.InMemoryStoryCacheFileStore
 import com.simon.harmonichackernews.data.SavedStorySearchCache
+import com.simon.harmonichackernews.data.SavedStorySearchMetadata
 import com.simon.harmonichackernews.data.Story
 import com.simon.harmonichackernews.network.AlgoliaRepository
 import com.simon.harmonichackernews.network.AlgoliaSubmissionType
@@ -220,6 +221,76 @@ class StorySearchStoreTest {
         reopened.search("Kotlin", forceRefresh = true)
         runCurrent()
         assertEquals(listOf(1, 2, 2), requested)
+    }
+
+    @Test
+    fun persistedMetadataKeepsItsAgeAndRefreshReappliesPointsAndCommentsFilters() = runTest {
+        val files = InMemoryStoryCacheFileStore()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var now = 0L
+        val requested = mutableListOf<Int>()
+        val refresh = CompletableDeferred<Unit>()
+        fun recreate() = store(
+            backgroundScope, bookmarkIds = listOf(1, 2, 3), nowMillis = { now },
+            savedSearchCache = SavedStorySearchCache(files, dispatcher),
+            getStory = { id ->
+                requested += id
+                if (now > 0) refresh.await()
+                story(id).apply {
+                    if (id == 3) title = "Unrelated"
+                    score = if (id == 1 && now == 0L) 93 else 139
+                    descendants = if (id == 2 && now > 0) 20 else 30
+                }
+            },
+        ).also {
+            it.selectSource(StorySearchSource.BOOKMARKS)
+            it.selectMinimumPoints(3)
+            it.selectMinimumComments(2)
+        }
+        recreate().search("Kotlin")
+        runCurrent()
+        requested.clear()
+        now = 59_999L
+        val search = recreate()
+        search.search("Kotlin")
+        runCurrent()
+        assertTrue(requested.isEmpty())
+        now = 60_000L
+        search.search("Kotlin")
+        runCurrent()
+        assertEquals(listOf(1, 2), requested)
+        assertEquals(2, search.state.value.stories.single().id)
+        refresh.complete(Unit)
+        runCurrent()
+        assertEquals(1, search.state.value.stories.single().id)
+        val reopened = recreate()
+        reopened.search("Kotlin")
+        runCurrent()
+        assertEquals(1, reopened.state.value.stories.single().id)
+        assertEquals(listOf(1, 2), requested)
+    }
+
+    @Test
+    fun legacyHistoryIsSearchableOfflineAndSurvivesFailedRevalidation() = runTest {
+        val cache = SavedStorySearchCache(InMemoryStoryCacheFileStore(), StandardTestDispatcher(testScheduler))
+        cache.store(listOf(SavedStorySearchMetadata.from(story(1)).copy(loadedAtMillis = null)))
+        var online = false
+        var attempts = 0
+        val search = store(
+            backgroundScope, readIds = listOf(1), savedSearchCache = cache, isOnline = { online },
+            getStory = { attempts++; error("Connection lost") },
+        )
+        search.selectSource(StorySearchSource.HISTORY)
+        search.search("Kotlin")
+        runCurrent()
+        assertEquals(0, attempts)
+        assertEquals(1, search.state.value.stories.single().id)
+        online = true
+        search.search("Kotlin")
+        runCurrent()
+        assertEquals(1, attempts)
+        assertEquals(1, search.state.value.stories.single().id)
+        assertNull(search.state.value.failure)
     }
 
     @Test
@@ -797,6 +868,7 @@ class StorySearchStoreTest {
         controller: StorySearchController = StorySearchController(),
         nowMillis: () -> Long = { 0L },
         savedSearchCache: SavedStorySearchCache? = null,
+        isOnline: () -> Boolean = { true },
     ) = StorySearchStore(
         scope = scope,
         algoliaRepository = object : AlgoliaRepository {
@@ -817,6 +889,7 @@ class StorySearchStoreTest {
         controller = controller,
         nowMillis = nowMillis,
         savedSearchCache = savedSearchCache,
+        isOnline = isOnline,
     )
 
     private fun story(id: Int) = Story("Kotlin", id, true, false)

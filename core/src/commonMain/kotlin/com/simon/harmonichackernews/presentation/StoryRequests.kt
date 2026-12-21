@@ -78,6 +78,7 @@ class StoryRequests(
     hiddenStoryIds: () -> Set<Int>,
     storyLoadFailurePercent: () -> Int = { 0 },
     private val savedSearchCache: SavedStorySearchCache? = null,
+    isOnline: () -> Boolean = { true },
 ) {
     private val storyVisibilityPolicy = StoryVisibilityPolicy()
     val searchStore = StorySearchStore(
@@ -99,6 +100,7 @@ class StoryRequests(
         },
         hiddenStoryIds = hiddenStoryIds,
         savedSearchCache = savedSearchCache,
+        isOnline = isOnline,
     )
 
     private val mutableEffects = MutableSharedFlow<StoryRequestEvent>(extraBufferCapacity = 16)

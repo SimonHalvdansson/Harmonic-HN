@@ -126,6 +126,7 @@ fun HarmonicAppComposition.createStoriesFeatureStore(
         hiddenStoryIds = { host.platform.history.historyState.value.hiddenIds(host.userSettings.story.readBehavior) },
         storyLoadFailurePercent = { host.userSettings.debug.storyLoadFailurePercent },
         savedSearchCache = this.host.storyCacheRepository.savedStorySearchCache,
+        isOnline = host.platform.connectivity::isOnline,
     )
     val runtime = StoriesFeatureRuntime(
         scope = featureScope,
