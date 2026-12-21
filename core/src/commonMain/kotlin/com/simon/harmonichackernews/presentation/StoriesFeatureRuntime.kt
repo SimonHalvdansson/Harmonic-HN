@@ -795,7 +795,7 @@ class StoriesFeatureRuntime(
         showMainLoadingIndicator: Boolean,
         preserveVisibleStoryCount: Boolean,
     ) {
-        if (currentType.isBookmarks) bookmarksChanged = false
+        if (!searching && currentType.isBookmarks) bookmarksChanged = false
         sessionState.showRefreshPrompt = false
         val type = currentType
         val plan = StoryFeedRefreshPolicy.plan(
@@ -1095,7 +1095,11 @@ class StoriesFeatureRuntime(
     }
 
     fun notifySavedItemsChanged(source: SavedItemSource) {
-        if (source == SavedItemSource.BOOKMARKS) bookmarksChanged = true
+        if (source != SavedItemSource.BOOKMARKS) return
+        bookmarksChanged = true
+        if (searching && searchOptions.state.value.options.source == StorySearchSource.BOOKMARKS) {
+            retrySearch()
+        }
     }
 
     fun handleMenuAction(action: StoriesMenuAction) {
@@ -1158,7 +1162,7 @@ class StoriesFeatureRuntime(
     }
 
     private fun toggleBookmark(story: Story) {
-        val bookmarksList = currentType.isBookmarks
+        val bookmarksList = !searching && currentType.isBookmarks
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val bookmarked = savedItemActions.toggleBookmarkAtomic(story.id)
             if (bookmarked) requests.rememberSavedStories(listOf(story))

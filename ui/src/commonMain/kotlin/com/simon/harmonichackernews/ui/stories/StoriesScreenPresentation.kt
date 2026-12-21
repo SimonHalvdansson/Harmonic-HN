@@ -91,7 +91,7 @@ internal fun storiesScreenPresentation(
     val shell = StoriesShellPresentationPolicy.present(
         StoriesShellPresentationInput(
             searching = state.searching,
-            submittedSearch = state.searchDraft.trim().isNotEmpty(),
+            submittedSearch = state.search.submitted,
             storyCount = state.activeItems.size,
             searchLoading = state.search.loading,
             loadingFailed = listState.failure != null,

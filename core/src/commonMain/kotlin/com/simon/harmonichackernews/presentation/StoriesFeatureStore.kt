@@ -32,6 +32,7 @@ data class StoriesSearchSnapshot(
     val commentsLabel: String,
     val options: StorySearchOptions,
     val loading: Boolean,
+    val submitted: Boolean = false,
 )
 
 /** Complete immutable feature state consumed by every Stories host. */
@@ -396,6 +397,7 @@ class StoriesFeatureStore internal constructor(
                 commentsLabel = runtime.searchOptions.minimumCommentsLabel,
                 options = searchState.options,
                 loading = searchState.loading,
+                submitted = searchState.mode == StorySearchMode.QUERY,
             ),
             refreshIndicatorShowing = runtime.refreshIndicatorShowing,
             updateAvailable = sessionState.showRefreshPrompt,

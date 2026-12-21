@@ -172,6 +172,32 @@ class StoryRequestsTest {
     }
 
     @Test
+    fun removingTheLastBookmarkUpdatesAnActiveSearchFromTopStories() = runTest {
+        val session = StoriesSessionState()
+        val saved = SavedItemsRepository(MemoryKeyValueStore())
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = SavedStorySearchCache(InMemoryStoryCacheFileStore(), dispatcher)
+        cache.store(listOf(SavedStorySearchMetadata.from(Story("Kotlin", 7, true, false))))
+        saved.saveItems(SavedItemSource.BOOKMARKS, listOf(TimestampedItem(7, 1_000L)))
+        val runtime = cacheRuntime(
+            backgroundScope, session, saved,
+            storyRequests(session, saved, backgroundScope, savedSearchCache = cache), dispatcher,
+        )
+        backgroundScope.launch { saved.changes.collect { runtime.notifySavedItemsChanged(it.source) } }
+        runtime.mainStore.replace(listOf(Story("Retained", 42, true, false)))
+        runtime.openSearch()
+        runtime.selectSearchOption(StorySearchOption.SOURCE, StorySearchSource.BOOKMARKS.ordinal)
+        runtime.submitSearch("")
+        runCurrent()
+        assertEquals(7, runtime.searchStories.single().id)
+        runtime.handlePreviewAction(runtime.searchStories.single(), StoryPreviewActionKind.Bookmark)
+        runCurrent()
+        assertTrue(runtime.searchStories.isEmpty())
+        assertEquals(StorySearchMode.QUERY, runtime.searchOptions.state.value.mode)
+        assertEquals(42, runtime.mainStories.single().id)
+    }
+
+    @Test
     fun openingSearchDefaultsToTheCurrentTabAndResetsPreviousSource() = runTest {
         val session = StoriesSessionState()
         val saved = SavedItemsRepository(MemoryKeyValueStore())
