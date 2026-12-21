@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.utils
 
 import com.simon.harmonichackernews.network.toNetworkUrlOrNull
 import com.simon.harmonichackernews.serialization.JsonStringCodec
+import com.simon.harmonichackernews.settings.DomainFilterHostPolicy
 import kotlin.time.Clock
 
 data class HackerNewsItemLink(
@@ -107,22 +108,15 @@ object ArchiveRedirectPolicy {
         }
     }
 
+    /** Reject the entire edit if any entry is invalid. Stored lists still recover valid rules. */
+    fun parseDomainInput(value: String): List<String> {
+        val domains = value.split(',').map { normalizeDomain(it).ifEmpty { return emptyList() } }
+        return domains.distinct()
+    }
+
     fun normalizeDomain(value: String?): String {
-        if (value.isNullOrBlank()) return ""
-        var normalized = value.trim().lowercase()
-        if (normalized.startsWith("//")) {
-            normalized = "https:$normalized"
-        } else if (!normalized.contains("://")) {
-            normalized = "https://$normalized"
-        }
-        val parsedHost = normalized.toNetworkUrlOrNull()?.host
-        if (!parsedHost.isNullOrEmpty()) normalized = parsedHost
-        else normalized = normalized.substringBefore('/')
-        normalized = normalized.substringBefore(':').trim('.')
-        if (normalized.startsWith("www.")) normalized = normalized.removePrefix("www.")
-        return normalized.takeIf {
-            '.' in it && it.all { character -> character.isLetterOrDigit() || character in ".-" }
-        }.orEmpty()
+        val domain = DomainFilterHostPolicy.normalize(value.orEmpty())?.removePrefix("www.") ?: return ""
+        return domain.takeIf { '.' in it }.orEmpty()
     }
 
     fun redirectUrl(url: String?, configuredDomains: Collection<String>): String? {

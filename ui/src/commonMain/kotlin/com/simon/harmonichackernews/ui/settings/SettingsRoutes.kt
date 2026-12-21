@@ -671,8 +671,8 @@ fun WebLinksSettingsRoute(
             emptyMessage = "No archive redirect domains",
             suggestedItems = ArchiveRedirectDomainCatalog.suggested,
             suggestionsLabel = "Suggested domains",
-            parseInput = ArchiveRedirectPolicy::parseDomains,
-            emptyInputError = "Enter a domain",
+            parseInput = ArchiveRedirectPolicy::parseDomainInput,
+            emptyInputError = "Enter valid domains separated by commas",
             onItemsChanged = presenter::setArchiveDomains,
             onDismiss = { dialog = null },
         )

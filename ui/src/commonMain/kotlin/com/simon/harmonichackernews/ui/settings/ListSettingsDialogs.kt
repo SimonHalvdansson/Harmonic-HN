@@ -296,10 +296,9 @@ fun StringListEditorDialog(
         items.none { it.equals(suggestion, ignoreCase = true) }
     }
 
-    val additions = remember(input, parseInput, items) {
-        newEditorItems(items, parseInput(input))
-    }
-    val canAdd = additions.isNotEmpty()
+    val parsed = remember(input, parseInput) { parseInput(input) }
+    val invalid = input.isNotBlank() && parsed.isEmpty() && emptyInputError.isNotEmpty()
+    val canAdd = remember(items, parsed) { newEditorItems(items, parsed).isNotEmpty() }
 
     fun updateItems(updated: List<String>) {
         if (dismissal.isClosing) return
@@ -345,6 +344,10 @@ fun StringListEditorDialog(
                         onValueChange = { if (!dismissal.isClosing) input = it },
                         modifier = Modifier.weight(1f).focusRequester(focusRequester),
                         label = { Text(inputLabel) },
+                        isError = invalid,
+                        supportingText = if (invalid) {
+                            { Text(emptyInputError) }
+                        } else null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = if (disableSuggestions) {

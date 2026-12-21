@@ -31,6 +31,21 @@ class UrlPoliciesTest {
     }
 
     @Test
+    fun archiveDomainEditsRequireEveryHostToBeValid() {
+        for (invalid in listOf("broken..org", "missingdot", "-bad.org", "bad-.org", "example.org:abc", "")) {
+            assertEquals(emptyList(), ArchiveRedirectPolicy.parseDomainInput("example.com,$invalid"))
+        }
+        assertEquals(
+            listOf("example.com", "xn--bcher-kva.de"),
+            ArchiveRedirectPolicy.parseDomainInput("https://WWW.Example.com:8443/path,example.com., bücher.de"),
+        )
+        assertEquals(
+            listOf("example.com"),
+            ArchiveRedirectPolicy.parseDomains("example.com,broken..org,missingdot"),
+        )
+    }
+
+    @Test
     fun testArchiveRedirectPolicyNormalizeDomain() {
         assertEquals("test.com", ArchiveRedirectPolicy.normalizeDomain("test.com"))
         assertEquals("test.com", ArchiveRedirectPolicy.normalizeDomain("https://test.com"))
