@@ -207,7 +207,7 @@ fun CommentsSettingsScreen(
             }
             row {
                 SegmentedSetting(
-                    title = "Collect links",
+                    title = "Link formatting",
                     options = CollectedLinksMode.entries.map { it to it.label },
                     selected = CollectedLinksMode.from(state.collectLinks, state.expandedReferenceLinks),
                     onSelected = onCollectedLinksModeChanged,

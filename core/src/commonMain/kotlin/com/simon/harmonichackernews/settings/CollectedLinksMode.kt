@@ -1,7 +1,7 @@
 package com.simon.harmonichackernews.settings
 
 enum class CollectedLinksMode(val label: String) {
-    Off("Off"), Small("1 line"), Expanded("2 lines");
+    Off("Original"), Small("Compact"), Expanded("Detailed");
 
     companion object {
         fun from(enabled: Boolean, expanded: Boolean): CollectedLinksMode = when {

@@ -178,7 +178,7 @@ internal fun settingsSearchCatalog(
         "Glass comments" to "surface effect translucent presets replies",
         "Display style" to "flat filled raised outlined cards border",
         "Text size" to "font bigger smaller accessibility zoom",
-        "Collect links" to "reference links collect references urls expand collapse",
+        "Link formatting" to "reference links collect references urls expand collapse original compact detailed",
         "Highlight author and time" to "highlight metadata author username date time timestamp bold",
         "Mark new comments" to "unread new replies highlight dot")
     group(SettingsSection.Comments, "Interactions",
