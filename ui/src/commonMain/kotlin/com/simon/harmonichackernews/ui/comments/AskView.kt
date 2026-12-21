@@ -279,7 +279,7 @@ internal fun AskSurface(
                                         Modifier.size(20.dp).graphicsLayer { rotationZ = caretRotation },
                                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
                                 }
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(if (summaryText == null) 2.dp else 6.dp))
                                 if (summaryText != null) {
                                     Text(subject.story.title.orEmpty(), fontFamily = typography.family,
                                         fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
