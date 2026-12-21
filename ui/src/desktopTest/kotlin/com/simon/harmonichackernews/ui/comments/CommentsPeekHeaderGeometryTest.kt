@@ -10,9 +10,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -188,6 +190,18 @@ class CommentsPeekHeaderGeometryTest {
             val ink = (24 until height).firstNotNullOf { y ->
                 (16 until 96).firstOrNull { x -> compact[x, y].red < 0.5f }?.let { x -> IntOffset(x, y) }
             }
+            // Navigation retains the thread but skips drawing it while another page covers it.
+            thread.covered.value = true
+            owner.lifecycle.currentState = Lifecycle.State.CREATED
+            thread.frames()
+            thread.covered.value = false
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            thread.frames()
+            assertFalse(thread.peek.storyHeaderVisible)
+            assertEquals(height.toFloat(), thread.peek.visibleBottomInWindow())
+            assertEquals(compact[ink.x, ink.y], thread.pixel(ink.x, ink.y),
+                "The full-height peek must still paint its title after returning to the thread")
+
             val shift = ink.y - 12
             thread.scroll(shift.toFloat())
             val originalInk = compact[ink.x, ink.y]
@@ -224,10 +238,11 @@ class CommentsPeekHeaderGeometryTest {
         var commits = 0
             private set
         private var time = 0L
+        val covered = mutableStateOf(false)
         private val scene = ImageComposeScene(400, 700, Density(1f)) {
             val peekVisible = peek.visible
             SideEffect { commits++ }
-            Box {
+            Box(Modifier.drawWithContent { if (!covered.value) drawContent() }) {
                 LazyColumn(state = list, modifier = Modifier.nestedScroll(peek)) {
                     item {
                         Column(Modifier.onPlaced { peek.headerCoordinates = it }) {

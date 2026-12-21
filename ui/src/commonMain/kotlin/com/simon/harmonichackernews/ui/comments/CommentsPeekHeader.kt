@@ -122,6 +122,7 @@ internal class CommentsPeekHeaderState(
 
     // The compact title can lie directly over the story's action row. Fade the two
     // sets of foreground content in sequence, while the background blends continuously.
+    val storyHeaderVisible by computedStateOf { header != null }
     val compactContentOpacity: Float get() = (compactOpacity * 2f - 1f).coerceAtLeast(0f)
     val expandedContentOpacity: Float get() = (1f - compactOpacity * 2f).coerceAtLeast(0f)
     val visible by computedStateOf { compactOpacity > 0f }
@@ -257,7 +258,10 @@ internal fun CommentsPeekHeader(
             hasStoryImage = storyImage != null,
             tintBaseColor = HarmonicTheme.targetColorScheme.cardBackground.toArgb(),
             contentModifier = Modifier.padding(top = topInset)
-                .graphicsLayer { alpha = state.compactContentOpacity }
+                // Away from the handoff the title and metrics share the surface's opacity.
+                .then(if (state.storyHeaderVisible) {
+                    Modifier.graphicsLayer { alpha = state.compactContentOpacity }
+                } else Modifier)
                 .then(if (state.interactive || state.list.isScrollInProgress || !state.visible) {
                     // A drag starting on the peek follows the same list and nested sheet
                     // as a drag on a comment, even if the peek disappears mid-gesture.
