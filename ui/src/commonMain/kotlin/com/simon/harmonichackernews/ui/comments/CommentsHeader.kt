@@ -46,6 +46,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ButtonDefaults
+import com.simon.harmonichackernews.ui.navigation.LocalStoryOpening
+import com.simon.harmonichackernews.ui.navigation.storyOpeningLayer
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import androidx.compose.material3.Text
 import com.simon.harmonichackernews.ui.common.Button
@@ -166,6 +168,7 @@ fun CommentsHeader(
     val density = LocalDensity.current
     // Keep derived header objects keyed to the immutable story revision supplied by the store.
     val story = remember(controller.story, contentVersion) { controller.story }
+    val opening = LocalStoryOpening.current?.takeIf { it.storyId == story.id }
     var actionsExpanded by rememberSaveable(story.id, settings.minimalisticHeader) { mutableStateOf(false) }
     val storyTitle = storyTitlePresentation(
         title = story.title,
@@ -228,6 +231,7 @@ fun CommentsHeader(
     Column(Modifier.fillMaxWidth()) {
         PostHeaderSurface(
             modifier = Modifier.fillMaxWidth().zIndex(1f)
+                .storyOpeningLayer(opening?.header)
                 .measureCommentsPeekSurface(peekHeader)
                 .commentsHeaderSurface(edgeStyle, visibleHeaderBackground) { peekHeader?.hasFloatingEdge != true },
             contentModifier = Modifier.windowInsetsPadding(contentWindowInsets)
@@ -386,7 +390,7 @@ fun CommentsHeader(
                                             (45.dp - sheetHandleInset()) * backClearanceProgress
                                         }
                                         val title: @Composable (Modifier) -> Unit = { modifier ->
-                                            Column(modifier) {
+                                            Column(modifier.storyOpeningLayer(opening?.targetTitle)) {
                                                 StoryTitleText(
                                                     text = storyTitle.text,
                                                     badge = storyTitle.badge,
@@ -425,7 +429,7 @@ fun CommentsHeader(
                                         }
                                         val preview: @Composable (Modifier) -> Unit = { modifier ->
                                             val imageHazeState = rememberHazeState()
-                                            Box(modifier.sharedBounds(
+                                            Box(modifier.storyOpeningLayer(opening?.targetImage).sharedBounds(
                                                 rememberSharedContentState("image bounds"), visibility,
                                                 enter = fadeIn(tween(140, delayMillis = 160)),
                                                 exit = fadeOut(tween(80)),
@@ -463,7 +467,8 @@ fun CommentsHeader(
                                                         .graphicsLayer {
                                                             // The overlay takes over the image at its source bounds.
                                                             // Never leave floating badges over the vacated thumbnail.
-                                                            alpha = if (controller.headerPreviewSuppressed) 0f else metricsAlpha
+                                                            alpha = if (controller.headerPreviewSuppressed) 0f
+                                                            else metricsAlpha * (opening?.targetMetricsAlpha ?: 1f)
                                                         }
                                                         .renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f)
                                                         .animateEnterExit(

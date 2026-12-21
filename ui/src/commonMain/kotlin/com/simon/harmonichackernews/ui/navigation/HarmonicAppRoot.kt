@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews.ui.navigation
 
 import com.simon.harmonichackernews.ui.common.LocalStatusBarScrollToTopEnabled
+import com.simon.harmonichackernews.ui.theme.LocalStoryOpeningMode
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -96,6 +97,10 @@ fun HarmonicAppRoot(
         }
     }
     val root = plan.surfaces.first()
+    val openingMode = LocalStoryOpeningMode.current
+    val opening = remember(plan, openingMode) {
+        plan.storyOpeningRequest(openingMode)
+    }
     Box(modifier.fillMaxSize().commentsSwipeBack(swipe, swipeEnabled, canStartCommentsSwipeBack) {
         completedSwipe = plan.current.key
         onCommentsSwipeBack()
@@ -111,6 +116,7 @@ fun HarmonicAppRoot(
                 },
                 fadeOnly = { it.entry == MainNavigationEntry.Immersive },
                 hideCoveredRoot = true,
+                rootStoryOpening = opening,
                 reflowKey = plan.isTwoPane,
                 root = {
                     // An intercepted external link is a task root with no in-app predecessor.

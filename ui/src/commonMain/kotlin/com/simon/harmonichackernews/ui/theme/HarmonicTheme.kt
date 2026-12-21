@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.settings.AppearancePreferences
+import com.simon.harmonichackernews.settings.StoryOpeningMode
 import com.simon.harmonichackernews.settings.TextPreferences
 import com.simon.harmonichackernews.ui.content.contentFontFamily
 
@@ -43,6 +44,7 @@ val ColorScheme.menuBackground: Color
 val ColorScheme.cardBackground: Color
     get() = if (surface.luminance() > onSurface.luminance()) surfaceBright else surfaceContainer
 
+internal val LocalStoryOpeningMode = compositionLocalOf { StoryOpeningMode.Default }
 private val LocalHarmonicDarkTheme = staticCompositionLocalOf { false }
 private val LocalTargetColorScheme = compositionLocalOf<ColorScheme?> { null }
 private val LocalHarmonicColors = compositionLocalOf<HarmonicColors?> { null }
@@ -97,6 +99,7 @@ fun HarmonicTheme(
     val initialScheme = remember(colors) { colors.colorScheme }
     CompositionLocalProvider(
         LocalAppUiFontOverride provides fontOverride,
+        LocalStoryOpeningMode provides (appearance?.storyOpeningMode ?: LocalStoryOpeningMode.current),
         LocalHarmonicDarkTheme provides darkTheme,
         LocalTargetColorScheme provides colorScheme,
         LocalHarmonicColors provides colors,

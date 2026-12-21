@@ -84,6 +84,7 @@ internal fun <T, K : Any> ActivityNavigationStack(
     hideCoveredRoot: Boolean = false,
     reflowKey: Any? = Unit,
     surfaceTransitions: Map<K, ActivitySurfaceTransition> = emptyMap(),
+    rootStoryOpening: StoryOpeningSpec? = null,
 ) {
     // Reflow changes pane ownership, not navigation history. Reconcile it without retained exits.
     val layers = remember(reflowKey) {
@@ -149,6 +150,15 @@ internal fun <T, K : Any> ActivityNavigationStack(
     }
     val rootCovered = hideCoveredRoot && preview == null &&
         !completingPop && coveringLayerIndex >= 0
+    // A push is requested one frame before its AnimatedVisibility exists. Hold the list
+    // still from that frame, but transfer its elements only once the destination can draw.
+    val openingLayer = if (rootStoryOpening != null && preview == null) {
+        layers.firstOrNull { it.key == keys.singleOrNull() }
+    } else null
+    val opening = if (rootStoryOpening != null && openingLayer?.visibility?.currentState == false) {
+        remember(openingLayer) { StoryOpening(rootStoryOpening.storyId, rootStoryOpening.mode) }
+    } else null
+    val holdRoot = rootStoryOpening != null && openingLayer?.visibility?.currentState != true
     val rootIsPreviewParent = preview != null && preview.parent == null
     val background = MaterialTheme.colorScheme.pageBackground
     Box(modifier.fillMaxSize()) {
@@ -161,7 +171,7 @@ internal fun <T, K : Any> ActivityNavigationStack(
                     // coordinate space. A translated graphics layer makes safe-area padding
                     // grow as the page moves offscreen, reflowing the retained content.
                     withTransform({
-                        translate(left = if (preview == null && !completingPop) rootOffset else 0f)
+                        translate(left = if (preview == null && !completingPop && !holdRoot) rootOffset else 0f)
                     }) {
                         this@drawWithContent.drawContent()
                     }
@@ -169,7 +179,9 @@ internal fun <T, K : Any> ActivityNavigationStack(
                 .then(if (entries.isEmpty()) Modifier else Modifier.clearAndSetSemantics { }),
         ) {
             Box(Modifier.fillMaxSize().then(if (rootIsPreviewParent) preview.enterModifier else Modifier)) {
-                NavigationDestinationLifecycle(rootLifecycle, root)
+                CompositionLocalProvider(LocalStoryOpening provides opening) {
+                    NavigationDestinationLifecycle(rootLifecycle, root)
+                }
             }
         }
         layers.forEachIndexed { index, layer ->
@@ -181,6 +193,7 @@ internal fun <T, K : Any> ActivityNavigationStack(
                 val skipExit = completingPop || layer.exitCompleted
                 val usesFade = fadeOnly(layer.entry)
                 val surfaceTransition = surfaceTransitions[layer.key]
+                val layerOpening = opening.takeIf { layer === openingLayer }
                 val offset by animateFloatAsState(
                     targetValue = if (inStack && !isCurrent && entries.lastOrNull()?.let(fadeOnly) != true &&
                         keys.lastOrNull() !in surfaceTransitions) -offsetPx.toFloat() else 0f,
@@ -230,6 +243,7 @@ internal fun <T, K : Any> ActivityNavigationStack(
                             // An opaque surface alone does not consume taps in blank areas.
                             Box(Modifier.fillMaxSize().consumeAllPointerGestures())
                             CompositionLocalProvider(
+                                LocalStoryOpening provides layerOpening,
                                 LocalActivityNavigationTransition provides transition,
                                 LocalActivityNavigationForwardExit provides { layer.forwardExit = true },
                             ) {
@@ -262,6 +276,7 @@ internal fun <T, K : Any> ActivityNavigationStack(
                             modifier = Modifier.fillMaxSize(),
                             contentModifier = backModifier,
                             surfaceVisible = revealed,
+                            opening = layerOpening,
                             content = surface,
                         )
                     }

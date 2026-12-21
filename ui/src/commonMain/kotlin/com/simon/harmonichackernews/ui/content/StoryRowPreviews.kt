@@ -43,6 +43,7 @@ import com.simon.harmonichackernews.resources.ic_comment
 import com.simon.harmonichackernews.resources.ic_comment_filled
 import com.simon.harmonichackernews.ui.common.onSecondaryClick
 import dev.chrisbanes.haze.hazeSource
+import com.simon.harmonichackernews.ui.navigation.storyOpeningLayer
 import dev.chrisbanes.haze.rememberHazeState
 
 internal val MediumPreviewImageMinimumHeight = 104.dp
@@ -210,6 +211,7 @@ internal fun StoryMediumPreviewRail(
                     .testTag("story-medium-preview-image")
                     .fillMaxWidth()
                     .height(imageHeight)
+                    .storyOpeningLayer(itemGeometry.opening?.sourceImage)
                     .then(if (placementAnimation == null) Modifier.clip(
                         RoundedCornerShape(
                             topStart = imageStartRadius,
@@ -273,7 +275,9 @@ internal fun StoryMediumPreviewRail(
                             onPositioned = { itemGeometry.commentsCoordinates = it },
                             onLayerChanged = { itemGeometry.commentsLayer = it },
                         )
-                        .graphicsLayer(alpha = sourceAccessoryAlpha),
+                        .graphicsLayer {
+                            alpha = sourceAccessoryAlpha * (itemGeometry.opening?.sourceMetricsAlpha ?: 1f)
+                        },
                     horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -438,6 +442,7 @@ internal fun StorySmallPreviewImage(
                     sharedContentKey = sharedContentKey,
                 )
                 .fillMaxSize()
+                .storyOpeningLayer(itemGeometry.opening?.sourceImage)
                 .then(if (placementAnimation == null) Modifier.clip(RoundedCornerShape(6.dp)) else Modifier)
                 .captureStoryPreviewElement(
                     enabled = capturePreviewSource,

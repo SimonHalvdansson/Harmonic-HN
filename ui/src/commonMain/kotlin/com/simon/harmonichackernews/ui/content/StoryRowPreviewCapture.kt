@@ -20,9 +20,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.ui.stories.StoryPreviewSourceGeometry
+import com.simon.harmonichackernews.ui.navigation.StoryOpening
 import com.simon.harmonichackernews.ui.stories.captureStoryPreviewSourceContent
 
-internal class StoryRowGeometry {
+internal class StoryRowGeometry(val opening: StoryOpening?) {
     var coordinates: LayoutCoordinates? = null
     var itemHeightPx: Int = 0
     var largeImageCoordinates: LayoutCoordinates? = null
@@ -121,6 +122,7 @@ internal class StoryRowPreviewCapture(
 
 @Composable
 internal fun rememberStoryRowPreviewCapture(
+    opening: StoryOpening?,
     style: StoryRowStyle,
     hasPreview: Boolean,
     listItem: Boolean,
@@ -129,7 +131,7 @@ internal fun rememberStoryRowPreviewCapture(
     onPreviewSourceGeometryChanged: ((StoryPreviewSourceGeometry) -> Unit)?,
     onLinkLongClick: (() -> Unit)?,
 ): StoryRowPreviewCapture {
-    val itemGeometry = remember { StoryRowGeometry() }
+    val itemGeometry = remember(opening) { StoryRowGeometry(opening) }
     var sourceCaptureRequested by remember { mutableStateOf(false) }
     val captureSourceContent = capturePreviewSourceGeometry || sourceCaptureRequested
     val density = LocalDensity.current

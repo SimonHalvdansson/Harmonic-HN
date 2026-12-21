@@ -73,6 +73,8 @@ import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simon.harmonichackernews.ui.navigation.LocalStoryOpening
+import com.simon.harmonichackernews.ui.navigation.storyOpeningLayer
 import com.simon.harmonichackernews.ui.theme.pageBackground
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.settings.DisplayStyle
@@ -238,6 +240,7 @@ fun StoryRow(
     cardPadding: PaddingValues? = null,
     inspectCategories: Boolean = false,
     placementAnimation: StoryRowPlacementAnimation? = null,
+    storyId: Int? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = typographyOverride ?: rememberContentTypography(
@@ -294,7 +297,9 @@ fun StoryRow(
     val handlePreviewLoadSuccess = presentation.onPreviewLoadSuccess
     val handlePreviewTintExtracted = presentation.onPreviewTintExtracted
     val handleFaviconTintExtracted = presentation.onFaviconTintExtracted
+    val opening = if (storyId != null) LocalStoryOpening.current?.takeIf { it.storyId == storyId } else null
     val previewCapture = rememberStoryRowPreviewCapture(
+        opening = opening,
         style = renderedStyle,
         hasPreview = hasPreview,
         listItem = listItem,
@@ -358,7 +363,8 @@ fun StoryRow(
             ),
     ) {
         StoryCardSurface(
-            modifier = Modifier.fillMaxWidth().padding(renderedCardPadding).then(geometryModifier).then(cardDecorationModifier),
+            modifier = Modifier.fillMaxWidth().padding(renderedCardPadding).then(geometryModifier)
+                .storyOpeningLayer(opening?.row).then(cardDecorationModifier),
             model = model,
             style = style,
             previewAvailable = previewAvailable,
@@ -928,7 +934,7 @@ private fun StoryMainContent(
                     .alignBy(FirstBaseline),
             ) {
                 // Capture the complete title group so its category chips travel with the preview.
-                Column(Modifier.captureStoryPreviewElement(
+                Column(Modifier.storyOpeningLayer(itemGeometry.opening?.sourceTitle).captureStoryPreviewElement(
                     enabled = capturePreviewSource,
                     onPositioned = { itemGeometry.titleCoordinates = it },
                     onLayerChanged = { itemGeometry.titleLayer = it },

@@ -123,11 +123,12 @@ internal fun ActivityNavigationTransitionViewport(
     modifier: Modifier = Modifier,
     contentModifier: Modifier = Modifier,
     surfaceVisible: Boolean = true,
+    opening: StoryOpening? = null,
     content: @Composable () -> Unit,
 ) {
     val transitionTranslationX by transition.animateFloat(
         transitionSpec = {
-            if (targetState != EnterExitState.Visible && skipExitAnimation) {
+            if (opening != null || (targetState != EnterExitState.Visible && skipExitAnimation)) {
                 snap()
             } else {
                 tween(
@@ -140,13 +141,13 @@ internal fun ActivityNavigationTransitionViewport(
     ) { state ->
         when (state) {
             EnterExitState.Visible -> 0f
-            EnterExitState.PreEnter -> transitionOffsetPx.toFloat()
+            EnterExitState.PreEnter -> if (opening == null) transitionOffsetPx.toFloat() else 0f
             EnterExitState.PostExit -> if (forwardExit) -transitionOffsetPx.toFloat() else transitionOffsetPx.toFloat()
         }
     }
     val transitionAlpha by transition.animateFloat(
         transitionSpec = {
-            if (targetState != EnterExitState.Visible && skipExitAnimation) {
+            if (opening != null || (targetState != EnterExitState.Visible && skipExitAnimation)) {
                 snap()
             } else {
                 tween(
@@ -162,14 +163,14 @@ internal fun ActivityNavigationTransitionViewport(
         },
         label = "activity navigation alpha",
     ) { state ->
-        if (state == EnterExitState.Visible) 1f else 0f
+        if (state == EnterExitState.Visible || opening != null) 1f else 0f
     }
 
     ActivityNavigationViewportLayout(
         translationX = { baseTranslationX() + transitionTranslationX },
         alpha = { transitionAlpha },
         modifier = modifier,
-        contentModifier = contentModifier,
+        contentModifier = contentModifier.storyOpeningViewport(opening, transition),
         surfaceVisible = surfaceVisible,
         content = content,
     )

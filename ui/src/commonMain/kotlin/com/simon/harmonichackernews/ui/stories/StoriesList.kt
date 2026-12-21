@@ -546,6 +546,7 @@ internal fun StoriesList(
                                 onHide = { controller.listener.onHidePost(story) },
                             ) {
                                 StoryRow(
+                                    storyId = story.id,
                                     model = model,
                                     style = style,
                                     typographyOverride = rowTypography,

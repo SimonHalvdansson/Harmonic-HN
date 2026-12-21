@@ -32,6 +32,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.simon.harmonichackernews.ui.common.onSecondaryClick
+import com.simon.harmonichackernews.ui.navigation.storyOpeningLayer
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -280,6 +281,7 @@ internal fun StoryLargePreviewImage(
                 onLinkLongClick?.invoke()
             }
             .padding(start = imageInset, top = imageInset, end = imageInset)
+            .storyOpeningLayer(itemGeometry.opening?.sourceImage)
             .then(if (placementAnimation == null) Modifier.clip(RoundedCornerShape(imageRadius)) else Modifier)
             .captureStoryPreviewElement(
                 enabled = captureSourceContent,
