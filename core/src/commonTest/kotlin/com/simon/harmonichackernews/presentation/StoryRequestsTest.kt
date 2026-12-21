@@ -1223,6 +1223,47 @@ class StoryRequestsTest {
     }
 
     @Test
+    fun searchingFromClassicUsesIndependentPagesAndRetainsTheFeedCursor() = runTest {
+        val session = StoriesSessionState()
+        val saved = SavedItemsRepository(MemoryKeyValueStore())
+        val pages = mutableListOf<String>()
+        val feed = object : StoryFeedLoader {
+            override suspend fun load(storyType: StoryType, frontDay: String?) =
+                StoryFeedResult.Scraped(HackerNewsListPage(listOf(1), emptyList(), "classic-next"))
+
+            override suspend fun loadNextScrapedPage(storyType: StoryType, nextPageUrl: String): HackerNewsListPage {
+                pages += nextPageUrl
+                return HackerNewsListPage(listOf(2), emptyList(), null)
+            }
+        }
+        val algolia = object : AlgoliaRepository by UnusedAlgoliaRepository {
+            override suspend fun search(url: String): AlgoliaSearchPage {
+                val page = io.ktor.http.Url(url).parameters["page"]!!.toInt()
+                return AlgoliaSearchPage(listOf(Story("Result", 10 + page, true, false)), page, 2)
+            }
+        }
+        val runtime = cacheRuntime(backgroundScope, session, saved,
+            storyRequests(session, saved, backgroundScope, feed, algolia = algolia),
+            StandardTestDispatcher(testScheduler), header = { id, _ -> cachedHeader(id) })
+        runtime.selectType(StoryListTarget.MAIN, StoryType.CLASSIC)
+        runtime.refresh(false)
+        runCurrent()
+        runtime.openSearch()
+        runtime.submitSearch("test")
+        runCurrent()
+        runtime.loadMore()
+        runCurrent()
+        assertEquals(listOf(10, 11), runtime.searchStories.map(Story::id))
+        assertTrue(pages.isEmpty())
+        assertTrue(runtime.closeSearch())
+        runtime.loadMore()
+        runCurrent()
+        assertEquals(listOf("classic-next"), pages)
+        assertEquals(listOf(1, 2), runtime.mainStories.map(Story::id))
+        assertFalse(runtime.mainStore.hasLoadMore)
+    }
+
+    @Test
     fun scrapedPagesPrepareTheirLeadingRowsAndKeepCommentClassification() = runTest {
         val session = StoriesSessionState()
         val saved = SavedItemsRepository(MemoryKeyValueStore())

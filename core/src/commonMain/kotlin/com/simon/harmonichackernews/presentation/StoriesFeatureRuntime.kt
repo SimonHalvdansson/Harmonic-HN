@@ -698,7 +698,7 @@ class StoriesFeatureRuntime(
         mainHiddenIdsBeforeSearch = hiddenReadIds
         loadPendingBeforeSearch = mainStories.isEmpty() && failure == null &&
             !currentType.isBookmarks && !currentType.isUserItemList
-        beginGeneration()
+        beginGeneration(retainFeedPagination = true)
         searchOptions.resetOptions()
         searchOptions.selectSource(when (sessionState.mainStoryType) {
             StoryType.BOOKMARKS -> StorySearchSource.BOOKMARKS
@@ -721,7 +721,7 @@ class StoriesFeatureRuntime(
         sessionState.lastSearch = ""
         searchOptions.resetOptions()
         retainSearchOptions()
-        beginGeneration()
+        beginGeneration(retainFeedPagination = true)
         sessionState.searching = false
         sessionState.searchFocusPending = false
         clearStore(searchStore, sessionState.searchStoryType)
@@ -874,7 +874,7 @@ class StoriesFeatureRuntime(
                 loadThrough(plan.targetLoadedIndex, generation)
                 retryUnsettledThrough(plan.targetLoadedIndex, generation)
             }
-            state.canLoadMore && currentType.isScrapedFrontpage -> {
+            state.canLoadMore && !searching && currentType.isScrapedFrontpage -> {
                 val next = feedRuntime.beginNextScrapedPage(activeStore, currentType) ?: return
                 loadNextScrapedPage(currentType, next, requests.storyLoadGeneration)
             }
@@ -1944,11 +1944,12 @@ class StoriesFeatureRuntime(
         feedCache = null
     }
 
-    private fun beginGeneration(): Int {
+    private fun beginGeneration(retainFeedPagination: Boolean = false): Int {
         cancelFeedLoads()
         val generation = requests.beginStoryLoadGeneration()
         activeStore.clearPendingPage()
-        feedRuntime.resetScrapedPagination(activeStore)
+        // Search cancels any in-flight page, but the retained feed can still request it again.
+        feedRuntime.resetScrapedPagination(activeStore, retainCursor = retainFeedPagination)
         searchOptions.cancel(clearResults = false)
         searchRuntime.cancel(activeStore)
         activeLoadedThrough = -1

@@ -138,10 +138,12 @@ class StoryFeedRuntime(
             (existing[id] ?: Story().also { it.id = id }).also(header::applyTo)
         }
 
-    fun resetScrapedPagination(store: StoryListStore) {
-        sessionState.scrapedFrontpageNextPageUrl = null
+    fun resetScrapedPagination(store: StoryListStore, retainCursor: Boolean = false) {
+        if (!retainCursor) {
+            sessionState.scrapedFrontpageNextPageUrl = null
+            scrapedStoryType = StoryType.UNKNOWN
+        }
         nextPageLoading = false
-        scrapedStoryType = StoryType.UNKNOWN
         store.finishLoadMore(store.state.value.canLoadMore)
     }
 
