@@ -167,6 +167,7 @@ jobs:
             "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar" \
             -o "$BUNDLETOOL_JAR"
           echo "${BUNDLETOOL_SHA256}  ${BUNDLETOOL_JAR}" | sha256sum --check -
+          python3 .github/scripts/verify_mlkit_discovery.py "$BUNDLETOOL_JAR" "$RELEASE_BUNDLE"
 
           printf '%s' 'android' > "$KEYSTORE_PASSWORD_FILE"
           printf '%s' 'android' > "$KEY_PASSWORD_FILE"

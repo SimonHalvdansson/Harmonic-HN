@@ -74,6 +74,7 @@ jobs:
             "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar" \
             -o "$BUNDLETOOL_JAR"
           echo "${BUNDLETOOL_SHA256}  ${BUNDLETOOL_JAR}" | sha256sum --check -
+          python3 .github/scripts/verify_mlkit_discovery.py "$BUNDLETOOL_JAR" "$RELEASE_BUNDLE"
 
           BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION"
           # Preserve Gradle's ZIP layout so F-Droid can verify the upstream signature.
