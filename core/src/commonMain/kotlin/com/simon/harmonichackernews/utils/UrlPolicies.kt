@@ -51,7 +51,7 @@ object HackerNewsLinks {
     fun findItemLink(text: String?): HackerNewsItemLink? {
         if (text == null) return null
         return itemUrlPattern.findAll(text).firstNotNullOfOrNull { match ->
-            parseItemLink(match.value.trimEnd { it in ".,;:)]" })
+            parseItemLink(match.value.trimEnd { it in ".,;:!?)]}…’”»。、！？" })
         }
     }
 

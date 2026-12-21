@@ -5,6 +5,17 @@ import kotlin.test.assertEquals
 
 class UrlPoliciesTest {
     @Test
+    fun sharedLinksIgnoreSentencePunctuationWithoutRelaxingItemIds() {
+        val url = "https://news.ycombinator.com/item?id=39572682"
+        for (ending in listOf("!", "?", "?!", ").", "…", "!”", "。")) {
+            assertEquals(39572682, HackerNewsLinks.findItemLink("Look at $url$ending")?.itemId)
+            assertEquals(123, HackerNewsLinks.findItemLink("See $url#123$ending")?.scrollToCommentId)
+        }
+        assertEquals(null, HackerNewsLinks.findItemLink("See ${url}abc!"))
+        assertEquals(null, HackerNewsLinks.parseItemLink("$url!"))
+    }
+
+    @Test
     fun domainNamePolicyExtractsCommonHttpHosts() {
         assertEquals("example.com", DomainNamePolicy.fromUrl("https://example.com/path?q=1#result"))
         assertEquals("example.com", DomainNamePolicy.fromUrl("http://www.example.com:8080/path"))
