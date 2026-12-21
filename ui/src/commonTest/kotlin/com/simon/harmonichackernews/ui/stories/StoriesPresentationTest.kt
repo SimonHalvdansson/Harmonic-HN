@@ -10,6 +10,15 @@ import kotlin.test.assertTrue
 
 class StoriesPresentationTest {
     @Test
+    fun emptyQueryShowsAnEmptyResultOnlyAfterSubmission() {
+        val initial = StoriesState(searching = true)
+        val submitted = initial.copy(search = initial.search.copy(submitted = true))
+        val platform = StoriesPlatformPresentation()
+        assertFalse(storiesScreenPresentation(initial, platform).showEmptySearch)
+        assertTrue(storiesScreenPresentation(submitted, platform).showEmptySearch)
+    }
+
+    @Test
     fun partialCacheCompletionExplainsThatSomeItemsFailed() {
         val presentation = storiesScreenPresentation(
             StoriesState(
