@@ -8,9 +8,11 @@ import android.media.session.PlaybackState
 import android.os.*
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.simon.harmonichackernews.platform.ReadAloudEngine
 import com.simon.harmonichackernews.presentation.*
+import com.simon.harmonichackernews.settings.UserSettings
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.*
@@ -27,14 +29,19 @@ internal object AndroidReadAloud {
         try {
             ContextCompat.startForegroundService(context, Intent(context, ReadAloudService::class.java))
         } catch (_: RuntimeException) {
-            pending = null
-            state.value = ReadAloudState(error = "Could not start audio playback. Try again with Harmonic open.")
+            startupFailed()
         }
+    }
+    fun startupFailed() {
+        pending = null
+        state.value = ReadAloudState(error = "Could not start audio playback. Try again with Harmonic open.")
     }
 }
 
 class ReadAloudService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val startupCommands = ArrayDeque<JsonObject>()
+    private var userSettings: UserSettings? = null
     private lateinit var controller: ReadAloudController
     private lateinit var session: MediaSession
     private lateinit var audio: AudioManager
@@ -46,28 +53,23 @@ class ReadAloudService : Service() {
         if (change < 0) { hasFocus = false; controller.pause() }
     }
     private val noisy = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) { controller.pause() }
+        override fun onReceive(context: Context?, intent: Intent?) { command(action("pause")) }
     }
     override fun onCreate() {
         super.onCreate()
         audio = getSystemService(AudioManager::class.java)
         controller = ReadAloudController(createReadAloudEngine(AndroidSpeechEngine(this)) {
-            (application as HarmonicApplication).composition.userSettings.reading.preferNaturalVoice
+            userSettings?.reading?.preferNaturalVoice == true
         })
-        scope.launch {
-            (application as HarmonicApplication).composition.settings.updates.collect { settings ->
-                if (!settings.reading.readAloudEnabled && controller.state.value.count > 0) controller.stop()
-            }
-        }
         session = MediaSession(this, "Read aloud").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() { command(action("play")) }
-                override fun onPause() { this@ReadAloudService.controller.pause() }
-                override fun onStop() { this@ReadAloudService.controller.stop() }
+                override fun onPause() { command(action("pause")) }
+                override fun onStop() { command(action("stop")) }
                 override fun onSkipToNext() { command(action("next")) }
                 override fun onSkipToPrevious() { command(action("previous")) }
                 override fun onCustomAction(action: String, extras: Bundle?) {
-                    if (action == "stop") this@ReadAloudService.controller.stop()
+                    if (action == "stop") onStop()
                 }
             })
             setPlaybackToLocal(attributes())
@@ -80,6 +82,24 @@ class ReadAloudService : Service() {
         wakeLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:readAloud")
         AndroidReadAloud.service = this
         scope.launch {
+            // A notification can start a fresh process. Enter the foreground immediately,
+            // then handle commands in order before publishing the controller's initial state.
+            val app = try {
+                awaitHarmonicAppComposition()
+            } catch (failure: Exception) {
+                ensureActive()
+                Log.e("ReadAloud", "Unable to initialize playback", failure)
+                AndroidReadAloud.startupFailed()
+                stopSelf()
+                return@launch
+            }
+            userSettings = app.userSettings
+            while (startupCommands.isNotEmpty()) command(startupCommands.removeFirst())
+            launch {
+                app.settings.updates.collect { settings ->
+                    if (!settings.reading.readAloudEnabled && controller.state.value.count > 0) controller.stop()
+                }
+            }
             controller.state.collect { state ->
                 AndroidReadAloud.state.value = state
                 session.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, state.title).build())
@@ -111,15 +131,22 @@ class ReadAloudService : Service() {
         return START_NOT_STICKY
     }
     internal fun command(command: JsonObject) {
-        if (!(application as HarmonicApplication).composition.userSettings.reading.readAloudEnabled) {
+        val settings = userSettings
+        if (settings == null) {
+            startupCommands.addLast(command)
+            return
+        }
+        if (!settings.reading.readAloudEnabled) {
             controller.stop()
             stopSelf()
             return
         }
         val name = command["action"]?.jsonPrimitive?.content
+        // Article text is process-local. A stale Resume must not interrupt another audio app.
+        if (name == "play" && controller.state.value.count == 0) return
         if (name == "start" || name == "play") {
             if (!requestFocus()) {
-                AndroidReadAloud.state.value = controller.state.value.copy(error = "Audio is in use by another app. Try again shortly.")
+                controller.fail("Audio is in use by another app. Try again shortly.")
                 if (controller.state.value.count == 0) stopSelf()
                 return
             }
