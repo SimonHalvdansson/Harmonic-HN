@@ -12,6 +12,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
@@ -120,6 +121,9 @@ internal class CollapsingCommentBody(
     private val target = if (collapsing) 0f else 1f
     val settled: Boolean get() = progress.value == target
 
+    /** Set once nothing is left to drive, handing the row back to its own visibility. */
+    var released by mutableStateOf(false)
+
     /** The current progress, kept above zero so that it can start another transition. */
     val fraction: Float get() = progress.value.coerceAtLeast(0.001f)
 
@@ -210,7 +214,8 @@ internal fun rememberAnimatedCommentRows(
         val anchorIndex = clippedRowId?.let { collapsedReadingRowIndex(previous, current, it) }
         val running = bodyHolder[0]
         val body = when {
-            !enabled -> null
+            // With the setting off the body stays visible, so there is nothing to drive.
+            !enabled || !collapseParent -> null
             // The story header occupies the first lazy-list item.
             anchorIndex != null -> CollapsingCommentBody(
                 id = clippedRowId,
@@ -219,9 +224,9 @@ internal fun rememberAnimatedCommentRows(
                 // Collapsing again mid-expand continues from the current height.
                 startProgress = running?.takeIf { it.id == clippedRowId }?.fraction ?: 1f,
             )
-            // A finished collapse keeps its body hidden until the comment is expanded again.
             running == null || running.settled -> running?.takeIf { body ->
-                body.collapsing && current.any { it.comment.id == body.id && !it.comment.expanded }
+                !body.released && body.collapsing &&
+                    current.any { it.comment.id == body.id && !it.comment.expanded }
             }
             else -> current.indexOfFirst { it.comment.id == running.id }.takeIf { it >= 0 }?.let { index ->
                 val collapsing = !current[index].comment.expanded
@@ -283,6 +288,9 @@ internal fun rememberAnimatedCommentRows(
                 if (listState.isScrollInProgress) drive = false
                 if (drive) listState.requestScrollToItem(body.listIndex, -body.offset(readingTopPx))
             }
+            // Let the hidden body leave composition before its height is no longer held at zero.
+            repeat(2) { withFrameNanos {} }
+            body.released = true
         }
     }
     val finished by remember(plan, body, progress) {
@@ -290,8 +298,9 @@ internal fun rememberAnimatedCommentRows(
             if (plan.exitingIds.isEmpty() && body != null) body.settled else progress.value == 0f
         }
     }
-    return if (finished) AnimatedCommentRows(current, emptySet(), emptyMap(), null, { 0f }, body)
+    val heldBody = body?.takeUnless { it.released }
+    return if (finished) AnimatedCommentRows(current, emptySet(), emptyMap(), null, { 0f }, heldBody)
     else AnimatedCommentRows(
-        rows, plan.exitingIds, geometry, plan.collapseAnchorIndex, { progress.value }, body,
+        rows, plan.exitingIds, geometry, plan.collapseAnchorIndex, { progress.value }, heldBody,
     )
 }

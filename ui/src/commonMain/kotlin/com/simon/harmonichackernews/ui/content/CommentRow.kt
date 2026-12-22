@@ -620,7 +620,8 @@ fun CommentRow(
                 enter = if (style.animateChanges) {
                     fadeIn(contentTween()) + expandVertically(contentTween())
                 } else androidx.compose.animation.EnterTransition.None,
-                exit = if (style.animateChanges) {
+                // A driven body is already gone when it is hidden, so it can leave at once.
+                exit = if (style.animateChanges && bodyFraction == null) {
                     fadeOut(contentTween()) + shrinkVertically(contentTween())
                 } else androidx.compose.animation.ExitTransition.None,
             ) {

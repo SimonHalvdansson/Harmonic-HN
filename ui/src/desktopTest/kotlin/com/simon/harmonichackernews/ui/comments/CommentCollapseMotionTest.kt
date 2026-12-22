@@ -109,6 +109,46 @@ class CommentCollapseMotionTest {
     }
 
     @Test
+    fun turningTheSettingOffShowsASettledCollapsedBody() = SwingUtilities.invokeAndWait {
+        Thread(withoutReply).use { thread ->
+            thread.scrollNearBottomOf(1)
+            val full = thread.height(1)
+            thread.collapse(1)
+            thread.frames(40)
+            thread.collapseParent = false
+            thread.frames(40)
+            assertEquals(full, thread.height(1))
+        }
+    }
+
+    @Test
+    fun turningTheSettingOffMidCollapseShowsTheBody() = SwingUtilities.invokeAndWait {
+        Thread(withoutReply).use { thread ->
+            thread.scrollNearBottomOf(1)
+            val full = thread.height(1)
+            thread.collapse(1)
+            thread.frames(5)
+            thread.collapseParent = false
+            thread.frames(40)
+            assertEquals(full, thread.height(1))
+        }
+    }
+
+    @Test
+    fun releasingTheSettledBodyNeverFlashesIt() = SwingUtilities.invokeAndWait {
+        Thread(withoutReply).use { thread ->
+            thread.scrollNearBottomOf(1)
+            thread.collapse(1)
+            val heights = List(60) {
+                thread.frames(1)
+                thread.height(1)
+            }
+            assertTrue(heights.last() < 100, "$heights")
+            assertTrue(heights.zipWithNext().all { (a, b) -> b <= a }, "$heights")
+        }
+    }
+
+    @Test
     fun animatedCollapseEndsWhereTheInstantOneDoes() = SwingUtilities.invokeAndWait {
         listOf(withReply to 2, withoutReply to 1, lastComment to 2).forEach { (rows, id) ->
             val ends = listOf(true, false).map { animate ->
@@ -162,6 +202,7 @@ class CommentCollapseMotionTest {
     private class Thread(private val rows: List<Row>, private val animate: Boolean = true) : AutoCloseable {
         private val list = LazyListState()
         private var collapsed by mutableStateOf(emptySet<Int>())
+        var collapseParent by mutableStateOf(true)
         private var time = 0L
         private val bootstrap = DesktopHarmonicAppBootstrap.inMemory("CommentCollapseMotion")
         private val scene = ImageComposeScene(400, 700, Density(1f)) {
@@ -170,7 +211,7 @@ class CommentCollapseMotionTest {
                 DisplayStyle.FLAT, 16f, false, false, "none", false, "devicedefault",
                 animateChanges = animate,
             )
-            val animated = rememberAnimatedCommentRows(visible(), list, animate, true, READING_TOP)
+            val animated = rememberAnimatedCommentRows(visible(), list, animate, collapseParent, READING_TOP)
             CompositionLocalProvider(
                 LocalHarmonicUiDependencies provides HarmonicUiDependencies(bootstrap.app, bootstrap.scene),
             ) {
@@ -182,7 +223,7 @@ class CommentCollapseMotionTest {
                             CommentRow(
                                 comment = row.comment, style = style, storyAuthor = null,
                                 accountUser = null, userTag = null, age = "1h", subtreeReplyCount = 0,
-                                collapseParent = true, showTopLevelIndicator = false, isThreadRow = true,
+                                collapseParent = collapseParent, showTopLevelIndicator = false, isThreadRow = true,
                                 bodyFraction = animated.collapsingBody?.takeIf { it.id == id }
                                     ?.let { body -> { body.progress.value } },
                                 modifier = if (id in animated.exitingIds) Modifier.exitingCommentRow(
