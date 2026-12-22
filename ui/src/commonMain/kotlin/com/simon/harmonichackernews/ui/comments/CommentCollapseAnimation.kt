@@ -141,6 +141,13 @@ internal data class AnimatedCommentRows(
     val collapsingBody: CollapsingCommentBody? = null,
 )
 
+private class PlannedCommentRows(
+    val plan: CommentCollapsePlan,
+    val geometry: Map<Int, CollapsingCommentRow>,
+    val current: List<PortableVisibleComment>,
+    val body: CollapsingCommentBody?,
+)
+
 /** Keep the newly collapsed header at the reading edge, with its next sibling below it. */
 internal fun collapsedReadingRowIndex(
     previous: List<PortableVisibleComment>,
@@ -194,7 +201,7 @@ internal fun rememberAnimatedCommentRows(
     }
     // Outlives one plan: re-expanding mid-collapse continues from the current body height.
     val bodyHolder = remember { arrayOfNulls<CollapsingCommentBody>(1) }
-    val (plan, geometry, plannedCurrent) = remember(structure, enabled, collapseParent, readingTopPx) {
+    val planned = remember(structure, enabled, collapseParent, readingTopPx) {
         val visible = listState.layoutInfo.visibleItemsInfo
         val clippedRow = if (collapseParent) visible.firstOrNull {
             it.offset < readingTopPx && it.offset + it.size > readingTopPx
@@ -202,7 +209,7 @@ internal fun rememberAnimatedCommentRows(
         val clippedRowId = clippedRow?.key as? Int
         val anchorIndex = clippedRowId?.let { collapsedReadingRowIndex(previous, current, it) }
         val running = bodyHolder[0]
-        bodyHolder[0] = when {
+        val body = when {
             !enabled -> null
             // The story header occupies the first lazy-list item.
             anchorIndex != null -> CollapsingCommentBody(
@@ -230,7 +237,7 @@ internal fun rememberAnimatedCommentRows(
         // Without animations, apply the final row sizes and the new anchor together.
         if (anchorIndex != null && !enabled) {
             val plan = CommentCollapsePlan(current, collapseAnchorIndex = anchorIndex)
-            return@remember Triple(plan, emptyMap(), current)
+            return@remember PlannedCommentRows(plan, emptyMap(), current, body)
         }
         val heights = visible.mapNotNull {
             (it.key as? Int)?.let { id -> id to it.size }
@@ -240,9 +247,17 @@ internal fun rememberAnimatedCommentRows(
             current,
             heights.keys,
         ) else CommentCollapsePlan(current)
-        Triple(plan.copy(collapseAnchorIndex = anchorIndex), plan.rowGeometry(heights), current)
+        PlannedCommentRows(plan.copy(collapseAnchorIndex = anchorIndex), plan.rowGeometry(heights), current, body)
     }
-    SideEffect { previous = current }
+    val plan = planned.plan
+    val geometry = planned.geometry
+    val plannedCurrent = planned.current
+    val body = planned.body
+    // Stored only once applied, so that an abandoned composition leaves no trace.
+    SideEffect {
+        previous = current
+        bodyHolder[0] = body
+    }
     val rows = remember(plan, current) {
         if (plan.exitingIds.isEmpty()) current
         else if (current === plannedCurrent) plan.rows
@@ -251,7 +266,6 @@ internal fun rememberAnimatedCommentRows(
             plan.rows.map { updated[it.comment.id] ?: it }
         }
     }
-    val body = bodyHolder[0]
     // Exiting replies share the clock of the anchor they collapse under.
     val progress = remember(plan, body) {
         body?.takeIf { it.collapsing && !it.settled && it.startProgress == 1f }?.progress

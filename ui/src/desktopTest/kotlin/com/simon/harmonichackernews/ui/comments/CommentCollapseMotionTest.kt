@@ -11,6 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -88,6 +91,20 @@ class CommentCollapseMotionTest {
             assertTrue(thread.height(1) < 100)
             // Eased motion covers under a third of the distance in any one frame.
             assertTrue(heights.zipWithNext().all { (a, b) -> abs(b - a) < full / 3 }, "$heights")
+        }
+    }
+
+    @Test
+    fun collapsedBodyLeavesCompositionOnceSettled() = SwingUtilities.invokeAndWait {
+        Thread(withoutReply).use { thread ->
+            val body = "word ".repeat(900).trim()
+            fun composed() = listOf(false, true).map { merged -> thread.texts(merged).any { it.trim() == body } }
+            thread.scrollNearBottomOf(1)
+            thread.collapse(1)
+            thread.frames(5)
+            assertEquals(listOf(true, true), composed(), "The body is still shrinking")
+            thread.frames(40)
+            assertEquals(listOf(false, false), composed())
         }
     }
 
@@ -207,6 +224,14 @@ class CommentCollapseMotionTest {
                 scene.render(time).close()
                 time += 16_666_667L
             }
+        }
+
+        fun texts(merged: Boolean): List<String> {
+            fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+            return scene.semanticsOwners
+                .flatMap { all(if (merged) it.rootSemanticsNode else it.unmergedRootSemanticsNode) }
+                .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+                .map { it.text }
         }
 
         private fun item(id: Int) = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == id }
