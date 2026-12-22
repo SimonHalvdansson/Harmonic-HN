@@ -233,6 +233,10 @@ class AppSettingsRepository(
     fun setUserAvatarOptions(value: UserAvatarOptions) = mutator.setUserAvatarOptions(value)
     fun setTranslationMode(mode: CommentTranslationMode) = mutator.setTranslationMode(mode)
     fun setTranslationLanguage(language: String) = mutator.setTranslationLanguage(language)
+    fun setTranslationProvider(provider: CommentTranslationProvider) = mutator.setTranslationProvider(provider)
+    fun setTranslationApiKey(apiKey: String) = mutator.setTranslationApiKey(apiKey)
+    fun setTranslationBaseUrl(baseUrl: String) = mutator.setTranslationBaseUrl(baseUrl)
+    fun setTranslationModel(model: String) = mutator.setTranslationModel(model)
     fun setUserAvatarsEnabled(enabled: Boolean) = mutator.setUserAvatarsEnabled(enabled)
     fun setCommentsPreload(mode: WebViewPreloadMode, minimumBattery: Int) =
         mutator.setCommentsPreload(mode, minimumBattery)

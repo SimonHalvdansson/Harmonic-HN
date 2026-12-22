@@ -2,6 +2,10 @@ package com.simon.harmonichackernews.ui.settings
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.key
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,6 +27,8 @@ import kotlinx.coroutines.delay
 import com.simon.harmonichackernews.settings.AppSettingsRepository
 import com.simon.harmonichackernews.settings.CommentBooleanPreference
 import com.simon.harmonichackernews.settings.CommentTranslationMode
+import com.simon.harmonichackernews.settings.CommentTranslationProvider
+import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
 import com.simon.harmonichackernews.ui.comments.*
 import com.simon.harmonichackernews.ui.content.CommentRow
 import androidx.compose.ui.window.Dialog
@@ -47,25 +53,18 @@ import kotlin.time.Clock
 
 @Composable
 fun CommentTranslationSettingsRoute(repository: AppSettingsRepository, onBack: () -> Unit) {
+    // LocalCommentTranslation already reflects the selected provider (see
+    // ProvideHarmonicUiDependencies); it is only null when the on-device provider is
+    // selected on a host with no on-device engine.
     val service = LocalCommentTranslation.current
+    val onDeviceAvailable = LocalHarmonicUiDependencies.current.platform.commentTranslation != null
     val options = service?.rememberLanguageOptions()
-    if (service == null || options == null || options.names.isEmpty()) {
-        SettingsPage(title = "Comment translation", showNavigation = true, onBack = onBack) {
-            item {
-                SettingsDialogBodyText(when {
-                    service == null -> "Translation is unavailable in this build."
-                    options == null -> "Loading languages…"
-                    else -> "Translation languages are unavailable on this device."
-                })
-            }
-        }
-        return
-    }
     val settings by repository.updates.collectAsStateWithLifecycle(initialValue = repository.snapshot())
     val prefs = settings.comments.translation
-    val defaultLanguage = options.defaultLanguage
-    val languages = options.names
-    val defaultLabel = "Device language (" + languages.getValue(defaultLanguage) + ")"
+    val languages = options?.names.orEmpty()
+    val defaultLanguage = options?.defaultLanguage
+    val defaultLabel = defaultLanguage?.let { "Device language (" + languages.getValue(it) + ")" }
+        ?: "Device language"
     var showDisclaimer by rememberSaveable { mutableStateOf(false) }
     var chooseLanguage by rememberSaveable { mutableStateOf(false) }
     val display = CommentDisplaySettings.from(
@@ -79,12 +78,66 @@ fun CommentTranslationSettingsRoute(repository: AppSettingsRepository, onBack: (
                 onCheckedChange = { repository.setCommentBoolean(CommentBooleanPreference.TRANSLATION, it) })
         },
         pinnedContent = {
-            TranslationCommentPreview(
-                display, language = prefs.language.takeIf { it in languages } ?: defaultLanguage,
-                bookmarksEnabled = settings.general.bookmarksEnabled,
-            )
+            if (service != null && defaultLanguage != null) {
+                TranslationCommentPreview(
+                    display, language = prefs.language.takeIf { it in languages } ?: defaultLanguage,
+                    bookmarksEnabled = settings.general.bookmarksEnabled,
+                )
+            }
         },
     ) {
+        item {
+            SettingsCategory("Translation service") {
+                SegmentedSetting(
+                    title = "Service",
+                    summary = when {
+                        prefs.provider == CommentTranslationProvider.OnDevice && !onDeviceAvailable ->
+                            "On-device translation is unavailable in this build. " +
+                                "Choose a network service below."
+                        else -> prefs.provider.description
+                    },
+                    options = CommentTranslationProvider.entries.map { it to it.label },
+                    selected = prefs.provider,
+                    disabledOptions = if (onDeviceAvailable) emptySet()
+                        else setOf(CommentTranslationProvider.OnDevice),
+                    onSelected = repository::setTranslationProvider,
+                )
+                if (prefs.provider == CommentTranslationProvider.DeepL ||
+                    prefs.provider == CommentTranslationProvider.OpenAICompatible
+                ) {
+                    SettingsDivider()
+                    key(prefs.provider) {
+                        if (prefs.provider == CommentTranslationProvider.OpenAICompatible) {
+                            TranslationTextSetting(
+                                label = "Base URL",
+                                initialValue = prefs.baseUrl,
+                                supportingText = "e.g. https://api.openai.com/v1, " +
+                                    "https://api.deepseek.com/v1, https://openrouter.ai/api/v1, " +
+                                    "https://api.siliconflow.cn/v1, http://localhost:11434/v1 (Ollama)",
+                                onValueChange = repository::setTranslationBaseUrl,
+                            )
+                            TranslationTextSetting(
+                                label = "Model",
+                                initialValue = prefs.model,
+                                supportingText = "e.g. gpt-4o-mini, deepseek-chat, qwen3",
+                                onValueChange = repository::setTranslationModel,
+                            )
+                        }
+                        TranslationTextSetting(
+                            label = "API key",
+                            initialValue = prefs.apiKey,
+                            supportingText = if (prefs.provider == CommentTranslationProvider.DeepL) {
+                                "Free-plan keys end in :fx and use the free endpoint automatically."
+                            } else {
+                                "Leave empty for local endpoints that need no key."
+                            },
+                            isSecret = true,
+                            onValueChange = repository::setTranslationApiKey,
+                        )
+                    }
+                }
+            }
+        }
         item {
             SettingsCategory("Translation") {
                 SegmentedSetting(
@@ -101,18 +154,33 @@ fun CommentTranslationSettingsRoute(repository: AppSettingsRepository, onBack: (
                     onCheckedChange = { repository.setCommentBoolean(CommentBooleanPreference.SHOW_ORIGINAL_WHILE_TRANSLATING, it) },
                 )
                 SettingsDivider()
-                SettingRow("Translate to", languages[prefs.language] ?: defaultLabel, Res.drawable.ic_translate,
-                    onClick = { chooseLanguage = true })
+                SettingRow(
+                    "Translate to",
+                    when {
+                        service == null -> "Unavailable"
+                        options == null -> "Loading languages…"
+                        else -> languages[prefs.language] ?: defaultLabel
+                    },
+                    Res.drawable.ic_translate,
+                    enabled = options != null && languages.isNotEmpty(),
+                    onClick = { chooseLanguage = true },
+                )
             }
         }
         item {
             Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) {
-                val explanation = if (service.requiresGoogleAttribution)
-                    "Google Translate runs on this device. Language models download on first use."
-                else "Comments are translated on this device. iOS may ask you to download a language."
-                Text(explanation,
-                    style = MaterialTheme.typography.bodySmall)
-                if (service.requiresGoogleAttribution) {
+                val explanation = when (prefs.provider) {
+                    CommentTranslationProvider.OnDevice ->
+                        if (service?.requiresGoogleAttribution == true)
+                            "Google Translate runs on this device. Language models download on first use."
+                        else "Comments are translated on this device. iOS may ask you to download a language."
+                    else ->
+                        "Privacy: with a network service, the text of comments you translate is " +
+                            "sent to that provider's servers. On-device translation never sends " +
+                            "comment text anywhere."
+                }
+                Text(explanation, style = MaterialTheme.typography.bodySmall)
+                if (service?.requiresGoogleAttribution == true) {
                     TextButton(onClick = { showDisclaimer = true }) {
                         Icon(painterResource(Res.drawable.ic_info), null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
@@ -122,7 +190,7 @@ fun CommentTranslationSettingsRoute(repository: AppSettingsRepository, onBack: (
             }
         }
     }
-    if (showDisclaimer && service.requiresGoogleAttribution) MessageActionDialog(
+    if (showDisclaimer && service?.requiresGoogleAttribution == true) MessageActionDialog(
         title = "Translation disclaimer",
         message = "THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. " +
             "GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, " +
@@ -132,7 +200,7 @@ fun CommentTranslationSettingsRoute(repository: AppSettingsRepository, onBack: (
         onPositive = { showDisclaimer = false },
         onDismiss = { showDisclaimer = false },
     )
-    if (chooseLanguage) SingleChoiceDialog(
+    if (chooseLanguage && languages.isNotEmpty()) SingleChoiceDialog(
         title = "Translate to",
         options = listOf("" to defaultLabel) + languages.toList().sortedBy { it.second },
         selected = prefs.language,
@@ -142,6 +210,32 @@ fun CommentTranslationSettingsRoute(repository: AppSettingsRepository, onBack: (
             repository.setTranslationLanguage(it)
             chooseLanguage = false
         },
+    )
+}
+
+@Composable
+private fun TranslationTextSetting(
+    label: String,
+    initialValue: String,
+    supportingText: String,
+    isSecret: Boolean = false,
+    onValueChange: (String) -> Unit,
+) {
+    // Local state keeps typing smooth; the repository write happens on every change so the
+    // active service picks the value up without an explicit save step.
+    var value by rememberSaveable(label) { mutableStateOf(initialValue) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = {
+            value = it
+            onValueChange(it)
+        },
+        label = { Text(label) },
+        supportingText = { Text(supportingText) },
+        singleLine = true,
+        visualTransformation = if (isSecret) PasswordVisualTransformation()
+            else androidx.compose.ui.text.input.VisualTransformation.None,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }
 

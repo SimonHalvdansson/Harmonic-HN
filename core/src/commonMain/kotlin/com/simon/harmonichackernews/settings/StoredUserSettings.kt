@@ -98,6 +98,10 @@ object UserPreferenceKeys {
     const val SHOW_ORIGINAL_WHILE_TRANSLATING = "pref_comment_translation_show_original"
     const val TRANSLATION_MODE = "pref_comment_translation_mode"
     const val TRANSLATION_LANGUAGE = "pref_comment_translation_language"
+    const val TRANSLATION_PROVIDER = "pref_comment_translation_provider"
+    const val TRANSLATION_API_KEY = "pref_comment_translation_api_key"
+    const val TRANSLATION_BASE_URL = "pref_comment_translation_base_url"
+    const val TRANSLATION_MODEL = "pref_comment_translation_model"
     const val USER_AVATARS_ENABLED = "pref_user_avatars_enabled"
     const val USER_AVATAR_OPTIONS = "pref_user_avatar_options"
     const val MONOCHROME_COMMENT_DEPTH = "pref_monochrome_comment_depth"
@@ -316,6 +320,12 @@ class StoredUserSettings(
                         ?: CommentTranslationMode.Button,
                     language = string(UserPreferenceKeys.TRANSLATION_LANGUAGE, ""),
                     showOriginalWhileTranslating = boolean(UserPreferenceKeys.SHOW_ORIGINAL_WHILE_TRANSLATING, true),
+                    provider = CommentTranslationProvider.entries.find {
+                        it.name == store.getString(UserPreferenceKeys.TRANSLATION_PROVIDER)
+                    } ?: CommentTranslationProvider.OnDevice,
+                    apiKey = string(UserPreferenceKeys.TRANSLATION_API_KEY, ""),
+                    baseUrl = string(UserPreferenceKeys.TRANSLATION_BASE_URL, ""),
+                    model = string(UserPreferenceKeys.TRANSLATION_MODEL, ""),
                 ),
                 userAvatarsEnabled = boolean(UserPreferenceKeys.USER_AVATARS_ENABLED, true),
                 userAvatarOptions = UserAvatarOptions.decode(
