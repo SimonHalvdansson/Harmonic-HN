@@ -32,6 +32,7 @@ import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import com.simon.harmonichackernews.ui.common.presetGlass
 import dev.chrisbanes.haze.HazeInput
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.settings.GlassPreset
 import androidx.compose.ui.unit.Constraints
@@ -61,6 +62,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -411,6 +413,8 @@ fun CommentRow(
     translationEnabled: Boolean = false,
     waitingForTranslation: Boolean = false,
     headerAction: (@Composable () -> Unit)? = null,
+    /** Set while the caller drives the body's height, from 1 (full) to 0 (gone). */
+    bodyFraction: (() -> Float)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val bodySize = animatedCommentValue(
@@ -597,8 +601,22 @@ fun CommentRow(
                 animateChanges = style.animateChanges,
             )
             translationNotice?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+            val retainBody by remember(bodyFraction) {
+                derivedStateOf { bodyFraction != null && bodyFraction() > 0f }
+            }
             AnimatedVisibility(
-                visible = !textCollapsed,
+                visible = !textCollapsed || retainBody,
+                // Bottom-aligned like the exiting replies, so the whole subtree moves as one.
+                modifier = if (bodyFraction == null) Modifier else Modifier
+                    .clipToBounds()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val height = (placeable.height * bodyFraction()).roundToInt()
+                        layout(placeable.width, height) {
+                            placeable.placeRelative(0, height - placeable.height)
+                        }
+                    }
+                    .graphicsLayer { alpha = bodyFraction() },
                 enter = if (style.animateChanges) {
                     fadeIn(contentTween()) + expandVertically(contentTween())
                 } else androidx.compose.animation.EnterTransition.None,
