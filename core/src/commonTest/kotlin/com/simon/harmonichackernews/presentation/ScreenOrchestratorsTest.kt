@@ -3,6 +3,7 @@ package com.simon.harmonichackernews.presentation
 import com.simon.harmonichackernews.data.CommentSnapshot
 import com.simon.harmonichackernews.data.Story
 import com.simon.harmonichackernews.navigation.EditorType
+import com.simon.harmonichackernews.network.HackerNewsModerationAction
 import com.simon.harmonichackernews.utils.AgePolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -174,6 +175,91 @@ class ScreenOrchestratorsTest {
             CommentsUiOrchestrator.comment(CommentMenuAction.COPY, context).effects.single(),
         )
         assertEquals("Hello & goodbye", copy.text)
+    }
+
+    @Test
+    fun commentModerationFollowsTheVouchPolicy() {
+        val live = CommentActionContext(
+            comment = comment(),
+            storyTitle = "Post title",
+            hasAccount = true,
+            voteLoading = false,
+            upvoted = false,
+            downvoted = false,
+            nowMillis = 2_000_000_000_000L,
+        )
+
+        assertEquals(
+            listOf(CommentsAction.ModerateItem(456, HackerNewsModerationAction.FLAG)),
+            CommentsUiOrchestrator.comment(CommentMenuAction.FLAG, live).actions,
+        )
+        // Vouch belongs to dead items only, so a live item drops the request entirely.
+        assertEquals(
+            emptyList(),
+            CommentsUiOrchestrator.comment(CommentMenuAction.VOUCH, live).actions,
+        )
+        assertEquals(
+            listOf(CommentsPlatformEffect.RequestLogin),
+            CommentsUiOrchestrator.comment(
+                CommentMenuAction.FLAG,
+                live.copy(hasAccount = false),
+            ).effects,
+        )
+
+        val dead = live.copy(
+            comment = comment().copy(text = "[dead]"),
+            isDead = true,
+        )
+        assertEquals(
+            listOf(CommentsAction.ModerateItem(456, HackerNewsModerationAction.VOUCH)),
+            CommentsUiOrchestrator.comment(CommentMenuAction.VOUCH, dead).actions,
+        )
+        assertEquals(
+            emptyList(),
+            CommentsUiOrchestrator.comment(CommentMenuAction.FLAG, dead).actions,
+        )
+    }
+
+    @Test
+    fun storyModerationIsOfferedFromTheMoreMenu() {
+        val story = story()
+
+        assertEquals(
+            listOf(CommentsPlatformEffect.RequestLogin),
+            CommentsUiOrchestrator.more(
+                CommentsMoreAction.FLAG,
+                story,
+                opThreadFilterEnabled = false,
+                hasAccount = false,
+            ).effects,
+        )
+        assertEquals(
+            listOf(CommentsAction.ModerateItem(story.id, HackerNewsModerationAction.FLAG)),
+            CommentsUiOrchestrator.more(
+                CommentsMoreAction.FLAG,
+                story,
+                opThreadFilterEnabled = false,
+                hasAccount = true,
+            ).actions,
+        )
+        assertEquals(
+            emptyList(),
+            CommentsUiOrchestrator.more(
+                CommentsMoreAction.VOUCH,
+                story,
+                opThreadFilterEnabled = false,
+                hasAccount = true,
+            ).actions,
+        )
+        assertEquals(
+            listOf(CommentsAction.ModerateItem(123, HackerNewsModerationAction.VOUCH)),
+            CommentsUiOrchestrator.more(
+                CommentsMoreAction.VOUCH,
+                story.apply { isDead = true },
+                opThreadFilterEnabled = false,
+                hasAccount = true,
+            ).actions,
+        )
     }
 
     @Test

@@ -57,9 +57,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 import com.simon.harmonichackernews.adapters.CommentDisplaySettings
+import com.simon.harmonichackernews.network.HackerNewsModerationAction
 import com.simon.harmonichackernews.presentation.CommentsHeaderAction
 import com.simon.harmonichackernews.presentation.CommentsMoreAction
 import com.simon.harmonichackernews.presentation.CommentsShareAction
+import com.simon.harmonichackernews.presentation.ItemModerationPolicy
 import com.simon.harmonichackernews.ui.content.HarmonicSelectableMenuItem
 import com.simon.harmonichackernews.ui.content.HarmonicDropdownMenu
 import com.simon.harmonichackernews.ui.content.HarmonicMenuText
@@ -307,6 +309,7 @@ fun CommentsHeaderActions(
                 sortExpanded = sortExpanded,
                 archiveExpanded = archiveExpanded,
                 controller = controller,
+                hasAccount = hasAccount,
                 overflowActions = overflow.filterNot {
                     it.action == CommentsHeaderButton.SUMMARIZE && !articleSummaryAvailable
                 },
@@ -459,6 +462,7 @@ private fun MoreMenu(
     controller: CommentsScreenController,
     overflowActions: List<HeaderAction>,
     showDiscussionSummary: Boolean,
+    hasAccount: Boolean = false,
     onAction: (CommentsHeaderButton) -> Unit,
     onDismiss: () -> Unit,
     onSubmenuBack: () -> Unit,
@@ -558,6 +562,21 @@ private fun MoreMenu(
                                 },
                             )
                         }
+                        if (hasAccount) {
+                            ItemModerationPolicy.availableActions(
+                                hasAccount = hasAccount,
+                                isDead = story.isDead,
+                            ).forEach { moderationAction ->
+                                DropdownMenuItem(
+                                    text = { CommentsMenuText(moderationAction.label) },
+                                    leadingIcon = { Icon(painterResource(moderationAction.drawable), null) },
+                                    onClick = {
+                                        onDismiss()
+                                        controller.listener.onMoreAction(moderationAction.moreAction)
+                                    },
+                                )
+                            }
+                        }
                         overflowActions.forEach { item ->
                             DropdownMenuItem(
                                 text = { CommentsMenuText(
@@ -620,3 +639,21 @@ internal fun commentActionPadding(width: Float, actionCount: Int): Float {
     val maxRowWidth = actionCount * CommentsHeaderActionButtonSize.value + (actionCount + 1) * 24f
     return ((width - maxRowWidth) / 2f).coerceAtLeast(0f)
 }
+
+private val HackerNewsModerationAction.drawable: DrawableResource
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> Res.drawable.ic_flag
+        HackerNewsModerationAction.VOUCH -> Res.drawable.ic_verified
+    }
+
+private val HackerNewsModerationAction.label: String
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> "Flag post"
+        HackerNewsModerationAction.VOUCH -> "Vouch for post"
+    }
+
+private val HackerNewsModerationAction.moreAction: CommentsMoreAction
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> CommentsMoreAction.FLAG
+        HackerNewsModerationAction.VOUCH -> CommentsMoreAction.VOUCH
+    }
