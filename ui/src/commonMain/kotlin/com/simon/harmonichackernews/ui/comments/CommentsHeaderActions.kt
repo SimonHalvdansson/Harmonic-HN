@@ -61,6 +61,7 @@ import com.simon.harmonichackernews.network.HackerNewsModerationAction
 import com.simon.harmonichackernews.presentation.CommentsHeaderAction
 import com.simon.harmonichackernews.presentation.CommentsMoreAction
 import com.simon.harmonichackernews.presentation.CommentsShareAction
+import com.simon.harmonichackernews.presentation.DomainSubmissionsPolicy
 import com.simon.harmonichackernews.presentation.ItemModerationPolicy
 import com.simon.harmonichackernews.ui.content.HarmonicSelectableMenuItem
 import com.simon.harmonichackernews.ui.content.HarmonicDropdownMenu
@@ -94,6 +95,10 @@ fun CommentsHeaderActions(
     var sortExpanded by remember { mutableStateOf(false) }
     var archiveExpanded by remember { mutableStateOf(false) }
     var choices by remember(story.id) { mutableStateOf<CommentsHeaderButton?>(null) }
+    var domainSubmissions by remember(story.id) { mutableStateOf<String?>(null) }
+    val storyDomain = remember(story.id, story.url, story.isLink) {
+        DomainSubmissionsPolicy.domainFor(story.url, story.isLink)
+    }
     val dismissMenus = {
         choices = null
         shareExpanded = false
@@ -314,11 +319,23 @@ fun CommentsHeaderActions(
                     it.action == CommentsHeaderButton.SUMMARIZE && !articleSummaryAvailable
                 },
                 showDiscussionSummary = !previewCommentActions && discussionSummaryAvailable,
+                storyDomain = storyDomain,
+                onShowDomainSubmissions = { domain ->
+                    moreExpanded = false
+                    domainSubmissions = domain
+                },
                 onAction = onAction,
                 onDismiss = dismissMenus,
                 onSubmenuBack = { sortExpanded = false; archiveExpanded = false },
             )
         }
+    }
+    domainSubmissions?.let { domain ->
+        DomainSubmissionsSheet(
+            domain = domain,
+            excludedStoryId = story.id,
+            onDismiss = { domainSubmissions = null },
+        )
     }
 }
 
@@ -463,6 +480,8 @@ private fun MoreMenu(
     overflowActions: List<HeaderAction>,
     showDiscussionSummary: Boolean,
     hasAccount: Boolean = false,
+    storyDomain: String?,
+    onShowDomainSubmissions: (String) -> Unit,
     onAction: (CommentsHeaderButton) -> Unit,
     onDismiss: () -> Unit,
     onSubmenuBack: () -> Unit,
@@ -594,6 +613,16 @@ private fun MoreMenu(
                                 } else null,
                                 enabled = item.enabled && !item.loading,
                                 onClick = { onAction(item.action) },
+                            )
+                        }
+                        if (storyDomain != null) {
+                            DropdownMenuItem(
+                                text = { CommentsMenuText("More from $storyDomain") },
+                                leadingIcon = { Icon(painterResource(Res.drawable.ic_public), null) },
+                                onClick = {
+                                    onDismiss()
+                                    onShowDomainSubmissions(storyDomain)
+                                },
                             )
                         }
                     }
