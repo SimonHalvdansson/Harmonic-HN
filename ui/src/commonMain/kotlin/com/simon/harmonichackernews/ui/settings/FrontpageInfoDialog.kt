@@ -91,6 +91,7 @@ internal fun FrontpageInfoDialog(
         StoryType.BEST_COMMENTS -> "The most-upvoted Hacker News comments from the last 48 hours."
         StoryType.HIGHLIGHTS -> "A curated collection of standout Hacker News comments and discussions from over the years."
         StoryType.ACTIVE -> "Stories with the most active discussions on Hacker News right now."
+        StoryType.INVITED -> "Stories whose authors accepted an invitation to repost them for a second chance at the frontpage."
         StoryType.FRONT -> "Stories that appeared on the Hacker News frontpage on a particular day. Use the date controls to browse past days."
         StoryType.UNSLOP -> "Hacker News stories with AI-related posts filtered out by unslop.news."
         else -> return
