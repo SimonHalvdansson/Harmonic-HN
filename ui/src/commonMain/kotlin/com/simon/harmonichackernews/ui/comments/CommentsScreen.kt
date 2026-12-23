@@ -237,6 +237,9 @@ fun CommentsScreen(
     }
 
     val colors = MaterialTheme.colorScheme
+    // Each thread gets a fresh budget for author lookups after a long browsing session.
+    val newAccounts = LocalHarmonicUiDependencies.current.newAccounts
+    LaunchedEffect(controller.story.id) { newAccounts.startSession() }
     val commentsHazeState = currentCommentsHazeState()
     val statusBarArtwork = LocalPostHeaderArtwork.current
     val pullToRefreshState = rememberPullToRefreshState()
@@ -529,6 +532,16 @@ fun CommentsScreen(
                     controller.suppressedReferenceUrlForComment(item.comment.id)
                 val key = item.comment.translationKey(translationTarget?.takeUnless { mode == CommentTranslationMode.Details })
                 val translation = controller.translations[key]
+                val author = item.comment.by.orEmpty()
+                val newAccounts = LocalHarmonicUiDependencies.current.newAccounts
+                // Rows ask for one bounded, deduplicated lookup instead of prefetching the thread.
+                // Unknown and offline authors simply keep the plain username.
+                var newAccountAuthor by remember(author, resumedAt) {
+                    mutableStateOf(newAccounts.cached(author) == true)
+                }
+                LaunchedEffect(author, resumedAt) {
+                    if (!newAccountAuthor) newAccountAuthor = newAccounts.resolve(author) == true
+                }
                 CommentRow(
                     comment = item.comment,
                     translatedHtml = translation?.visibleHtml,
@@ -546,6 +559,7 @@ fun CommentsScreen(
                     storyAuthor = controller.story.by,
                     accountUser = controller.accountUser,
                     userTag = tag,
+                    newAccount = newAccountAuthor,
                     userTagColor = userTags.colorFor(item.comment.by),
                     subtreeReplyCount = item.subtreeReplyCount,
                     collapseParent = settings.collapseParent,

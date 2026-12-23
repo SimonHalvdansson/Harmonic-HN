@@ -50,6 +50,7 @@ class HarmonicUiDependencies(
     val settings = app.settings
     val contentFilters = app.contentFilters
     val userTags = app.userTags
+    val newAccounts = app.newAccounts
     val savedItems = app.savedItems
     val storyResourceTints = app.storyResourceTints
     val previewResources = app.previewResources

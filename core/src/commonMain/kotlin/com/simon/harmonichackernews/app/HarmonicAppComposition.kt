@@ -31,6 +31,7 @@ import com.simon.harmonichackernews.platform.LocalCalendarDate
 import com.simon.harmonichackernews.platform.StoriesPlatformDependencies
 import com.simon.harmonichackernews.platform.ConfiguredExternalLinkOpener
 import com.simon.harmonichackernews.presentation.LoginWorkflow
+import com.simon.harmonichackernews.presentation.NewAccountTracker
 import com.simon.harmonichackernews.presentation.UserMessageStore
 import com.simon.harmonichackernews.presentation.UserProfileBlockPort
 import com.simon.harmonichackernews.presentation.UserProfileRuntime
@@ -139,6 +140,7 @@ class HarmonicAppComposition(
     val contentFilters = ContentFilterRepository(host.settingsStore)
     // User tags share the persistent content store with bookmarks, including Android 3.1 data.
     val userTags = UserTagsRepository(host.appDataStore)
+    val newAccounts = NewAccountTracker(network.newAccountCreationTimes, nowMillis)
     val savedItems = (host.savedItemsRepository ?: SavedItemsRepository(host.appDataStore)).also {
         // Account-state identity also changes for A -> B -> A when a flow collector skips B.
         it.bindAccountScope(accountSession = { platform.accounts.accountState.value }) {

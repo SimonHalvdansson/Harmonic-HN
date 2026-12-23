@@ -13,6 +13,8 @@ import com.simon.harmonichackernews.network.dto.toStory
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.appendPathSegments
+import com.simon.harmonichackernews.utils.HackerNewsLinks
+import com.fleeksoft.ksoup.Ksoup
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -20,6 +22,8 @@ import kotlinx.serialization.json.Json
 interface HackerNewsApi {
     suspend fun getItem(id: Int): HackerNewsItemDto?
     suspend fun getUser(username: String): HackerNewsUserDto?
+    /** Account creation time only; avoids downloading the user's full submission history. */
+    suspend fun getUserCreated(username: String): Long? = getUser(username)?.created
     suspend fun getMaxItemId(): Int
     suspend fun getStoryIds(type: StoryType): List<Int>
 }
@@ -50,6 +54,18 @@ class KtorHackerNewsApi(
         val body = client().getTextOrThrow(url)
         if (body.isBlank() || body.trim() == "null") return@withContext null
         return@withContext decode(body)
+    }
+
+    override suspend fun getUserCreated(username: String): Long? = withContext(requestDispatcher) {
+        val normalized = username.trim()
+        require(normalized.isNotEmpty()) { "A Hacker News username is required" }
+        val url = URLBuilder(HackerNewsLinks.absolutePath("user")).apply {
+            parameters.append("id", normalized)
+        }.buildString()
+        val document = Ksoup.parse(client().getTextOrThrow(url), baseUri = HackerNewsLinks.ROOT_URL)
+        val identity = document.selectFirst("tr.athing td[timestamp] a") ?: return@withContext null
+        if (identity.text().trim() != normalized) return@withContext null
+        identity.closest("td[timestamp]")?.attr("timestamp")?.toLongOrNull()
     }
 
     override suspend fun getMaxItemId(): Int = withContext(requestDispatcher) {
