@@ -20,6 +20,7 @@ internal val StoryType.menuIcon: DrawableResource
         StoryType.BEST_COMMENTS -> Res.drawable.ic_reviews
         StoryType.HIGHLIGHTS -> Res.drawable.ic_format_quote
         StoryType.ACTIVE -> Res.drawable.ic_monitoring
+        StoryType.SHOWNEW -> Res.drawable.ic_release_alert
         StoryType.FRONT -> Res.drawable.ic_newspaper
         StoryType.UNSLOP -> Res.drawable.ic_feed_unslop
         StoryType.BOOKMARKS -> Res.drawable.ic_bookmark
