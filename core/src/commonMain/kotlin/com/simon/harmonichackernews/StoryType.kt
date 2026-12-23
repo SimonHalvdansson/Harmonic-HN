@@ -20,6 +20,7 @@ enum class StoryType(
     BEST_COMMENTS("Best Comments", "bestcomments", true, true, false),
     HIGHLIGHTS("Highlights", "highlights", true, true, false),
     ACTIVE("Active", "active", true, false, false),
+    LAUNCHES("Launches", "launches", true, false, false),
     FRONT("Front", "front", true, false, false),
     UNSLOP("unslop.news", additionalFrontpage = true),
     BOOKMARKS("Bookmarks"),
@@ -81,6 +82,7 @@ enum class StoryType(
             BEST_COMMENTS,
             HIGHLIGHTS,
             ACTIVE,
+            LAUNCHES,
             FRONT,
             UNSLOP,
         )
