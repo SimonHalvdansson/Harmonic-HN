@@ -59,6 +59,12 @@ class CommentsFeatureListener(
         store.accept(CommentsIntent.MoreAction(action))
 
     override fun onSearchResultSelected(comment: PortableCommentItem) {
+        // Latest replies can include comments posted after this thread was loaded. Scrolling
+        // cannot reveal an absent row, so open the comment page instead.
+        if (!store.hasComment(comment.id)) {
+            platform.openComment(comment.id)
+            return
+        }
         store.accept(CommentsIntent.ExpandParents(comment.id))
         platform.scrollToSearchResult(comment.id)
     }
@@ -84,6 +90,7 @@ class CommentsFeatureListener(
         fun onCommentActionOverlayVisibilityChanged()
         fun onLinkPreviewOverlayVisibilityChanged()
         fun scrollToSearchResult(commentId: Int)
+        fun openComment(commentId: Int)
         fun collapseSheetForWebsite()
         fun onSheetProgressChanged(expandedFraction: Float)
         fun onSheetSettled(expanded: Boolean)

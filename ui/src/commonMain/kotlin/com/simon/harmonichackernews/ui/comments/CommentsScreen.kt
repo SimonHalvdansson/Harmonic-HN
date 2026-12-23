@@ -221,6 +221,7 @@ fun CommentsScreen(
     headerContent: @Composable () -> Unit,
     searchDialog: @Composable () -> Unit,
     actionOverlay: @Composable () -> Unit,
+    latestRepliesDialog: @Composable () -> Unit = {},
     listState: LazyListState = rememberCommentsListState(),
 ) {
     val settings = controller.displaySettings
@@ -761,6 +762,7 @@ fun CommentsScreen(
     }
 
     if (controller.searchDialogVisible) searchDialog()
+    if (controller.latestRepliesVisible) latestRepliesDialog()
     actionOverlay()
 }
 

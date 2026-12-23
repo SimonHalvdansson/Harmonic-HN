@@ -2,6 +2,8 @@ package com.simon.harmonichackernews.network
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class HackerNewsWebParserTest {
     @Test
@@ -50,5 +52,70 @@ class HackerNewsWebParserTest {
             )
             assertEquals(listOf(15), differentBase.itemIds)
         }
+    }
+
+    @Test
+    fun latestPageParsesFlatRepliesAndMoreLink() {
+        val html = """
+            <table class="itemlist">
+            ${latestRow(11003, "JMiao", "2026-12-20T22:59:13", 9247, 8863, "Dropbox", "Thanks for sharing")}
+            <tr class="spacer" style="height:15px"></tr>
+            ${latestRow(10403, "danw", "2026-12-20T10:32:05", 8863, 8863, "Dropbox", "Looks wonderful &amp; fast")}
+            <tr class="spacer" style="height:15px"></tr>
+            <tr class="athing" id="99999"><td class="comhead"></td></tr>
+            <tr class="morespace" style="height:10px"></tr>
+            <tr><td class='title'><a href='latest?id=8863&amp;p=2' class='morelink' rel='next'>More</a></td></tr>
+            </table>
+        """.trimIndent()
+        val page = HackerNewsWebParser.parseLatestCommentsPage(html, expectedStoryId = 8863)
+        assertEquals(listOf(11003, 10403), page.replies.map { it.id })
+        assertEquals(2, page.nextPage)
+        val first = page.replies.first()
+        assertEquals("JMiao", first.author)
+        assertEquals(9247, first.parentId)
+        assertEquals(8863, first.storyId)
+        assertEquals("Dropbox", first.storyTitle)
+        assertTrue(first.html.contains("Thanks for sharing"))
+        assertTrue(first.createdAtEpochSeconds > 0)
+        assertTrue(page.replies[1].html.contains("&amp; fast"))
+    }
+
+    @Test
+    fun latestPageFallsBackToExpectedStoryAndStopsWithoutMoreLink() {
+        val html = """
+            <table class="itemlist">
+            ${latestRow(1234, "reader", "2026-12-20T10:32:05", 0, 0, null, "No context links")}
+            </table>
+        """.trimIndent()
+        val page = HackerNewsWebParser.parseLatestCommentsPage(html, expectedStoryId = 42)
+        assertEquals(1234, page.replies.single().id)
+        assertEquals(42, page.replies.single().storyId)
+        assertEquals(0, page.replies.single().parentId)
+        assertNull(page.nextPage)
+        assertEquals(emptyList(), HackerNewsWebParser.parseLatestCommentsPage("<html></html>", 42).replies)
+    }
+
+    private fun latestRow(
+        id: Int,
+        author: String,
+        timestamp: String,
+        parentId: Int,
+        storyId: Int,
+        storyTitle: String?,
+        text: String,
+    ): String {
+        val parent = if (parentId > 0) " | <a href=\"item?id=$parentId\">parent</a>" else ""
+        val onStory = storyTitle?.let {
+            "<span class=\"onstory\"> | on: <a href=\"item?id=$storyId\" title=\"$it\">$it</a></span>"
+        }.orEmpty()
+        return """
+            <tr class="athing" id="$id"><td class="ind"></td><td class="default">
+              <div><span class="comhead"><a href="user?id=$author">$author</a>
+                <span class="age" title="$timestamp"><a href="item?id=$id">on that day</a></span>
+                <span class="navs">$parent | <a href="item?id=$storyId#$id" rel="nofollow">context</a>$onStory</span>
+              </span></div>
+              <div class="comment"><div class="commtext c00">$text</div></div>
+            </td></tr>
+        """.trimIndent()
     }
 }

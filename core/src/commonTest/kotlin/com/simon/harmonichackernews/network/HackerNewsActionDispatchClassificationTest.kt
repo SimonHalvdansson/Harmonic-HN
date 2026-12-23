@@ -290,5 +290,7 @@ class HackerNewsActionDispatchClassificationTest {
         override suspend fun getListDirectory(): List<Story> = error("unused")
         override suspend fun getUserItems(path: String, username: String): HackerNewsUserItems =
             error("unused")
+        override suspend fun getLatestComments(storyId: Int, page: Int): LatestCommentsPage =
+            error("unused")
     }
 }
