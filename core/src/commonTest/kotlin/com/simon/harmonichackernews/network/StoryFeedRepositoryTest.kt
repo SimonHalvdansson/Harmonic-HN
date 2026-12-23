@@ -73,6 +73,46 @@ class StoryFeedRepositoryTest {
         assertEquals(503, error.statusCode)
     }
 
+    @Test
+    fun overPointsFeedUsesTheServerSideThreshold() = runTest {
+        var requestedUrl: String? = null
+        var requestedCommentsPage: Boolean? = null
+        val repository = StoryFeedRepository(
+            hackerNewsRepository = object : UnusedHackerNewsRepository() {
+                override suspend fun getStoryIds(type: StoryType): List<Int> = error("Unexpected API request")
+            },
+            webRepository = object : HackerNewsWebRepository {
+                override suspend fun getStoryList(
+                    path: String,
+                    commentsPage: Boolean,
+                    day: String?,
+                ): HackerNewsListPage = error("Unexpected path request")
+
+                override suspend fun getStoryListPage(
+                    url: String,
+                    commentsPage: Boolean,
+                ): HackerNewsListPage {
+                    requestedUrl = url
+                    requestedCommentsPage = commentsPage
+                    return HackerNewsListPage(listOf(5), emptyList(), null)
+                }
+
+                override suspend fun getListDirectory(): List<Story> = error("Unexpected directory request")
+                override suspend fun getUserItems(path: String, username: String) = error("Unexpected user request")
+            },
+            unslopRepository = UnslopRepository { error("Unexpected RSS request") },
+            requestDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        assertEquals(
+            StoryFeedResult.Scraped(HackerNewsListPage(listOf(5), emptyList(), null)),
+            repository.load(StoryType.OVER_POINTS),
+        )
+        assertEquals(100, StoryType.OVER_POINTS_THRESHOLD)
+        assertEquals("https://news.ycombinator.com/over?points=100", requestedUrl)
+        assertEquals(false, requestedCommentsPage)
+    }
+
     private fun feeds(
         hn: HackerNewsRepository,
         dispatcher: CoroutineDispatcher,
