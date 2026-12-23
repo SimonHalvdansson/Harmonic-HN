@@ -29,6 +29,7 @@ enum class StoryBooleanPreference(internal val storageKey: String) {
     PAGINATION(UserPreferenceKeys.PAGINATION_MODE),
     SWIPE_TO_HIDE(UserPreferenceKeys.SWIPE_TO_HIDE),
     HIDE_JOBS(UserPreferenceKeys.HIDE_JOBS),
+    SHOW_DEAD(UserPreferenceKeys.SHOW_DEAD),
 }
 
 enum class StoryStringPreference { DISPLAY_STYLE, CATEGORY_TAG_LOCATION, OPEN_POST_ACTION, SCROLL_PAST_ACTION }

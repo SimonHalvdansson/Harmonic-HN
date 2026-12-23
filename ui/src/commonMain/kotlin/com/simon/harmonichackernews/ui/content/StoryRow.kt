@@ -135,6 +135,7 @@ data class StoryRowModel(
     val index: String,
     val title: String,
     val titleBadge: StoryTitleBadge? = null,
+    val isDead: Boolean = false,
     val previewText: String,
     val points: Int,
     val domain: String,
@@ -944,7 +945,7 @@ private fun StoryMainContent(
                         modifier = Modifier.animateStoryRowPlacement(placementAnimation)
                             .animateStoryRowTextSize(placementAnimation, titleSize),
                         badge = model.titleBadge,
-                        color = foreground,
+                        color = if (model.isDead) MaterialTheme.colorScheme.error else foreground,
                         fontFamily = typography.family,
                         fontWeight = FontWeight.Bold,
                         fontSize = titleSize.sp,

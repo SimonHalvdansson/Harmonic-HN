@@ -19,6 +19,8 @@ data class StoryRowResourcePresentation(
     val tintFallbackArgb: Int? = null,
 )
 
+private const val DEAD_TITLE_MARKER = "[dead]"
+
 fun StoryRowResourcePresentation.withPreviewResource(
     resource: StoryPreviewResourceState?,
     paletteConfigKey: String? = null,
@@ -69,6 +71,7 @@ object StoryRowModelFactory {
             linkSummaryDescription = item.presentation.linkSummaryDescription,
             aiSummaryText = item.presentation.aiSummaryText,
             points = item.score,
+            isDead = item.isDead,
             createdAtEpochSeconds = item.createdAtEpochSeconds,
             commentCount = item.descendantCount,
             fullDomain = fullDomain,
@@ -99,6 +102,7 @@ object StoryRowModelFactory {
             linkSummaryDescription = story.linkSummaryDescription,
             aiSummaryText = story.aiSummaryText,
             points = story.score,
+            isDead = story.isDead,
             createdAtEpochSeconds = story.createdAtEpochSeconds,
             commentCount = story.descendants,
             fullDomain = fullDomain,
@@ -118,6 +122,7 @@ object StoryRowModelFactory {
         linkSummaryDescription: String?,
         aiSummaryText: String?,
         points: Int,
+        isDead: Boolean,
         createdAtEpochSeconds: Int,
         commentCount: Int,
         fullDomain: String,
@@ -137,10 +142,14 @@ object StoryRowModelFactory {
             index = position?.let { "${it + 1}." }.orEmpty(),
             title = if (title == null) {
                 if (loadingFailed) failedTitle else loadingTitle
+            } else if (isDead && !titlePresentation.text.endsWith(DEAD_TITLE_MARKER)) {
+                // Keep the marker even when a PDF/video badge replaces the primary text.
+                "${titlePresentation.text} [dead]"
             } else {
                 titlePresentation.text
             },
             titleBadge = titlePresentation.badge,
+            isDead = isDead,
             previewText = resources.previewText
                 ?: linkSummaryDescription
                 ?: aiSummaryText.orEmpty(),
