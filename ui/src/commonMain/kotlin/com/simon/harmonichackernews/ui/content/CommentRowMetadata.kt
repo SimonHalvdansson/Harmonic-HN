@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews.ui.content
 
 import com.simon.harmonichackernews.settings.UserTagColor
+import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.settings.UserAvatarOptions
@@ -60,6 +61,7 @@ internal fun CommentMeta(
     age: String,
     byOp: Boolean,
     byUser: Boolean,
+    newAccount: Boolean = false,
     userTag: String?,
     hiddenPreview: String?,
     subtreeReplyCount: Int?,
@@ -147,7 +149,18 @@ internal fun CommentMeta(
                     .padding(horizontal = metaHorizontalPadding, vertical = metaVerticalPadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(author, color = metaColor, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(
+                    author,
+                    modifier = if (newAccount) {
+                        Modifier.semantics { contentDescription = "$author, new account" }
+                    } else {
+                        Modifier
+                    },
+                    color = if (newAccount) newAccountAuthorColor() else metaColor,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                )
                 if (byOp) CommentAuthorBadge("OP", metaColor, fontFamily)
                 if (byUser) CommentAuthorBadge("YOU", metaColor, fontFamily)
                 Text(age, modifier = Modifier.padding(start = 4.dp), color = metaColor, fontFamily = fontFamily, fontSize = 13.sp)
@@ -265,3 +278,11 @@ internal fun CommentAuthorBadge(
         )
     }
 }
+
+/**
+ * Hacker News marks accounts created within the last two weeks with a green username. The two
+ * variants keep that green legible against both light and dark comment surfaces.
+ */
+@Composable
+internal fun newAccountAuthorColor(): Color =
+    if (HarmonicTheme.isDark) Color(0xFF9BD69B) else Color(0xFF28632B)
