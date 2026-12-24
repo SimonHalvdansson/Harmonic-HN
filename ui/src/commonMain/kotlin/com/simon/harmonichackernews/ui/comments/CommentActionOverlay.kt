@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews.ui.comments
 
 import com.simon.harmonichackernews.ui.common.statusBarScrollToTop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import com.simon.harmonichackernews.ui.content.CommentAuthorBadge
@@ -104,6 +105,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.adapters.CommentDisplaySettings
+import com.simon.harmonichackernews.network.HackerNewsModerationAction
+import com.simon.harmonichackernews.presentation.ItemModerationPolicy
 import com.simon.harmonichackernews.presentation.PortableCommentItem
 import com.simon.harmonichackernews.presentation.CommentMenuAction
 import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
@@ -534,6 +537,9 @@ private fun CommentActionCardContent(
     val downvoted = !upvoted && comment.id in controller.commentActionDownvotedIds
     val voteLoading = controller.commentActionVoteLoadingId == comment.id
     val favoriteLoading = controller.commentActionFavoriteLoadingId == comment.id
+    var pendingModeration by remember(comment.id) {
+        mutableStateOf<HackerNewsModerationAction?>(null)
+    }
     val canReply = hasAccount && !AgePolicy.isOlderThanTwoWeeks(comment.time)
     val typography = rememberContentTypography(settings.font, settings.preferredTextSize)
     val commentTextSize = settings.preferredTextSize - 1f
@@ -750,6 +756,17 @@ private fun CommentActionCardContent(
                             )
                         }
                     }
+                    ItemModerationPolicy.availableActions(
+                        hasAccount = hasAccount,
+                        isDead = ItemModerationPolicy.isDead(comment.comment.isDead, comment.text),
+                    ).forEach { moderationAction ->
+                        CommentActionIcon(
+                            icon = moderationAction.drawable,
+                            description = moderationAction.label,
+                        ) {
+                            pendingModeration = moderationAction
+                        }
+                    }
                     CommentActionIcon(Res.drawable.ic_content_copy, "Copy text") {
                         controller.listener.onCommentAction(
                             comment,
@@ -792,8 +809,42 @@ private fun CommentActionCardContent(
                 }
             }
         }
+
+        pendingModeration?.let { moderationAction ->
+            AlertDialog(
+                onDismissRequest = { pendingModeration = null },
+                title = { Text(moderationAction.confirmTitle) },
+                text = { Text(moderationAction.confirmBody) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingModeration = null
+                            controller.listener.onCommentAction(
+                                comment,
+                                moderationAction.menuAction,
+                            )
+                        },
+                    ) { Text(moderationAction.label) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingModeration = null }) { Text("Cancel") }
+                },
+            )
+        }
     }
 }
+
+private val HackerNewsModerationAction.confirmTitle: String
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> "Flag this comment?"
+        HackerNewsModerationAction.VOUCH -> "Vouch for this comment?"
+    }
+
+private val HackerNewsModerationAction.confirmBody: String
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> "HN does not let you undo a flag."
+        HackerNewsModerationAction.VOUCH -> "This restores the comment for other readers."
+    }
 
 @Composable
 internal fun CommentDialogVoteButtons(
@@ -887,3 +938,21 @@ private data class CommentActionVisual(
     val description: String,
     val loading: Boolean,
 )
+
+private val HackerNewsModerationAction.drawable: DrawableResource
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> Res.drawable.ic_flag
+        HackerNewsModerationAction.VOUCH -> Res.drawable.ic_verified
+    }
+
+private val HackerNewsModerationAction.label: String
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> "Flag"
+        HackerNewsModerationAction.VOUCH -> "Vouch"
+    }
+
+private val HackerNewsModerationAction.menuAction: CommentMenuAction
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> CommentMenuAction.FLAG
+        HackerNewsModerationAction.VOUCH -> CommentMenuAction.VOUCH
+    }

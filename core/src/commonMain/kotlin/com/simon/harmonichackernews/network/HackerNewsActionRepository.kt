@@ -154,6 +154,53 @@ interface HackerNewsActionRepository {
         itemId: Int,
         favorite: Boolean,
     ): HackerNewsActionResult
+
+    /** Flags or vouches for an item through the action link HN renders on its item page. */
+    suspend fun moderate(
+        credentials: HackerNewsCredentials,
+        itemId: Int,
+        action: HackerNewsModerationAction,
+    ): HackerNewsActionResult
+
+    suspend fun continueModerationCaptcha(
+        challenge: HackerNewsCaptchaChallenge,
+        captchaResponse: String,
+        itemId: Int,
+        action: HackerNewsModerationAction,
+    ): HackerNewsActionResult
+}
+
+/**
+ * HN item moderation actions. Both are driven by the single-use action link HN renders on the
+ * item page, so there is no form or wire parameter to post.
+ */
+enum class HackerNewsModerationAction {
+    FLAG,
+    VOUCH;
+
+    val unavailableSummary: String
+        get() = when (this) {
+            FLAG -> "Flag unavailable"
+            VOUCH -> "Vouch unavailable"
+        }
+
+    val unavailableDetail: String
+        get() = when (this) {
+            FLAG -> "HN did not return a flag action for this item."
+            VOUCH -> "HN did not return a vouch action for this item."
+        }
+
+    val unconfirmedSummary: String
+        get() = when (this) {
+            FLAG -> "Flag not confirmed"
+            VOUCH -> "Vouch not confirmed"
+        }
+
+    val unconfirmedDetail: String
+        get() = when (this) {
+            FLAG -> "HN still offers the flag action for this item."
+            VOUCH -> "HN still offers the vouch action for this item."
+        }
 }
 
 /** Body decoding and HTML parsing always run on a worker, including for UI callers. */
@@ -223,6 +270,22 @@ class KtorHackerNewsActionRepository(
         favorite: Boolean,
     ): HackerNewsActionResult = withContext(dispatcher) {
         delegate.continueFavoriteCaptcha(challenge, captchaResponse, itemId, favorite)
+    }
+
+    override suspend fun moderate(
+        credentials: HackerNewsCredentials,
+        itemId: Int,
+        action: HackerNewsModerationAction,
+    ): HackerNewsActionResult =
+        withContext(dispatcher) { delegate.moderate(credentials, itemId, action) }
+
+    override suspend fun continueModerationCaptcha(
+        challenge: HackerNewsCaptchaChallenge,
+        captchaResponse: String,
+        itemId: Int,
+        action: HackerNewsModerationAction,
+    ): HackerNewsActionResult = withContext(dispatcher) {
+        delegate.continueModerationCaptcha(challenge, captchaResponse, itemId, action)
     }
 }
 
@@ -344,6 +407,116 @@ private class CallerContextHackerNewsActionRepository(
             is PageResult.Success -> Unit
         }
         return setFavoriteAuthenticated(itemId, favorite)
+    }
+
+    override suspend fun moderate(
+        credentials: HackerNewsCredentials,
+        itemId: Int,
+        action: HackerNewsModerationAction,
+    ): HackerNewsActionResult {
+        when (val loginPage = loadLoginPage(loginRequest(credentials))) {
+            is PageResult.Result -> return loginPage.value
+            is PageResult.Success -> Unit
+        }
+        return moderateAuthenticated(itemId, action)
+    }
+
+    override suspend fun continueModerationCaptcha(
+        challenge: HackerNewsCaptchaChallenge,
+        captchaResponse: String,
+        itemId: Int,
+        action: HackerNewsModerationAction,
+    ): HackerNewsActionResult {
+        if (!challenge.isLoginChallenge) {
+            return when (val result = continueCaptchaAction(challenge, captchaResponse)) {
+                is HackerNewsActionResult.Success -> verifyModeration(itemId, action)
+                else -> result
+            }
+        }
+        when (val loginPage = loadLoginPage(buildCaptchaRequest(challenge, captchaResponse))) {
+            is PageResult.Result -> return loginPage.value
+            is PageResult.Success -> Unit
+        }
+        return moderateAuthenticated(itemId, action)
+    }
+
+    private suspend fun moderateAuthenticated(
+        itemId: Int,
+        action: HackerNewsModerationAction,
+    ): HackerNewsActionResult {
+        val itemUrl = HackerNewsLinks.itemUrl(itemId)
+        val initialPage = when (val page = loadPage(cookieClient, get(itemUrl), true)) {
+            is PageResult.Result -> return page.value
+            is PageResult.Success -> page.body
+        }
+        val links = parseModerationLinks(Ksoup.parse(initialPage, baseUri = HackerNewsLinks.ROOT_URL), itemId)
+        if (!links.itemPresent) {
+            return HackerNewsActionResult.Failure(
+                summary = action.unavailableSummary,
+                detail = "HN did not return this item page.",
+            )
+        }
+        val actionUrl = links.actionUrl(action) ?: return if (
+            action == HackerNewsModerationAction.FLAG && links.unflagPresent
+        ) {
+            // Already flagged: HN offers unflag instead of flag. Vouch has no inverse link, so an
+            // item HN never offered it for stays a failure.
+            HackerNewsActionResult.Success(itemId)
+        } else {
+            HackerNewsActionResult.Failure(
+                summary = action.unavailableSummary,
+                detail = action.unavailableDetail,
+            )
+        }
+
+        when (val result = executeAction(cookieClient, get(actionUrl), true)) {
+            is HackerNewsActionResult.Success -> Unit
+            else -> return result
+        }
+
+        return verifyModeration(itemId, action)
+    }
+
+    /**
+     * HN does not report flag/vouch in the redirect target, so reload the item page and compare
+     * the action link state. Failure to read the confirmation is indeterminate, never success.
+     */
+    private suspend fun verifyModeration(
+        itemId: Int,
+        action: HackerNewsModerationAction,
+    ): HackerNewsActionResult {
+        val itemUrl = HackerNewsLinks.itemUrl(itemId)
+        val verificationPage = when (
+            val page = loadPageAfterMutation(cookieClient, get(itemUrl), true)
+        ) {
+            is PageResult.Result -> return HackerNewsActionResult.Failure(
+                summary = action.unconfirmedSummary,
+                detail = (page.value as? HackerNewsActionResult.Failure)?.detail,
+                reason = HackerNewsActionFailureReason.INDETERMINATE,
+            )
+            is PageResult.Success -> page.body
+        }
+        val links = try {
+            parseModerationLinks(Ksoup.parse(verificationPage, baseUri = HackerNewsLinks.ROOT_URL), itemId)
+        } catch (error: Throwable) {
+            throw IndeterminateHackerNewsActionException(error)
+        }
+        // A login form, error page, or empty body has no item to compare; never treat that as
+        // confirmation merely because no vouch link is present.
+        if (!links.itemPresent) {
+            return HackerNewsActionResult.Failure(
+                summary = action.unconfirmedSummary,
+                detail = "HN did not return this item page.",
+                reason = HackerNewsActionFailureReason.INDETERMINATE,
+            )
+        }
+        if (!links.confirmed(action)) {
+            return HackerNewsActionResult.Failure(
+                summary = action.unconfirmedSummary,
+                detail = action.unconfirmedDetail,
+            )
+        }
+        return HackerNewsActionResult.Success(itemId)
     }
 
     private suspend fun setFavoriteAuthenticated(itemId: Int, favorite: Boolean): HackerNewsActionResult {
@@ -818,6 +991,67 @@ private fun findFavoriteLink(
     }
     return FavoriteLinkResult()
 }
+
+/**
+ * HN renders one action link per item and viewer state: `flag` before flagging, `unflag`
+ * afterwards, and `vouch` only while the item is dead. HN offers no inverse of vouch.
+ */
+private data class ModerationLinks(
+    val itemPresent: Boolean = false,
+    val flagUrl: String? = null,
+    val unflagPresent: Boolean = false,
+    val vouchUrl: String? = null,
+) {
+    fun actionUrl(action: HackerNewsModerationAction): String? = when (action) {
+        HackerNewsModerationAction.FLAG -> flagUrl
+        HackerNewsModerationAction.VOUCH -> vouchUrl
+    }
+
+    /** Only the item page after a committed action stops offering it. */
+    fun confirmed(action: HackerNewsModerationAction): Boolean = when (action) {
+        HackerNewsModerationAction.FLAG -> unflagPresent
+        HackerNewsModerationAction.VOUCH -> vouchUrl == null
+    }
+}
+
+private fun parseModerationLinks(document: Document, itemId: Int): ModerationLinks {
+    var flagUrl: String? = null
+    var unflagPresent = false
+    var vouchUrl: String? = null
+    document.select("a[href]").forEach { link ->
+        // Only HN's own subtext/comhead controls count. Author-controlled story and comment
+        // bodies can contain links to the same endpoints with an arbitrary auth token.
+        if (link.closest(MODERATION_AUTHOR_CONTENT) != null) return@forEach
+        if (link.closest(MODERATION_CONTROL_CONTAINER) == null) return@forEach
+        if (link.text().trim().lowercase() !in MODERATION_ACTION_LABELS) return@forEach
+        val actionUrl = link.absUrl("href").toNetworkUrlOrNull() ?: return@forEach
+        if (
+            actionUrl.scheme != "https" ||
+            actionUrl.host != HackerNewsLinks.HOST ||
+            actionUrl.queryParameter("id") != itemId.toString() ||
+            actionUrl.queryParameter("auth").isNullOrBlank()
+        ) {
+            return@forEach
+        }
+        when (actionUrl.encodedPath) {
+            "/flag" -> flagUrl = flagUrl ?: actionUrl.toString()
+            "/unflag" -> unflagPresent = true
+            "/vouch" -> vouchUrl = vouchUrl ?: actionUrl.toString()
+        }
+    }
+    return ModerationLinks(
+        itemPresent = document.getElementById(itemId.toString()) != null,
+        flagUrl = flagUrl,
+        unflagPresent = unflagPresent,
+        vouchUrl = vouchUrl,
+    )
+}
+
+private const val MODERATION_CONTROL_CONTAINER =
+    "span.comhead, div.comhead, td.subtext, span.navs, div.navs"
+private const val MODERATION_AUTHOR_CONTENT =
+    "div.comment, div.toptext, span.titleline"
+private val MODERATION_ACTION_LABELS = setOf("flag", "unflag", "vouch")
 
 private fun findItemTitle(document: Document, itemId: Int): String? =
     document.getElementById(itemId.toString())

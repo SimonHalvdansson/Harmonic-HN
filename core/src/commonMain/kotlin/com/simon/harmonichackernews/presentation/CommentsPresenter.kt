@@ -12,6 +12,7 @@ import com.simon.harmonichackernews.network.AlgoliaStorySummary
 import com.simon.harmonichackernews.network.CommentThreadLoadResult
 import com.simon.harmonichackernews.network.CommentThreadRepository
 import com.simon.harmonichackernews.network.HackerNewsActionResult
+import com.simon.harmonichackernews.network.HackerNewsModerationAction
 import com.simon.harmonichackernews.network.HackerNewsVotingService
 import com.simon.harmonichackernews.network.PollOptionsLoader
 import com.simon.harmonichackernews.network.OfficialCommentRetry
@@ -98,6 +99,10 @@ sealed interface CommentsAction {
     data class SetStoryVote(val itemId: Int, val direction: VoteDirection) : CommentsAction
     data class ToggleStoryFavorite(val itemId: Int, val isComment: Boolean) : CommentsAction
     data class ToggleCommentFavorite(val commentId: Int) : CommentsAction
+    data class ModerateItem(
+        val itemId: Int,
+        val moderationAction: HackerNewsModerationAction,
+    ) : CommentsAction
     data class VoteComment(
         val commentId: Int,
         val direction: String,
@@ -166,6 +171,16 @@ sealed interface CommentsPresenterEffect {
         val optionId: Int,
         val outcome: PollVoteOutcome,
     ) : CommentsPresenterEffect
+    data class ModerationCompleted(
+        val itemId: Int,
+        val moderationAction: HackerNewsModerationAction,
+        val result: HackerNewsActionResult,
+    ) : CommentsPresenterEffect
+    data class ModerationStartFailed(
+        val itemId: Int,
+        val moderationAction: HackerNewsModerationAction,
+        val cause: Throwable,
+    ) : CommentsPresenterEffect
     data class SavedItemActionStarted(val request: CommentsSavedItemRequest) : CommentsPresenterEffect
     data class SavedItemActionCompleted(
         val request: CommentsSavedItemRequest,
@@ -206,6 +221,8 @@ class CommentsPresenter(
     private val performanceTrace: CommentsPerformanceTrace = CommentsPerformanceTrace(),
     private val threadPreparationDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
     private val prepareInitialContent: suspend (PortableCommentThreadState) -> Unit = {},
+    /** Null in hosts that offer no flag/vouch actions; the moderation intents then do nothing. */
+    private val itemModeration: ItemModerationUseCase? = null,
 ) : Feature<CommentsAction, CommentsPresenterState, CommentsPresenterEffect> {
     val thread: CommentThreadStore = sessionState.commentThread
     private val search = CommentSearchSession(scope, thread, threadPreparationDispatcher)
@@ -241,6 +258,7 @@ class CommentsPresenter(
     private var pollVoteGeneration: Long = 0L
     private val threadLoadSession = KeyedRequestSession<Int>()
     private val savedItemActionJobs = mutableMapOf<String, Job>()
+    private val itemModerationJobs = mutableMapOf<String, Job>()
     private val storyVotePendingIds = linkedSetOf<Int>()
     private val storyFavoritePendingIds = linkedSetOf<Int>()
     private val commentFavoritePendingIds = linkedSetOf<Int>()
@@ -323,6 +341,7 @@ class CommentsPresenter(
                     action.commentId,
                     isComment = true,
                 ) }
+            is CommentsAction.ModerateItem -> moderateItem(action.itemId, action.moderationAction)
             is CommentsAction.VoteComment -> performSavedItemAction(
                 request = CommentsSavedItemRequest.CommentVote(
                     itemId = action.commentId,
@@ -411,6 +430,34 @@ class CommentsPresenter(
 
     fun isCurrentThreadLoad(requestId: Int, storyId: Int): Boolean =
         threadLoadSession.isCurrent(requestId, storyId)
+
+    /**
+     * Flag and vouch are one-shot actions with no local state to toggle, so a duplicate request
+     * for the same item is dropped and the outcome is reported as an effect.
+     */
+    private fun moderateItem(itemId: Int, moderationAction: HackerNewsModerationAction) {
+        val useCase = itemModeration ?: return
+        val key = "$itemId:${moderationAction.name}"
+        if (itemModerationJobs[key]?.isActive == true) return
+        val job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                val outcome = useCase.execute(itemId, moderationAction)
+                if (outcome is ItemModerationOutcome.Completed) {
+                    mutableEffects.emit(
+                        CommentsPresenterEffect.ModerationCompleted(itemId, moderationAction, outcome.result),
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                mutableEffects.emit(CommentsPresenterEffect.ModerationStartFailed(itemId, moderationAction, error))
+            }
+        }
+        itemModerationJobs[key] = job
+        job.invokeOnCompletion {
+            if (itemModerationJobs[key] === job) itemModerationJobs.remove(key)
+        }
+    }
 
     private fun performSavedItemAction(
         request: CommentsSavedItemRequest,

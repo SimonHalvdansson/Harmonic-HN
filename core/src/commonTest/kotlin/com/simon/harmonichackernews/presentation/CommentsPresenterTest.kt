@@ -19,6 +19,7 @@ import com.simon.harmonichackernews.network.CommentThreadRepository
 import com.simon.harmonichackernews.network.CommentsPreloadRepository
 import com.simon.harmonichackernews.network.HackerNewsRepository
 import com.simon.harmonichackernews.network.HackerNewsActionResult
+import com.simon.harmonichackernews.network.HackerNewsModerationAction
 import com.simon.harmonichackernews.network.HackerNewsVotingService
 import com.simon.harmonichackernews.network.HttpStatusException
 import com.simon.harmonichackernews.network.JSONParser
@@ -1808,6 +1809,90 @@ class CommentsPresenterTest {
         assertIs<CommentsPresenterEffect.SavedItemActionCompleted>(effects.await()[1])
         assertTrue(presenter.savedItemState.isUpvoted(42, false))
         assertEquals(false, presenter.state.value.storyVoteLoading)
+    }
+
+    @Test
+    fun moderationReportsTheOutcomeWithoutTouchingSavedItems() = runTest {
+        var requests = 0
+        val presenter = CommentsPresenter(
+            backgroundScope,
+            CommentsSessionState(),
+            CommentThreadRepository(
+                algoliaRepository = FakeAlgoliaRepository("{}"),
+                hackerNewsRepository = UnusedHackerNewsRepository,
+                requestDispatcher = UnconfinedTestDispatcher(testScheduler),
+            ),
+            UnusedPollOptions,
+            savedItemActions(HackerNewsActionResult.Success()),
+            UnusedVotingService,
+            itemModeration = ItemModerationUseCase { itemId, _ ->
+                requests++
+                HackerNewsActionResult.Success(itemId)
+            },
+        )
+        val effects = async { presenter.effects.take(1).toList() }
+        runCurrent()
+
+        presenter.dispatch(CommentsAction.ModerateItem(42, HackerNewsModerationAction.FLAG))
+        runCurrent()
+
+        val completed = assertIs<CommentsPresenterEffect.ModerationCompleted>(effects.await().single())
+        assertEquals(42, completed.itemId)
+        assertEquals(HackerNewsModerationAction.FLAG, completed.moderationAction)
+        assertIs<HackerNewsActionResult.Success>(completed.result)
+        assertEquals(1, requests)
+        assertEquals(0L, presenter.state.value.savedItemRevision)
+    }
+
+    @Test
+    fun moderationFailuresAreReportedToTheHost() = runTest {
+        val presenter = CommentsPresenter(
+            backgroundScope,
+            CommentsSessionState(),
+            CommentThreadRepository(
+                algoliaRepository = FakeAlgoliaRepository("{}"),
+                hackerNewsRepository = UnusedHackerNewsRepository,
+                requestDispatcher = UnconfinedTestDispatcher(testScheduler),
+            ),
+            UnusedPollOptions,
+            savedItemActions(HackerNewsActionResult.Success()),
+            UnusedVotingService,
+            itemModeration = ItemModerationUseCase { _, _ ->
+                HackerNewsActionResult.Failure("Vouch unavailable")
+            },
+        )
+        val effects = async { presenter.effects.take(1).toList() }
+        runCurrent()
+
+        presenter.dispatch(CommentsAction.ModerateItem(7, HackerNewsModerationAction.VOUCH))
+        runCurrent()
+
+        val completed = assertIs<CommentsPresenterEffect.ModerationCompleted>(effects.await().single())
+        assertEquals("Vouch unavailable", assertIs<HackerNewsActionResult.Failure>(completed.result).summary)
+    }
+
+    @Test
+    fun hostsWithoutModerationWiringIgnoreTheIntent() = runTest {
+        val presenter = CommentsPresenter(
+            backgroundScope,
+            CommentsSessionState(),
+            CommentThreadRepository(
+                algoliaRepository = FakeAlgoliaRepository("{}"),
+                hackerNewsRepository = UnusedHackerNewsRepository,
+                requestDispatcher = UnconfinedTestDispatcher(testScheduler),
+            ),
+            UnusedPollOptions,
+            savedItemActions(HackerNewsActionResult.Success()),
+            UnusedVotingService,
+        )
+        val emitted = mutableListOf<CommentsPresenterEffect>()
+        backgroundScope.launch { presenter.effects.toList(emitted) }
+        runCurrent()
+
+        presenter.dispatch(CommentsAction.ModerateItem(42, HackerNewsModerationAction.FLAG))
+        runCurrent()
+
+        assertTrue(emitted.isEmpty())
     }
 
     @Test

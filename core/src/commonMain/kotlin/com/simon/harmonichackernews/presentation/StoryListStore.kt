@@ -44,6 +44,7 @@ data class StoryListItemSnapshot(
     val descendantCount: Int get() = story.descendantCount
     val createdAtEpochSeconds: Int get() = story.createdAtEpochSeconds
     val isComment: Boolean get() = story.isComment
+    val isDead: Boolean get() = story.isDead
     val isJob: Boolean get() = story.isJob
     val loaded: Boolean get() = presentation.loaded
     val isRead: Boolean get() = presentation.isRead

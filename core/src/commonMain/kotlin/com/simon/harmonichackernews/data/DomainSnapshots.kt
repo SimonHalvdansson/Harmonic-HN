@@ -20,6 +20,7 @@ data class StorySnapshot(
     val pollOptionIds: List<Int> = emptyList(),
     val isJob: Boolean = false,
     val isComment: Boolean = false,
+    val isDead: Boolean = false,
     val parentId: Int = 0,
 )
 
@@ -110,6 +111,7 @@ data class CommentSnapshot(
     val createdAtEpochSeconds: Int = 0,
     val childIds: List<Int> = emptyList(),
     val expandedAnchorText: String? = null,
+    val isDead: Boolean = false,
 )
 
 @Serializable
@@ -134,6 +136,7 @@ fun Story.toSnapshot(): StorySnapshot = StorySnapshot(
     pollOptionIds = pollOptionIds.immutableIds(),
     isJob = isJob,
     isComment = isComment,
+    isDead = isDead,
     parentId = parentId,
 )
 
@@ -237,6 +240,7 @@ fun Story.applySnapshot(snapshot: StorySnapshot): Story = apply {
     pollOptionIds = snapshot.pollOptionIds.takeIf(List<Int>::isNotEmpty)?.toIntArray()
     isJob = snapshot.isJob
     isComment = snapshot.isComment
+    isDead = snapshot.isDead
     parentId = snapshot.parentId
 }
 
@@ -248,6 +252,7 @@ fun Comment.toSnapshot(): CommentSnapshot = CommentSnapshot(
     createdAtEpochSeconds = time,
     childIds = kidsIds.immutableIds(),
     expandedAnchorText = expandedAnchorText,
+    isDead = isDead,
 )
 
 fun Comment.presentationSnapshot(): CommentPresentationSnapshot = CommentPresentationSnapshot(
@@ -263,6 +268,7 @@ fun Comment.applySnapshot(snapshot: CommentSnapshot): Comment = apply {
     by = snapshot.author
     parent = snapshot.parentId
     text = snapshot.text
+    isDead = snapshot.isDead
     time = snapshot.createdAtEpochSeconds
     kidsIds = snapshot.childIds.takeIf(List<Int>::isNotEmpty)?.toIntArray()
 }

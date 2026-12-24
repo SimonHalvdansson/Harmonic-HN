@@ -699,6 +699,7 @@ class CommentsFeatureRuntime(
                 story,
                 threadState.opThreadFilterEnabled,
                 threadState.userThreadFilterEnabled,
+                hasAccount,
             ),
         )
     }
@@ -871,6 +872,29 @@ class CommentsFeatureRuntime(
                     )
                 }
             }
+            is CommentsPresenterEffect.ModerationCompleted -> {
+                val presentation = ItemModerationPresentation.failure(
+                    effect.moderationAction,
+                    effect.result,
+                )
+                if (presentation == null) {
+                    platform(CommentsPlatformEffect.ShowMessage(ItemModerationPresentation.successMessage(effect.moderationAction)))
+                } else {
+                    mutableEffects.tryEmit(CommentsFeatureEffect.ActionFailed(presentation))
+                }
+            }
+            is CommentsPresenterEffect.ModerationStartFailed -> mutableEffects.tryEmit(
+                CommentsFeatureEffect.ActionFailed(
+                    ActionFailurePresentation(
+                        result = HackerNewsActionResult.Failure(
+                            summary = "Moderation failed",
+                            detail = effect.cause.message,
+                        ),
+                        message = "Couldn't send the moderation action",
+                        showDetails = false,
+                    ),
+                ),
+            )
             is CommentsPresenterEffect.SavedItemActionStarted -> changed()
             is CommentsPresenterEffect.SavedItemActionStartFailed -> {
                 changed()
