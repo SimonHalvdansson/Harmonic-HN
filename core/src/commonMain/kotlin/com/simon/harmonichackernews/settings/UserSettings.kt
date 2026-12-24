@@ -64,6 +64,8 @@ data class StoryPreferences(
     val categoryTagLocation: CategoryTagLocation = CategoryTagLocation.TITLE,
     val spacing: Int = RowSpacingPreferences.DEFAULT,
     val showDividers: Boolean = false,
+    /** Shows dead (killed) items when the API returns them; off hides them like public pages. */
+    val showDead: Boolean = false,
 ) {
     val markScrolledPostsRead get() = readBehavior.scrolling != ScrollPastAction.DoNothing
     val cardStyle: Boolean

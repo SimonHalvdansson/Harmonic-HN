@@ -20,6 +20,7 @@ data class StorySnapshot(
     val pollOptionIds: List<Int> = emptyList(),
     val isJob: Boolean = false,
     val isComment: Boolean = false,
+    val isDead: Boolean = false,
     val parentId: Int = 0,
 )
 
@@ -134,6 +135,7 @@ fun Story.toSnapshot(): StorySnapshot = StorySnapshot(
     pollOptionIds = pollOptionIds.immutableIds(),
     isJob = isJob,
     isComment = isComment,
+    isDead = isDead,
     parentId = parentId,
 )
 
@@ -237,6 +239,7 @@ fun Story.applySnapshot(snapshot: StorySnapshot): Story = apply {
     pollOptionIds = snapshot.pollOptionIds.takeIf(List<Int>::isNotEmpty)?.toIntArray()
     isJob = snapshot.isJob
     isComment = snapshot.isComment
+    isDead = snapshot.isDead
     parentId = snapshot.parentId
 }
 

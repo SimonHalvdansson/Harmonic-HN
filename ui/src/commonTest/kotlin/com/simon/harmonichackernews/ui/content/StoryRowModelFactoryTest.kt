@@ -9,6 +9,7 @@ import com.simon.harmonichackernews.network.StoryPreviewResourceState
 import com.simon.harmonichackernews.presentation.StoryListItemSnapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -177,6 +178,27 @@ class StoryRowModelFactoryTest {
         assertEquals("Fresh summary", projected.previewText)
         assertEquals("https://example.com/image.png", projected.previewImageUrl)
         assertTrue(projected.previewImageLoadFailed)
+    }
+
+    @Test
+    fun deadStoriesKeepTheirTitleAndAreMarkedForDistinctRendering() {
+        val dead = Story("Killed post", 7, loaded = true, isRead = false).apply { isDead = true }
+        val model = createBoth(dead)
+
+        assertTrue(model.isDead)
+        assertEquals("Killed post [dead]", model.title)
+
+        val live = Story("Live post", 8, loaded = true, isRead = false)
+        val liveModel = createBoth(live)
+        assertFalse(liveModel.isDead)
+        assertEquals("Live post", liveModel.title)
+
+        val deadPdf = Story("Killed PDF", 9, loaded = true, isRead = false).apply {
+            title = "Killed PDF [pdf]"
+            isDead = true
+            pdfTitle = "Killed PDF"
+        }
+        assertEquals("Killed PDF [dead]", createBoth(deadPdf).title)
     }
 
     private fun createBoth(

@@ -340,4 +340,18 @@ class AppSettingsRepositoryTest {
         assertTrue(snapshot.comments.hideDelayedComments)
         assertEquals(true, store.getBoolean(UserPreferenceKeys.COMPACT_VIEW, false))
     }
+
+    @Test
+    fun showDeadDefaultsOffAndPersists() {
+        val store = InMemoryKeyValueStore()
+        fun restored() = AppSettingsRepository(store, store.changes)
+        assertFalse(restored().snapshot().story.showDead)
+        restored().setStoryBoolean(StoryBooleanPreference.SHOW_DEAD, true)
+        assertTrue(restored().snapshot().story.showDead)
+        restored().setStoryBoolean(StoryBooleanPreference.HIDE_JOBS, true)
+        assertTrue(restored().snapshot().story.showDead)
+        assertTrue(restored().snapshot().story.hideJobs)
+        restored().setStoryBoolean(StoryBooleanPreference.SHOW_DEAD, false)
+        assertFalse(restored().snapshot().story.showDead)
+    }
 }

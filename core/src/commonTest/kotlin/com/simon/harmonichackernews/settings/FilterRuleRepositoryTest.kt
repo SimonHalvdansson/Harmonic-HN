@@ -52,12 +52,12 @@ class FilterRuleRepositoryTest {
         assertNull(store.getString(ContentFilterKeys.TITLE_RULES))
         assertNull(store.getString(ContentFilterKeys.DOMAIN_RULES))
         val policy = StoryVisibilityPolicy()
-        policy.update(repository.load(), false)
+        policy.update(repository.load(), hideJobs = false, showDead = false)
         assertTrue(policy.shouldHide(Story().apply { title = "A better office chair" }, StoryType.TOP_STORIES))
         assertTrue(policy.shouldHide(Story().apply { url = "https://notexample.com/post" }, StoryType.TOP_STORIES))
         // The released display-domain matcher stripped www.; keep that behavior for legacy rules.
         repository.setDomainRules(listOf(DomainFilterRule("www", legacyContainsText = true)))
-        policy.update(repository.load(), false)
+        policy.update(repository.load(), hideJobs = false, showDead = false)
         assertFalse(policy.shouldHide(Story().apply { url = "https://www.other.test/post" }, StoryType.TOP_STORIES))
     }
 
@@ -88,19 +88,19 @@ class FilterRuleRepositoryTest {
         val repository = ContentFilterRepository(TestKeyValueStore())
         repository.setTitleRules(listOf(TitleFilterRule("AI")))
         val policy = StoryVisibilityPolicy()
-        policy.update(repository.load(), false)
+        policy.update(repository.load(), hideJobs = false, showDead = false)
         assertTrue(policy.shouldHide(Story().apply { title = "AI tools" }, StoryType.TOP_STORIES))
         assertFalse(policy.shouldHide(Story().apply { title = "A better office chair" }, StoryType.TOP_STORIES))
 
         repository.setTitleRules(emptyList())
         repository.setDomainRules(listOf(DomainFilterRule("www.example.com", includeSubdomains = false)))
-        policy.update(repository.load(), false)
+        policy.update(repository.load(), hideJobs = false, showDead = false)
         assertTrue(policy.shouldHide(Story().apply { url = "https://www.example.com:8080/path" }, StoryType.TOP_STORIES))
         assertFalse(policy.shouldHide(Story().apply { url = "https://example.com/path" }, StoryType.TOP_STORIES))
         assertFalse(policy.shouldHide(Story().apply { url = "https://notwww.example.com/path" }, StoryType.TOP_STORIES))
 
         repository.setDomainRules(listOf(DomainFilterRule("https://BÜCHER.de/read")))
-        policy.update(repository.load(), false)
+        policy.update(repository.load(), hideJobs = false, showDead = false)
         assertTrue(policy.shouldHide(Story().apply { url = "https://xn--bcher-kva.de/post" }, StoryType.TOP_STORIES))
         assertTrue(policy.shouldHide(Story().apply { url = "https://bücher.de./post" }, StoryType.TOP_STORIES))
         assertFalse(policy.shouldHide(Story().apply { url = "https://notxn--bcher-kva.de/post" }, StoryType.TOP_STORIES))

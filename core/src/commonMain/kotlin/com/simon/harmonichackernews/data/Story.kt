@@ -71,6 +71,8 @@ class Story : LinkPreviewState {
 
     var isLink: Boolean = false
     var isJob: Boolean = false
+    /** Killed/dead item reported by the API; only surfaced when the user enables show-dead. */
+    var isDead: Boolean = false
     var loadingFailed: Boolean = false
     var isComment: Boolean = false
     var isFrontpageLink: Boolean = false

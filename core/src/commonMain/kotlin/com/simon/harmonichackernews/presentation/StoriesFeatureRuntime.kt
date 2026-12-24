@@ -322,7 +322,7 @@ class StoriesFeatureRuntime(
             alwaysOpenComments = story.alwaysOpenComments,
             useIntegratedWebView = useIntegratedWebView,
         )
-        return requests.configureVisibility(filters, story.hideJobs).also {
+        return requests.configureVisibility(filters, story.hideJobs, story.showDead).also {
             if (it) hiddenFilterRevision++
         }
     }

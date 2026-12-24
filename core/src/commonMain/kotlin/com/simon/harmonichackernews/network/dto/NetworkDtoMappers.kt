@@ -57,13 +57,14 @@ fun HackerNewsItemDto.applyTo(story: Story, preserveTime: Boolean = false): Bool
     story.descendants = if (story.isComment) kids.size else descendants
     story.parentId = parent
     story.isJob = type == "job"
+    story.isDead = dead
     story.pollOptionIds = parts.takeIf(List<Int>::isNotEmpty)?.toIntArray()
     story.kids = kids.takeIf(List<Int>::isNotEmpty)?.toIntArray()
 
     if (story.isComment && story.title.isNullOrEmpty()) {
         story.title = "Comment by $author"
     } else if (story.title.isNullOrEmpty() && dead) {
-        story.title = "[deleted]"
+        story.title = "[dead]"
     }
 
     val linkUrl = url?.takeUnless(String::isBlank)

@@ -181,6 +181,25 @@ class CommentThreadStoreTest {
     }
 
     @Test
+    fun hideDeadCommentsRemainsTheOnlyDeadCommentToggle() {
+        val story = story()
+        val store = CommentThreadStore().also { it.reset(story) }
+        store.appendLoadedComments(story, listOf(
+            comment(1, -1, 0, "[dead]").apply { expanded = true },
+            comment(2, 1, 1, "visible reply"),
+            comment(3, -1, 0, "ordinary"),
+        ), "Default", false)
+        assertEquals(listOf(2, 3), store.state.value.visibleComments.map { it.comment.id })
+
+        store.setHideDeadComments(false)
+        assertEquals(listOf(1, 2, 3), store.state.value.visibleComments.map { it.comment.id })
+
+        store.setHideDeadComments(false)
+        val prepared = store.prepareInitialParsedComments(story, listOf(comment(1, -1, 0, "[dead]")), "Default", false)
+        assertEquals(listOf(1), prepared.state.filteredComments.drop(1).map { it.id })
+    }
+
+    @Test
     fun backgroundPreparationPreservesBothDeadCommentSettingValues() {
         for (hideDead in listOf(false, true)) {
             val story = story()

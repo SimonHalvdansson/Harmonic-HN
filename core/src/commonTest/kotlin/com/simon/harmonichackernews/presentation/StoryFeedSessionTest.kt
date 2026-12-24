@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.presentation
 
 import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.data.Story
+import com.simon.harmonichackernews.settings.ContentFilters
 import com.simon.harmonichackernews.settings.TitleFilterMatchMode
 import com.simon.harmonichackernews.settings.TitleFilterRule
 import kotlin.test.Test
@@ -86,6 +87,60 @@ class StoryFeedSessionTest {
         assertTrue(hideJobs.shouldHide(hiring, StoryType.TOP_STORIES))
         assertFalse(hideJobs.shouldHide(hiring, StoryType.HN_JOBS))
         assertFalse(hideJobs.shouldHide(story(title = "Hiring", by = "WhoIsHiring"), StoryType.TOP_STORIES))
+    }
+
+    @Test
+    fun deadStoriesAreHiddenUnlessShowDeadIsEnabled() {
+        val dead = story(title = "Killed post").apply { isDead = true }
+        val live = story(id = 2, title = "Live post")
+
+        val hiding = StoryVisibilityPolicy()
+        assertTrue(hiding.shouldHide(dead, StoryType.TOP_STORIES))
+        assertFalse(hiding.shouldHide(live, StoryType.TOP_STORIES))
+
+        val showing = StoryVisibilityPolicy(StoryVisibilityConfig(showDead = true))
+        assertFalse(showing.shouldHide(dead, StoryType.TOP_STORIES))
+        assertFalse(showing.shouldHide(live, StoryType.TOP_STORIES))
+    }
+
+    @Test
+    fun deadCommentsFollowCommentSettingsInsteadOfTheStoryDeadFilter() {
+        val deadComment = story(title = "Comment by someone").apply {
+            isDead = true
+            isComment = true
+        }
+        val policy = StoryVisibilityPolicy()
+
+        assertFalse(policy.shouldHide(deadComment, StoryType.HISTORY))
+        assertFalse(policy.shouldHide(deadComment, StoryType.TOP_STORIES))
+    }
+
+    @Test
+    fun deadStoriesStayInTheUsersSavedLists() {
+        val dead = story(title = "Killed post").apply { isDead = true }
+        val policy = StoryVisibilityPolicy()
+
+        assertTrue(policy.shouldHide(dead, StoryType.TOP_STORIES))
+        assertFalse(policy.shouldHide(dead, StoryType.BOOKMARKS))
+        assertFalse(policy.shouldHide(dead, StoryType.FAVORITES))
+        assertFalse(policy.shouldHide(dead, StoryType.UPVOTED))
+    }
+
+    @Test
+    fun showDeadFollowsTheOtherVisibilitySettingsOnUpdate() {
+        val dead = story(title = "Killed post").apply { isDead = true }
+        val policy = StoryVisibilityPolicy()
+        val filters = ContentFilters()
+
+        assertTrue(policy.update(filters, hideJobs = false, showDead = true))
+        assertFalse(policy.shouldHide(dead, StoryType.TOP_STORIES))
+        assertTrue(policy.update(filters, hideJobs = false, showDead = false))
+        assertTrue(policy.shouldHide(dead, StoryType.TOP_STORIES))
+
+        val jobDead = story(title = "Killed hiring post", isJob = true).apply { isDead = true }
+        assertTrue(policy.shouldHide(jobDead, StoryType.HN_JOBS))
+        assertTrue(policy.update(filters, hideJobs = true, showDead = true))
+        assertFalse(policy.shouldHide(jobDead, StoryType.HN_JOBS))
     }
 
     @Test
@@ -243,9 +298,11 @@ class StoryFeedSessionTest {
         url: String? = null,
         isJob: Boolean = false,
         loaded: Boolean = false,
+        isDead: Boolean = false,
     ) = Story(title, id, loaded, false).also {
         it.by = by
         it.url = url
         it.isJob = isJob
+        it.isDead = isDead
     }
 }
