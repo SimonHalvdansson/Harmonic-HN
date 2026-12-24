@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.presentation
 
 import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.network.HttpStatusException
+import com.simon.harmonichackernews.settings.AdditionalFrontpagePreferences
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -35,6 +36,13 @@ class StoryFeedRefreshPolicyTest {
         assertEquals(StoryFeedSource.SCRAPED_FRONTPAGE, plan(StoryType.FRONT).source)
         assertEquals(StoryFeedSource.SCRAPED_FRONTPAGE, plan(StoryType.CLASSIC).source)
         assertEquals(StoryFeedSource.UNSLOP_RSS, plan(StoryType.UNSLOP).source)
+        StoryType.additionalFrontpages
+            .filter(StoryType::isScrapedFrontpage)
+            .forEach { assertEquals(StoryFeedSource.SCRAPED_FRONTPAGE, plan(it).source, it.name) }
+        assertEquals(
+            StoryType.additionalFrontpages.map(StoryType::label),
+            AdditionalFrontpagePreferences.labels,
+        )
         assertFalse(StoryType.UNSLOP.isScrapedFrontpage)
         assertEquals(StoryFeedSource.HACKER_NEWS_API, plan(StoryType.TOP_STORIES).source)
         assertEquals(
