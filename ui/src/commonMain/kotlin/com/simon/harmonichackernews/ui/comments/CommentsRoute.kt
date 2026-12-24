@@ -33,6 +33,7 @@ fun CommentsRoute(
     headerContent: @Composable (CommentDisplaySettings, CommentsHeaderPresentation) -> Unit,
     searchDialog: @Composable (CommentDisplaySettings) -> Unit,
     actionOverlay: @Composable (CommentDisplaySettings) -> Unit,
+    latestRepliesDialog: @Composable (CommentDisplaySettings) -> Unit = {},
     listState: LazyListState = rememberCommentsListState(),
 ) {
     val dependencies = LocalHarmonicUiDependencies.current
@@ -103,6 +104,7 @@ fun CommentsRoute(
             ) { headerContent(settings, presentation) }
         },
         searchDialog = { settings?.let { searchDialog(it) } },
+        latestRepliesDialog = { settings?.let { latestRepliesDialog(it) } },
         actionOverlay = { settings?.let { actionOverlay(it) } },
     )
 }

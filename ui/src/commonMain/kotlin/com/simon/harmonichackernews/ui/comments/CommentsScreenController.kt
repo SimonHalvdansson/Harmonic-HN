@@ -543,6 +543,24 @@ class CommentsScreenController private constructor(
         listener.onSearchVisibilityChanged(true)
     }
 
+    /** True while the shared latest-replies dialog is in front of the thread. */
+    var latestRepliesVisible by mutableStateOf(false)
+        private set
+
+    fun showLatestReplies() {
+        latestRepliesVisible = true
+    }
+
+    fun dismissLatestReplies() {
+        latestRepliesVisible = false
+    }
+
+    /** Reveals a flat latest reply in the threaded list, reusing the search-result reveal path. */
+    fun selectLatestReply(comment: PortableCommentItem) {
+        latestRepliesVisible = false
+        listener.onSearchResultSelected(comment)
+    }
+
     fun showCommentActions(
         comment: PortableCommentItem,
         sourceBounds: androidx.compose.ui.geometry.Rect? = null,

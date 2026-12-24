@@ -80,6 +80,10 @@ class CommentsFeatureStore internal constructor(
 
     val savedItemState: SavedItemStateReader get() = runtime.savedItems
 
+    /** Whether an item is already loaded in this thread, so a reveal can scroll to it. */
+    fun hasComment(commentId: Int): Boolean =
+        state.value.thread.allComments.any { it.id == commentId }
+
     fun start(
         initialStory: Story,
         showWebsite: Boolean,

@@ -69,6 +69,7 @@ import com.simon.harmonichackernews.ui.comments.CommentsHazeHost
 import com.simon.harmonichackernews.ui.comments.rememberCommentsListState
 import com.simon.harmonichackernews.ui.comments.CommentsRoute
 import com.simon.harmonichackernews.ui.comments.CommentsSearchDialog
+import com.simon.harmonichackernews.ui.comments.LatestRepliesDialog
 import com.simon.harmonichackernews.ui.comments.SearchLinkPreviewBackHandler
 import com.simon.harmonichackernews.ui.comments.CommentsUpButton
 import com.simon.harmonichackernews.ui.comments.LinkPreviewShimmer
@@ -421,6 +422,15 @@ internal fun IosCommentsContent(
                                 SearchLinkPreviewBackHandler(host.controller)
                                 IosCommentLinkPreview(app, scene, host.controller)
                             },
+                        )
+                    },
+                    latestRepliesDialog = { settings ->
+                        LatestRepliesDialog(
+                            storyId = host.controller.story.id,
+                            storyTitle = host.controller.story.title,
+                            settings = settings,
+                            onDismiss = host.controller::dismissLatestReplies,
+                            onReplySelected = { reply -> host.controller.selectLatestReply(reply.comment) },
                         )
                     },
                     // iOS hosts this above the pane-level status-bar protection and up button.

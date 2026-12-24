@@ -268,6 +268,15 @@ internal fun AndroidCommentsScreen(
                 onCommentSelected = controller::selectSearchResult,
             )
         },
+        latestRepliesDialog = { settings ->
+            LatestRepliesDialog(
+                storyId = controller.story.id,
+                storyTitle = controller.story.title,
+                settings = settings,
+                onDismiss = controller::dismissLatestReplies,
+                onReplySelected = { reply -> controller.selectLatestReply(reply.comment) },
+            )
+        },
         // Android hosts the action overlay above the pane-level status-bar protection.
         actionOverlay = {},
     )

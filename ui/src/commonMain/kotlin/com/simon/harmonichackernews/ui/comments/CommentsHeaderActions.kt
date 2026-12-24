@@ -527,6 +527,22 @@ private fun MoreMenu(
                                 },
                             )
                         }
+                        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                        // Latest replies come from HN's flat reverse-chronological listing, so this
+                        // opens a review surface instead of reordering the loaded thread tree.
+                        DropdownMenuItem(
+                            text = { CommentsMenuText("Latest replies") },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(Res.drawable.ic_chevron_right), null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            onClick = {
+                                onDismiss()
+                                controller.showLatestReplies()
+                            },
+                        )
                     }
 
                     MoreMenuPage.Archive -> {
