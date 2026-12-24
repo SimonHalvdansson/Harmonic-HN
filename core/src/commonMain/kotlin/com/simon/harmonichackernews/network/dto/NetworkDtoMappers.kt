@@ -54,6 +54,7 @@ fun HackerNewsItemDto.applyTo(story: Story, preserveTime: Boolean = false): Bool
     }
     story.title = title
     story.isComment = type == "comment"
+    story.isDead = dead
     story.descendants = if (story.isComment) kids.size else descendants
     story.parentId = parent
     story.isJob = type == "job"
@@ -84,6 +85,7 @@ fun HackerNewsItemDto.toComment(): Comment? {
         comment.time = time
         comment.parent = parent
         comment.expanded = true
+        comment.isDead = dead
         comment.text = StoryTextProcessor.preprocessHtml(text).orEmpty()
         comment.children = kids.size
         comment.kidsIds = kids.takeIf(List<Int>::isNotEmpty)?.toIntArray()

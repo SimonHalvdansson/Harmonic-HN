@@ -23,6 +23,7 @@ import com.simon.harmonichackernews.network.HackerNewsAuthenticatedSession
 import com.simon.harmonichackernews.network.HackerNewsCaptchaChallenge
 import com.simon.harmonichackernews.network.HackerNewsCaptchaFormField
 import com.simon.harmonichackernews.network.HackerNewsCredentials
+import com.simon.harmonichackernews.network.HackerNewsModerationAction
 import com.simon.harmonichackernews.network.HackerNewsUserService
 import com.simon.harmonichackernews.network.HackerNewsWebRepository
 import com.simon.harmonichackernews.platform.HackerNewsAccount
@@ -211,6 +212,8 @@ class LoginDialogStateTest {
         override suspend fun continueCaptchaAction(challenge: HackerNewsCaptchaChallenge, captchaResponse: String): HackerNewsActionResult = error("Not used")
         override suspend fun setFavorite(credentials: HackerNewsCredentials, itemId: Int, favorite: Boolean): HackerNewsActionResult = error("Not used")
         override suspend fun continueFavoriteCaptcha(challenge: HackerNewsCaptchaChallenge, captchaResponse: String, itemId: Int, favorite: Boolean): HackerNewsActionResult = error("Not used")
+        override suspend fun moderate(credentials: HackerNewsCredentials, itemId: Int, action: HackerNewsModerationAction): HackerNewsActionResult = error("Not used")
+        override suspend fun continueModerationCaptcha(challenge: HackerNewsCaptchaChallenge, captchaResponse: String, itemId: Int, action: HackerNewsModerationAction): HackerNewsActionResult = error("Not used")
     }
 
     @Composable

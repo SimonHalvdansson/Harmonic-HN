@@ -32,11 +32,16 @@ fun interface HackerNewsFavoriteService {
     suspend fun setFavorite(itemId: Int, favorite: Boolean): HackerNewsActionResult
 }
 
+/** Flags or vouches for an item; HN exposes both as item-page action links. */
+fun interface HackerNewsModerationService {
+    suspend fun moderate(itemId: Int, action: HackerNewsModerationAction): HackerNewsActionResult
+}
+
 /** Owns credential/session policy while repositories own the HN wire protocol. */
 class HackerNewsUserService(
     private val session: HackerNewsAuthenticatedSession,
     private val accounts: ObservableHackerNewsAccountRepository,
-) : HackerNewsUserItemsLoader, HackerNewsVotingService, HackerNewsFavoriteService {
+) : HackerNewsUserItemsLoader, HackerNewsVotingService, HackerNewsFavoriteService, HackerNewsModerationService {
     private val cookieSessionMutex = Mutex()
 
     suspend fun accountUsername(): String? = accounts.awaitAccount()?.username
@@ -96,6 +101,25 @@ class HackerNewsUserService(
         withContext(Dispatchers.Default) { session.reset() }
         safeAction("Couldn't update favorite", account) {
             session.actions.setFavorite(account, itemId, favorite)
+        }
+    }
+
+    override suspend fun moderate(
+        itemId: Int,
+        action: HackerNewsModerationAction,
+    ): HackerNewsActionResult = moderateForAccount(accounts.awaitAccount()?.username, itemId, action)
+
+    suspend fun moderateForAccount(
+        username: String?,
+        itemId: Int,
+        action: HackerNewsModerationAction,
+        isAccountCurrent: () -> Boolean = { true },
+    ): HackerNewsActionResult = cookieSessionMutex.withLock {
+        val account = readCredentials() ?: return@withLock missingCredentials()
+        if (account.username != username || !isAccountCurrent()) return@withLock accountChanged()
+        withContext(Dispatchers.Default) { session.reset() }
+        safeAction("Couldn't update this item", account) {
+            session.actions.moderate(account, itemId, action)
         }
     }
 
@@ -167,6 +191,20 @@ class HackerNewsUserService(
         withCredentials("Couldn't update favorite", username, requireAccountMatch = true) {
             if (!isAccountCurrent()) accountChanged()
             else session.actions.continueFavoriteCaptcha(challenge, captchaResponse, itemId, favorite)
+        }
+    }
+
+    suspend fun continueModerationCaptchaForAccount(
+        username: String?,
+        challenge: HackerNewsCaptchaChallenge,
+        captchaResponse: String,
+        itemId: Int,
+        action: HackerNewsModerationAction,
+        isAccountCurrent: () -> Boolean = { true },
+    ): HackerNewsActionResult = cookieSessionMutex.withLock {
+        withCredentials("Couldn't update this item", username, requireAccountMatch = true) {
+            if (!isAccountCurrent()) accountChanged()
+            else session.actions.continueModerationCaptcha(challenge, captchaResponse, itemId, action)
         }
     }
 

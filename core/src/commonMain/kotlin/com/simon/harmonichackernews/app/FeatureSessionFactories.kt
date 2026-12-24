@@ -16,6 +16,7 @@ import com.simon.harmonichackernews.presentation.CommentMasterResolver
 import com.simon.harmonichackernews.presentation.CommentsFeatureRuntime
 import com.simon.harmonichackernews.presentation.CommentsPresenter
 import com.simon.harmonichackernews.presentation.CommentsPerformanceTrace
+import com.simon.harmonichackernews.presentation.ItemModerationUseCase
 import com.simon.harmonichackernews.presentation.CommentsSessionState
 import com.simon.harmonichackernews.presentation.CommentsFeatureStore
 import com.simon.harmonichackernews.presentation.EditorSubmission
@@ -167,6 +168,9 @@ fun HarmonicAppComposition.createCommentsFeatureStore(
     val featureScope = host.scope.childFeatureScope()
     val captchaActions = host.captchaResponder?.let { CaptchaAwareHackerNewsActions(hackerNewsUser, it) }
     val actions = createSavedItemActions(captchaActions)
+    val itemModeration = ItemModerationUseCase { itemId, action ->
+        captchaActions?.moderate(itemId, action) ?: hackerNewsUser.moderate(itemId, action)
+    }
     val presenter = CommentsPresenter(
         featureScope,
         host.sessionState,
@@ -181,6 +185,7 @@ fun HarmonicAppComposition.createCommentsFeatureStore(
         performanceTrace = host.performanceTrace,
         threadPreparationDispatcher = Dispatchers.Default,
         prepareInitialContent = host.prepareInitialContent,
+        itemModeration = itemModeration,
     )
     val runtime = CommentsFeatureRuntime(
         scope = featureScope,

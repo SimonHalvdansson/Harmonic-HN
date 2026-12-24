@@ -13,6 +13,7 @@ class Story : LinkPreviewState {
     internal var originalCreatedAtEpochSeconds: Int? = null
     var cachedAtMillis: Long? = null
     var title: String? = null
+    var isDead: Boolean = false
     var pdfTitle: String? = null
     var videoTitle: String? = null
     var url: String? = null
