@@ -57,6 +57,14 @@ interface HackerNewsWebRepository {
     ): HackerNewsListPage
 
     suspend fun getStoryListPage(url: String, commentsPage: Boolean): HackerNewsListPage
+
+    suspend fun getOverPointsList(points: Int): HackerNewsListPage = getStoryListPage(
+        URLBuilder(HackerNewsLinks.BASE_URL).apply {
+            appendPathSegments("over")
+            parameters.append("points", points.toString())
+        }.buildString(),
+        commentsPage = false,
+    )
     suspend fun getListDirectory(): List<Story>
     suspend fun getUserItems(path: String, username: String): HackerNewsUserItems
 }
