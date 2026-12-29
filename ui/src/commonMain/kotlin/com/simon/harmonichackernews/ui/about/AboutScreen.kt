@@ -66,7 +66,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val AboutBody =
     "Harmonic is developed by me, Simon Halvdansson, and since 2023 " +
-        "the app is open source.\n\nThe name 'Harmonic', apart from being vaguely similar to 'hacker' comes from me choosing to study " +
+        "the app is open source.\n\nThe name 'Harmonic', apart from being vaguely similar to 'hacker', comes from me choosing to study " +
         "harmonic analysis at around the time of Harmonic's inception. I guess you could say " +
         "something about 'waves' and 'news' but that's the rationale. Since then, I've finished " +
         "my PhD in harmonic analysis and Harmonic has grown to a mature app. Seeing others contribute, " +
