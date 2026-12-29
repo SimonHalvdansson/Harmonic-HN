@@ -119,8 +119,9 @@ internal fun shouldShowCommentsHeaderLoading(
     headerRefreshInProgress: Boolean,
     commentsLoaded: Boolean,
     initialThreadCached: Boolean,
+    hasCommentContent: Boolean = false,
 ): Boolean = !pullToRefreshInProgress &&
-    (headerRefreshInProgress || (!loadingFailed && !commentsLoaded && !initialThreadCached))
+    (headerRefreshInProgress || (!loadingFailed && !commentsLoaded && !initialThreadCached && !hasCommentContent))
 
 @Composable
 fun CommentsHeaderStatus(controller: CommentsScreenController, lastRefreshedText: String?) {
@@ -130,6 +131,7 @@ fun CommentsHeaderStatus(controller: CommentsScreenController, lastRefreshedText
         headerRefreshInProgress = controller.headerRefreshInProgress,
         commentsLoaded = controller.commentsLoaded,
         initialThreadCached = controller.initialThreadCached,
+        hasCommentContent = controller.story.isComment && !controller.story.text.isNullOrBlank(),
     )
     val showEmpty = !controller.loadingFailed && controller.commentsLoaded &&
         controller.comments.size <= 1

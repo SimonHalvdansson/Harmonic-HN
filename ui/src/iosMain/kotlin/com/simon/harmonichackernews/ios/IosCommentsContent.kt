@@ -701,6 +701,7 @@ private fun IosReferencePreview(
         commentTextSize = settings?.preferredTextSize ?: app.userSettings.comments.textSize,
         favicon = favicon,
         offline = runtimeState.offline,
+        commentAvatarOptions = controller.commentAvatarOptions,
         textStyle = TextStyle.Default,
         referenceImage = { imageUrl, loading, expanded, shape, _, onRatio, onClick, modifier ->
             Box(
@@ -722,6 +723,6 @@ private fun IosReferencePreview(
                 )
             }
         },
-        onOpen = { scene.links.open(currentUrl) },
+        onOpen = { scene.links.open(it) },
     )
 }

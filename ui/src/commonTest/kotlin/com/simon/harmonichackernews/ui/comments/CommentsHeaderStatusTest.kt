@@ -19,6 +19,21 @@ class CommentsHeaderStatusTest {
     }
 
     @Test
+    fun preloadedCommentHidesOnlyTheInitialIndicator() {
+        fun showLoading(refresh: Boolean) = shouldShowCommentsHeaderLoading(
+            loadingFailed = false,
+            pullToRefreshInProgress = false,
+            headerRefreshInProgress = refresh,
+            commentsLoaded = false,
+            initialThreadCached = false,
+            hasCommentContent = true,
+        )
+
+        assertFalse(showLoading(refresh = false))
+        assertTrue(showLoading(refresh = true))
+    }
+
+    @Test
     fun cachedInitialLoadAndBackgroundRefreshesDoNotShowLoading() {
         assertFalse(
             shouldShowCommentsHeaderLoading(

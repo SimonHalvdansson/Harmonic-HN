@@ -102,6 +102,7 @@ class CommentsScreenController private constructor(
     val comments: List<PortableCommentItem> get() = screenState.comments
     val visibleComments: List<PortableVisibleComment> get() = screenState.visibleComments
     val displaySettings: CommentDisplaySettings? get() = screenState.displaySettings
+    val commentAvatarOptions get() = displaySettings?.takeIf { it.userAvatarsEnabled }?.userAvatarOptions
     val commentsLoaded: Boolean get() = screenState.commentsLoaded
     val initialThreadCached: Boolean get() = screenState.initialThreadCached
     val showingCached: Boolean get() = screenState.showingCached

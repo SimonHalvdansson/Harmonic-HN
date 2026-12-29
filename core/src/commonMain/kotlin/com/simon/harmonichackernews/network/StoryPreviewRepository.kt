@@ -139,7 +139,18 @@ class StoryPreviewRepository(
                 (summary.contentType == LinkSummaryParser.HACKER_NEWS_ITEM_CONTENT_TYPE &&
                     (if (LinkSummaryParser.isHackerNewsStory(summary)) {
                         summary.storyMetadataVersion >= 1
-                    } else summary.commentTextVersion >= 1)))
+                    } else summary.commentTextVersion >= LinkSummaryParser.COMMENT_TEXT_VERSION)))
+    }
+
+    /** Navigation and the first preview frame must never wait for disk or another cache writer. */
+    internal fun peekCommentSummary(pageUrl: String): LinkSummary? {
+        val url = LinkSummaryParser.normalizeHttpUrl(pageUrl) ?: return null
+        if (!cacheMutex.tryLock()) return null
+        return try {
+            cache.loadLinkSummary(store = null, normalizedUrl = url)?.takeIf { it.comment != null }
+        } finally {
+            cacheMutex.unlock()
+        }
     }
 
     suspend fun cachedLinkSummary(pageUrl: String): LinkSummary? = withContext(dispatcher) {
