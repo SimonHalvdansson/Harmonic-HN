@@ -58,6 +58,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -69,7 +72,10 @@ import coil3.compose.AsyncImage
 import com.simon.harmonichackernews.network.LinkSummary
 import com.simon.harmonichackernews.network.LinkSummaryParser
 import com.simon.harmonichackernews.network.ReferenceLinkPreviewState
+import com.simon.harmonichackernews.settings.UserAvatarOptions
 import com.simon.harmonichackernews.ui.common.TransformOverlay
+import com.simon.harmonichackernews.ui.content.UserAvatar
+import com.simon.harmonichackernews.ui.content.htmlAnnotatedString
 import com.simon.harmonichackernews.ui.content.rememberContentTypography
 import com.simon.harmonichackernews.ui.content.StoryTitleText
 import com.simon.harmonichackernews.ui.content.storyTitlePresentation
@@ -246,6 +252,7 @@ fun ReferenceCardContent(
         onClick: () -> Unit,
         modifier: Modifier,
     ) -> Unit,
+    commentAvatarOptions: UserAvatarOptions? = null,
     onOpenUrl: (String) -> Unit = {},
     onOpen: () -> Unit,
 ) {
@@ -278,15 +285,23 @@ fun ReferenceCardContent(
     val result = summaryContent.result
     val hnStory = result?.takeIf(LinkSummaryParser::isHackerNewsStory)
     val title = firstNotBlank(result?.title, fallbackTitle, url)
-    val description = result?.description?.takeIf(String::isNotBlank)
-    val domain = if (
-        result != null &&
-        result.contentType == LinkSummaryParser.HACKER_NEWS_ITEM_CONTENT_TYPE &&
-        result.siteName.isNotBlank()
-    ) {
-        result.siteName
-    } else {
-        DomainNamePolicy.fromUrl(url) ?: url
+    val hnComment = result?.takeIf(LinkSummaryParser::isHackerNewsComment)
+    val domain = if (hnComment == null) DomainNamePolicy.fromUrl(url) ?: url else null
+    val linkColor = MaterialTheme.colorScheme.primary
+    val description = remember(result, linkColor, onOpenUrl) {
+        val html = hnComment?.comment?.text
+        if (!html.isNullOrBlank()) {
+            htmlAnnotatedString(
+                html = html,
+                linkColor = linkColor,
+                linkListener = LinkInteractionListener { link ->
+                    if (link is LinkAnnotation.Url) onOpenUrl(link.url)
+                },
+                highlightQuotes = false,
+            )
+        } else {
+            AnnotatedString(result?.description.orEmpty())
+        }
     }
     // Loading -> content: create the eventual painter now, behind the existing content fade.
     // Retain the current image when replacing already visible content.
@@ -404,6 +419,15 @@ fun ReferenceCardContent(
                     domain = domain,
                     favicon = favicon,
                     title = title,
+                    titleIcon = {
+                        if (commentAvatarOptions != null && hnComment != null && hnComment.author.isNotBlank()) {
+                            UserAvatar(
+                                author = hnComment.author,
+                                options = commentAvatarOptions,
+                                modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                            )
+                        }
+                    },
                     metadataLoading = summaryContent.loading && !summaryContent.showFallback,
                     fontFamily = typography.family,
                     metaSize = typography.storyMetaSize,
@@ -433,7 +457,7 @@ fun ReferenceCardContent(
                                 textStyle = textStyle,
                                 onOpenUrl = onOpenUrl,
                             )
-                            !description.isNullOrBlank() -> SelectionContainer {
+                            description.isNotBlank() -> SelectionContainer {
                                 Text(
                                     text = description,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -662,9 +686,10 @@ private fun ReferenceImageHeader(
     imageRatio: Float,
     metadataAlpha: Float,
     summaryContentAlpha: Float,
-    domain: String,
+    domain: String?,
     favicon: String?,
     title: String,
+    titleIcon: @Composable () -> Unit,
     metadataLoading: Boolean,
     fontFamily: FontFamily,
     metaSize: Float,
@@ -718,6 +743,7 @@ private fun ReferenceImageHeader(
                     domain = domain,
                     favicon = favicon,
                     title = title,
+                    titleIcon = titleIcon,
                     loading = metadataLoading,
                     contentAlpha = summaryContentAlpha,
                     fontFamily = fontFamily,
@@ -784,9 +810,10 @@ private fun ReferenceImageHeader(
 
 @Composable
 private fun ReferenceMetadata(
-    domain: String,
+    domain: String?,
     favicon: String?,
     title: String,
+    titleIcon: @Composable () -> Unit,
     loading: Boolean,
     contentAlpha: Float,
     fontFamily: FontFamily,
@@ -795,23 +822,25 @@ private fun ReferenceMetadata(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(
-                model = favicon,
-                fallback = tintedPainterResource(Res.drawable.ic_public, MaterialTheme.colorScheme.onSurfaceVariant),
-                error = tintedPainterResource(Res.drawable.ic_public, MaterialTheme.colorScheme.onSurfaceVariant),
-                contentDescription = null,
-                modifier = Modifier.size(17.dp).clip(RoundedCornerShape(3.dp)),
-            )
-            Text(
-                text = domain,
-                modifier = Modifier.padding(start = 6.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontFamily = fontFamily,
-                fontSize = metaSize.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (domain != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(
+                    model = favicon,
+                    fallback = tintedPainterResource(Res.drawable.ic_public, MaterialTheme.colorScheme.onSurfaceVariant),
+                    error = tintedPainterResource(Res.drawable.ic_public, MaterialTheme.colorScheme.onSurfaceVariant),
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp).clip(RoundedCornerShape(3.dp)),
+                )
+                Text(
+                    text = domain,
+                    modifier = Modifier.padding(start = 6.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = fontFamily,
+                    fontSize = metaSize.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Box(Modifier.graphicsLayer { alpha = contentAlpha }) {
             if (loading) {
@@ -823,16 +852,19 @@ private fun ReferenceMetadata(
                     LinkPreviewShimmer(Modifier.width(140.dp).height(18.dp).clip(RoundedCornerShape(6.dp)))
                 }
             } else {
-                SelectionContainer {
-                    Text(
-                        text = title,
-                        modifier = Modifier.padding(top = 5.dp),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontFamily = fontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = titleSize.sp,
-                        lineHeight = (titleSize + 3f).sp,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    titleIcon()
+                    SelectionContainer {
+                        Text(
+                            text = title,
+                            modifier = if (domain == null) Modifier else Modifier.padding(top = 5.dp),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = titleSize.sp,
+                            lineHeight = (titleSize + 3f).sp,
+                        )
+                    }
                 }
             }
         }

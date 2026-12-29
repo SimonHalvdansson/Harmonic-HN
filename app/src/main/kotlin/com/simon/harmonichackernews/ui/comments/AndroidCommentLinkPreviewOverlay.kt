@@ -81,6 +81,7 @@ private fun ReferencePreviewCard(
         commentTextSize = commentTextSize,
         favicon = favicon,
         offline = runtimeState.offline,
+        commentAvatarOptions = controller.commentAvatarOptions,
         textStyle = linkPreviewTextStyle,
         referenceImage = { imageUrl, loading, expanded, shape, _, onRatio, onClick, modifier ->
             ReferencePreviewImage(
