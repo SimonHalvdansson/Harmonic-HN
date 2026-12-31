@@ -304,6 +304,8 @@ class ItemModerationActionTest {
             commentsPage: Boolean,
         ): HackerNewsListPage = error("unused")
 
+        override suspend fun getLatestComments(storyId: Int, page: Int): LatestCommentsPage = error("unused")
+
         override suspend fun getListDirectory(): List<com.simon.harmonichackernews.data.Story> =
             error("unused")
 
