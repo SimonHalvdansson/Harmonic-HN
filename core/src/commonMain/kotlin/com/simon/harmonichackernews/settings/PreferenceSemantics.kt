@@ -390,9 +390,10 @@ object AdditionalFrontpagePreferences {
     const val HIGHLIGHTS = "Highlights"
     const val ACTIVE = "Active"
     const val POOL = "Pool"
+    const val ASKNEW = "New Ask HN"
     const val FRONT = "Front"
     const val UNSLOP = "unslop.news"
-    val labels = listOf(CLASSIC, BEST_COMMENTS, HIGHLIGHTS, ACTIVE, POOL, FRONT, UNSLOP)
+    val labels = listOf(CLASSIC, BEST_COMMENTS, HIGHLIGHTS, ACTIVE, POOL, ASKNEW, FRONT, UNSLOP)
 
     fun isLabel(value: String?): Boolean = value in labels
 

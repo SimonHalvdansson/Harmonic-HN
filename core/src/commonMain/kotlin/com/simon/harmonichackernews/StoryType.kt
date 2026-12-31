@@ -21,6 +21,7 @@ enum class StoryType(
     HIGHLIGHTS("Highlights", "highlights", true, true, false),
     ACTIVE("Active", "active", true, false, false),
     POOL("Pool", "pool", true, false, false),
+    ASKNEW("New Ask HN", "asknew", true, false, false),
     FRONT("Front", "front", true, false, false),
     UNSLOP("unslop.news", additionalFrontpage = true),
     BOOKMARKS("Bookmarks"),
@@ -83,6 +84,7 @@ enum class StoryType(
             HIGHLIGHTS,
             ACTIVE,
             POOL,
+            ASKNEW,
             FRONT,
             UNSLOP,
         )
