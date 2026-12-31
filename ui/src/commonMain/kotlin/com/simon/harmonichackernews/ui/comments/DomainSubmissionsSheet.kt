@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -121,10 +121,10 @@ fun DomainSubmissionsSheet(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
                     contentPadding = PaddingValues(bottom = 24.dp),
                 ) {
-                    itemsIndexed(state.stories, key = { _, story -> story.id }) { index, story ->
+                    items(state.stories, key = { it.id }) { story ->
                         val preview = resources[story.id]?.takeIf { it.pageUrl == story.url }
                         val model = rememberSubmissionStoryRowModel(
-                            story, displaySettings, preview, previews, tintBase, position = index,
+                            story, displaySettings, preview, previews, tintBase,
                         )
                         val categories = rememberArticleCategoryPresentation(
                             storyId = story.id,
@@ -152,6 +152,7 @@ fun DomainSubmissionsSheet(
                                 score = story.score,
                                 commentCount = story.descendants,
                                 isRead = readSource != null,
+                                showIndex = false,
                                 readSource = readSource ?: ReadSource.Opened,
                                 previewTextAvailable = model.previewText.isNotBlank(),
                             ),
