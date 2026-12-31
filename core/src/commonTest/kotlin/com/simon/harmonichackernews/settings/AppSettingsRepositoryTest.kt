@@ -342,16 +342,16 @@ class AppSettingsRepositoryTest {
     }
 
     @Test
-    fun showDeadDefaultsOffAndPersists() {
+    fun hideDeadPostsDefaultsOffAndPersists() {
         val store = InMemoryKeyValueStore()
         fun restored() = AppSettingsRepository(store, store.changes)
-        assertFalse(restored().snapshot().story.showDead)
-        restored().setStoryBoolean(StoryBooleanPreference.SHOW_DEAD, true)
-        assertTrue(restored().snapshot().story.showDead)
+        assertFalse(restored().snapshot().story.hideDeadPosts)
+        restored().setStoryBoolean(StoryBooleanPreference.HIDE_DEAD_POSTS, true)
+        assertTrue(restored().snapshot().story.hideDeadPosts)
         restored().setStoryBoolean(StoryBooleanPreference.HIDE_JOBS, true)
-        assertTrue(restored().snapshot().story.showDead)
+        assertTrue(restored().snapshot().story.hideDeadPosts)
         assertTrue(restored().snapshot().story.hideJobs)
-        restored().setStoryBoolean(StoryBooleanPreference.SHOW_DEAD, false)
-        assertFalse(restored().snapshot().story.showDead)
+        restored().setStoryBoolean(StoryBooleanPreference.HIDE_DEAD_POSTS, false)
+        assertFalse(restored().snapshot().story.hideDeadPosts)
     }
 }

@@ -118,8 +118,8 @@ class StoryRequests(
         if (metadata.isNotEmpty()) scope.launch { cache.store(metadata) }
     }
 
-    fun configureVisibility(filters: ContentFilters, hideJobs: Boolean, showDead: Boolean): Boolean =
-        storyVisibilityPolicy.update(filters, hideJobs, showDead)
+    fun configureVisibility(filters: ContentFilters, hideJobs: Boolean, hideDeadPosts: Boolean): Boolean =
+        storyVisibilityPolicy.update(filters, hideJobs, hideDeadPosts)
 
     fun shouldHideStory(story: Story, type: StoryType): Boolean =
         storyVisibilityPolicy.shouldHide(story, type) ||

@@ -32,7 +32,7 @@ import com.simon.harmonichackernews.resources.ic_feed_unslop
 import com.simon.harmonichackernews.resources.ic_person
 import com.simon.harmonichackernews.resources.ic_public
 import com.simon.harmonichackernews.resources.ic_title
-import com.simon.harmonichackernews.resources.ic_visibility
+import com.simon.harmonichackernews.resources.ic_visibility_off
 import com.simon.harmonichackernews.resources.settings_section_filters_tags
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -48,7 +48,7 @@ data class TaggedUserUi(
 data class FiltersTagsSettingsUiState(
     val tags: List<TaggedUserUi>,
     val hideJobs: Boolean,
-    val showDead: Boolean = false,
+    val hideDeadPosts: Boolean,
     val legacyTags: List<TaggedUserUi> = emptyList(),
     val blockedUserCount: Int = 0,
     val legacyBlockedUserCount: Int = 0,
@@ -62,7 +62,7 @@ fun FiltersTagsSettingsScreen(
     showNavigation: Boolean,
     onBack: () -> Unit,
     onHideJobsChanged: (Boolean) -> Unit,
-    onShowDeadChanged: (Boolean) -> Unit = {},
+    onHideDeadPostsChanged: (Boolean) -> Unit,
     onAdditionalFrontpagesRequested: () -> Unit,
     onFilterRequested: (ContentFilterDialog) -> Unit,
     onProfileRequested: (String) -> Unit,
@@ -111,12 +111,11 @@ fun FiltersTagsSettingsScreen(
                 )
                 SettingsDivider()
                 SwitchSettingRow(
-                    title = "Show dead posts",
-                    summary = "Show API-provided dead stories in feeds and search. " +
-                        "Comment visibility stays under Hidden comments > Dead.",
-                    icon = Res.drawable.ic_visibility,
-                    checked = state.showDead,
-                    onCheckedChange = onShowDeadChanged,
+                    title = "Hide dead posts",
+                    summary = "Hide stories marked as dead by Hacker News",
+                    icon = Res.drawable.ic_visibility_off,
+                    checked = state.hideDeadPosts,
+                    onCheckedChange = onHideDeadPostsChanged,
                 )
                 SettingsDivider()
                 SettingRow(

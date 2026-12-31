@@ -13,7 +13,7 @@ data class StoryVisibilityConfig(
     val filteredDomains: List<String> = emptyList(),
     val filteredUsers: Set<String> = emptySet(),
     val hideJobs: Boolean = false,
-    val showDead: Boolean = false,
+    val hideDeadPosts: Boolean = false,
     val titleRules: List<TitleFilterRule> = filteredWords.map {
         TitleFilterRule(it, TitleFilterMatchMode.CONTAINS_TEXT)
     },
@@ -35,14 +35,14 @@ class StoryVisibilityPolicy(
         this.config = config
     }
 
-    fun update(filters: ContentFilters, hideJobs: Boolean, showDead: Boolean): Boolean {
+    fun update(filters: ContentFilters, hideJobs: Boolean, hideDeadPosts: Boolean): Boolean {
         val previous = config
         config = StoryVisibilityConfig(
             filteredWords = filters.words,
             filteredDomains = filters.domains,
             filteredUsers = filters.users,
             hideJobs = hideJobs,
-            showDead = showDead,
+            hideDeadPosts = hideDeadPosts,
             titleRules = filters.titleRules,
             domainRules = filters.domainRules,
         )
@@ -51,11 +51,7 @@ class StoryVisibilityPolicy(
 
     fun shouldHide(story: Story, storyType: StoryType): Boolean {
         val current = config
-        // Comments follow the existing comment preferences. Saved and submitted items are the
-        // user's own list; hiding what they kept is a surprise.
-        if (story.isDead && !story.isComment && !current.showDead &&
-            !storyType.usesSavedItemFilter()
-        ) {
+        if (current.hideDeadPosts && story.isDead && !story.isComment && !storyType.usesSavedItemFilter()) {
             return true
         }
         if (current.filteredUsers.isEmpty() && current.titleRules.isEmpty() &&

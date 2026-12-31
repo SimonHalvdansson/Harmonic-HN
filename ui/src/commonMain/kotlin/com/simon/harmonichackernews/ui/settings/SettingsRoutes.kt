@@ -730,7 +730,7 @@ fun FiltersTagsSettingsRoute(
         showNavigation = showNavigation,
         onBack = onBack,
         onHideJobsChanged = presenter::setHideJobs,
-        onShowDeadChanged = presenter::setShowDead,
+        onHideDeadPostsChanged = presenter::setHideDeadPosts,
         onAdditionalFrontpagesRequested = onManageFrontpages,
         onFilterRequested = { filterDialog = it },
         onProfileRequested = { onProfileAccepted(it); profileUser = it },

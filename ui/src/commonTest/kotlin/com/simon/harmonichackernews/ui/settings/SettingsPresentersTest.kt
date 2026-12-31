@@ -164,6 +164,9 @@ class SettingsPresentersTest {
         fixture.filtersTags.setTag("Zed", "friend")
         fixture.filtersTags.setTag("alice", "author", UserTagColor.Blue)
         fixture.filtersTags.setHideJobs(true)
+        assertFalse(fixture.filtersTags.state().hideDeadPosts)
+        fixture.filtersTags.setHideDeadPosts(true)
+        assertTrue(fixture.filtersTags.state().hideDeadPosts)
 
         assertEquals(
             listOf("example.com", "news.example"),
