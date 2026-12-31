@@ -25,6 +25,7 @@ internal val StoryType.menuIcon: DrawableResource
         StoryType.INVITED -> Res.drawable.ic_mail
         StoryType.LAUNCHES -> Res.drawable.ic_rocket
         StoryType.SHOWNEW -> Res.drawable.ic_release_alert
+        StoryType.OVER_POINTS -> Res.drawable.ic_trending_up
         StoryType.FRONT -> Res.drawable.ic_newspaper
         StoryType.UNSLOP -> Res.drawable.ic_feed_unslop
         StoryType.BOOKMARKS -> Res.drawable.ic_bookmark

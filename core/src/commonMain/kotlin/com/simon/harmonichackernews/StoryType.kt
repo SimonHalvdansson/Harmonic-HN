@@ -25,6 +25,7 @@ enum class StoryType(
     INVITED("Invited reposts", "invited", true, false, false),
     LAUNCHES("Launches", "launches", true, false, false),
     SHOWNEW("New Show HN", "shownew", true, false, false),
+    OVER_POINTS("100+ Points", "over", true, false, false),
     FRONT("Front", "front", true, false, false),
     UNSLOP("unslop.news", additionalFrontpage = true),
     BOOKMARKS("Bookmarks"),
@@ -81,6 +82,8 @@ enum class StoryType(
         }
 
     companion object {
+        const val OVER_POINTS_THRESHOLD = 100
+
         val additionalFrontpages = listOf(
             CLASSIC,
             BEST_COMMENTS,
@@ -91,6 +94,7 @@ enum class StoryType(
             INVITED,
             LAUNCHES,
             SHOWNEW,
+            OVER_POINTS,
             FRONT,
             UNSLOP,
         )
