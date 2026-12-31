@@ -23,23 +23,15 @@ class PreparedCommentCodecTest {
         """{"id":42,"descendants":2}""", listOf(7, 7, 0),
     )
 
-    @Test fun readsFrozenLegacyAndIndependentFlatcFilesOnEveryPlatform() {
-        for (fixture in listOf(PreparedCommentWireFixtures.PROTOBUF,
-            PreparedCommentWireFixtures.JSON, PreparedCommentWireFixtures.FLATBUFFERS)) {
-            assertEquals(thread, PreparedCommentCodec.decode(Base64.decode(fixture)))
-        }
+    @Test fun readsIndependentFlatcFileOnEveryPlatform() {
+        assertEquals(thread, PreparedCommentCodec.decode(Base64.decode(PreparedCommentWireFixtures.FLATBUFFERS)))
     }
 
-    @Test fun defaultsToFlatBuffersWithoutChangingLegacyFormatIds() {
-        assertEquals(0, PreparedCommentCodec.Encoding.PROTOBUF.wireId)
-        assertEquals(1, PreparedCommentCodec.Encoding.JSON.wireId)
-        assertEquals(2, PreparedCommentCodec.Encoding.FLATBUFFERS.wireId)
+    @Test fun preservesFlatBuffersFormatIdAndIdentifier() {
         val bytes = PreparedCommentCodec.encode(thread)
         assertEquals(2, bytes[0].toInt())
         assertEquals("HNPC", bytes.copyOfRange(9, 13).decodeToString())
-        for (encoding in PreparedCommentCodec.Encoding.entries) {
-            assertEquals(thread, PreparedCommentCodec.decode(PreparedCommentCodec.encode(thread, encoding)))
-        }
+        assertEquals(thread, PreparedCommentCodec.decode(bytes))
     }
 
     @Test fun preservesIntegerExtremesEmptyVectorsAndOptionalText() {

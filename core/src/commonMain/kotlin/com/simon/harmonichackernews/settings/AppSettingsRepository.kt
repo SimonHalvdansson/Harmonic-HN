@@ -46,6 +46,7 @@ enum class CommentBooleanPreference(internal val storageKey: String) {
     HIGHLIGHT_METADATA(UserPreferenceKeys.HIGHLIGHT_COMMENT_META),
     SHOW_DIVIDERS(UserPreferenceKeys.COMMENT_DIVIDERS),
     MARK_NEW_COMMENTS(UserPreferenceKeys.MARK_NEW_COMMENTS),
+    SHOW_NEW_ACCOUNT_BADGES(UserPreferenceKeys.SHOW_NEW_ACCOUNT_BADGES),
     TOP_LEVEL_DEPTH_INDICATOR(UserPreferenceKeys.TOP_LEVEL_THREAD_INDICATORS),
     SHOW_SCROLLBAR(UserPreferenceKeys.COMMENTS_SCROLLBAR),
     ANIMATE_CHANGES(UserPreferenceKeys.COMMENTS_ANIMATION),

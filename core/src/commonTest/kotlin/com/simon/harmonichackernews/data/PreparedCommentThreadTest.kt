@@ -13,6 +13,7 @@ import com.simon.harmonichackernews.platform.KotlinCrc32
 import com.simon.harmonichackernews.presentation.CommentThreadStore
 import com.simon.harmonichackernews.utils.CommentSorter
 import kotlinx.coroutines.test.runTest
+import kotlin.io.encoding.Base64
 import kotlin.test.*
 
 class PreparedCommentThreadTest {
@@ -53,9 +54,7 @@ class PreparedCommentThreadTest {
         assertEquals("", pending.sourceDigest)
         assertFalse(pending.isCompatible())
         assertEquals(listOf(8), displayed.comments.map { it.id })
-        for (encoding in PreparedCommentCodec.Encoding.entries) {
-            assertFailsWith<IllegalArgumentException> { PreparedCommentCodec.encode(pending, encoding) }
-        }
+        assertFailsWith<IllegalArgumentException> { PreparedCommentCodec.encode(pending) }
         displayed.comments.single().text = "Presentation changed after parsing"
 
         val repository = StoryCacheRepository(InMemoryStoryCacheFileStore(), InMemoryStoryCacheMetadataStore())
@@ -99,12 +98,10 @@ class PreparedCommentThreadTest {
 
     @Test fun restoredContentOnlyBlocksTheExactCaseIdentity() = runTest {
         val prepared = parser.prepare(raw, listOf(8, 7))
-        for (encoding in PreparedCommentCodec.Encoding.entries) {
-            val decoded = assertNotNull(PreparedCommentCodec.decode(PreparedCommentCodec.encode(prepared, encoding)))
-            assertEquals(listOf(8), decoded.restore(filteredUsers = setOf(" Alice ")).comments.map { it.id })
-            assertEquals(listOf(8, 7, 9), decoded.restore(filteredUsers = setOf("alice")).comments.map { it.id })
-            assertEquals(listOf(8, 7, 9), decoded.restore(filteredUsers = setOf("ALICE")).comments.map { it.id })
-        }
+        val decoded = assertNotNull(PreparedCommentCodec.decode(PreparedCommentCodec.encode(prepared)))
+        assertEquals(listOf(8), decoded.restore(filteredUsers = setOf(" Alice ")).comments.map { it.id })
+        assertEquals(listOf(8, 7, 9), decoded.restore(filteredUsers = setOf("alice")).comments.map { it.id })
+        assertEquals(listOf(8, 7, 9), decoded.restore(filteredUsers = setOf("ALICE")).comments.map { it.id })
     }
 
     @Test fun unchangedResponseReusesPreparedContentWithFreshPresentation() = runTest {
@@ -180,42 +177,40 @@ class PreparedCommentThreadTest {
         }
     }
 
-    @Test fun allEncodingsPreserveContentAndCurrentPreferences() = runTest {
+    @Test fun flatBuffersPreserveContentAndCurrentPreferences() = runTest {
         val prepared = parser.prepare(raw, listOf(8, 7))
-        for (encoding in PreparedCommentCodec.Encoding.entries) {
-            val cached = assertNotNull(PreparedCommentCodec.decode(PreparedCommentCodec.encode(prepared, encoding)))
-            assertEquals(prepared, cached)
-            for (ids in listOf(emptyList(), listOf(8, 7), listOf(7, 7, 8))) {
-                for (blocked in listOf(emptySet(), setOf(" ALICE "), setOf("child"))) {
-                    val expected = parser.parse(raw, ids, blocked)
-                    val actual = cached.restore(ids, blocked)
-                    assertEquals(expected.comments.map { it.toSnapshot() }, actual.comments.map { it.toSnapshot() })
-                    assertEquals(expected.cacheSummary!!.encode(42), actual.cacheSummary!!.encode(42))
-                    for (sorting in listOf(CommentSorter.DEFAULT, CommentSorter.NEWEST_FIRST,
-                        CommentSorter.OLDEST_FIRST, CommentSorter.REPLY_COUNT)) {
-                        for (collapsed in listOf(false, true)) {
-                            fun store(response: AlgoliaCommentsResponse) =
-                                CommentThreadStore().apply {
-                                    val story = Story()
-                                    response.updateStoryInformation(story, 0)
-                                    reset(story)
-                                    replaceParsedComments(story, response.comments, sorting, collapsed)
-                                }
-                            val oldStore = store(parser.parse(raw, ids, blocked))
-                            val newStore = store(cached.restore(ids, blocked))
-                            assertEquals(oldStore.state.value, newStore.state.value)
-                            newStore.setSorting(CommentSorter.DEFAULT)
-                            oldStore.setSorting(CommentSorter.DEFAULT)
-                            assertEquals(oldStore.state.value, newStore.state.value)
-                        }
+        val cached = assertNotNull(PreparedCommentCodec.decode(PreparedCommentCodec.encode(prepared)))
+        assertEquals(prepared, cached)
+        for (ids in listOf(emptyList(), listOf(8, 7), listOf(7, 7, 8))) {
+            for (blocked in listOf(emptySet(), setOf(" ALICE "), setOf("child"))) {
+                val expected = parser.parse(raw, ids, blocked)
+                val actual = cached.restore(ids, blocked)
+                assertEquals(expected.comments.map { it.toSnapshot() }, actual.comments.map { it.toSnapshot() })
+                assertEquals(expected.cacheSummary!!.encode(42), actual.cacheSummary!!.encode(42))
+                for (sorting in listOf(CommentSorter.DEFAULT, CommentSorter.NEWEST_FIRST,
+                    CommentSorter.OLDEST_FIRST, CommentSorter.REPLY_COUNT)) {
+                    for (collapsed in listOf(false, true)) {
+                        fun store(response: AlgoliaCommentsResponse) =
+                            CommentThreadStore().apply {
+                                val story = Story()
+                                response.updateStoryInformation(story, 0)
+                                reset(story)
+                                replaceParsedComments(story, response.comments, sorting, collapsed)
+                            }
+                        val oldStore = store(parser.parse(raw, ids, blocked))
+                        val newStore = store(cached.restore(ids, blocked))
+                        assertEquals(oldStore.state.value, newStore.state.value)
+                        newStore.setSorting(CommentSorter.DEFAULT)
+                        oldStore.setSorting(CommentSorter.DEFAULT)
+                        assertEquals(oldStore.state.value, newStore.state.value)
                     }
                 }
             }
-            val first = cached.restore()
-            first.comments.first().text = "Changed by presentation"
-            assertNotEquals(first.comments.first().expandedAnchorText, cached.restore().comments.first().expandedAnchorText)
-            assertEquals(prepared, cached)
         }
+        val first = cached.restore()
+        first.comments.first().text = "Changed by presentation"
+        assertNotEquals(first.comments.first().expandedAnchorText, cached.restore().comments.first().expandedAnchorText)
+        assertEquals(prepared, cached)
     }
 
     @Test fun repositoryUsesItsChecksumAdapterForPreparedWritesAndReads() = runTest {
@@ -241,24 +236,20 @@ class PreparedCommentThreadTest {
 
     @Test fun rejectsCorruptionVersionsAndInvalidSubtreeBoundaries() = runTest {
         val prepared = parser.prepare(raw)
-        for (encoding in PreparedCommentCodec.Encoding.entries) {
-            val bytes = PreparedCommentCodec.encode(prepared, encoding)
-            bytes[bytes.lastIndex] = (bytes.last().toInt() xor 1).toByte()
-            assertNull(PreparedCommentCodec.decode(bytes))
-            for (invalid in listOf(
-                prepared.copy(schemaVersion = -1),
-                prepared.copy(textPreparationVersion = -1),
-                prepared.copy(comments = prepared.comments.map { it.copy(subtreeEndExclusive = 0) }),
-            )) assertNull(PreparedCommentCodec.decode(PreparedCommentCodec.encode(invalid, encoding)))
-        }
+        val bytes = PreparedCommentCodec.encode(prepared)
+        bytes[bytes.lastIndex] = (bytes.last().toInt() xor 1).toByte()
+        assertNull(PreparedCommentCodec.decode(bytes))
+        for (invalid in listOf(
+            prepared.copy(schemaVersion = -1),
+            prepared.copy(textPreparationVersion = -1),
+            prepared.copy(comments = prepared.comments.map { it.copy(subtreeEndExclusive = 0) }),
+        )) assertNull(PreparedCommentCodec.decode(PreparedCommentCodec.encode(invalid)))
     }
 
     @Test fun emptyThreadsAndPreparedTextUpdatesRemainValid() = runTest {
         val empty = parser.prepare("""{"id":42,"title":"No comments","children":[]}""")
-        for (encoding in PreparedCommentCodec.Encoding.entries) {
-            assertTrue(assertNotNull(PreparedCommentCodec.decode(PreparedCommentCodec.encode(empty, encoding)))
-                .restore().comments.isEmpty())
-        }
+        assertTrue(assertNotNull(PreparedCommentCodec.decode(PreparedCommentCodec.encode(empty)))
+            .restore().comments.isEmpty())
         val parsed = parser.prepare(raw).restore().comments.first()
         val existing = Comment().apply { text = "old" }
         CommentListDiff.updateExistingComment(existing, parsed)
@@ -285,8 +276,8 @@ class PreparedCommentThreadTest {
         val original = parser.parse(raw, listOf(8, 7))
         assertTrue(repository.storeStory(42, raw, 1_000, original.cacheSummary))
         val prepared = assertNotNull(service.loadPreparedThread(42))
-        assertEquals(PreparedCommentCodec.Encoding.FLATBUFFERS.wireId,
-            assertNotNull(files.read(StoryCacheKeys.PREPARED_NAMESPACE, "42.bin"))[0].toInt())
+        val encoded = PreparedCommentCodec.encode(prepared)
+        assertContentEquals(encoded, files.read(StoryCacheKeys.PREPARED_NAMESPACE, "42.bin"))
         assertEquals(listOf(8, 7), prepared.rankedIds)
         val rawReads = files.rawReads
         assertEquals(prepared, service.loadPreparedThread(42))
@@ -297,23 +288,42 @@ class PreparedCommentThreadTest {
             files.write(StoryCacheKeys.PREPARED_NAMESPACE, "42.bin", invalid)
             assertEquals(prepared, service.loadPreparedThread(42))
             assertEquals(raw, repository.loadStoryPayload(42))
-            assertEquals(PreparedCommentCodec.Encoding.FLATBUFFERS.wireId,
-                assertNotNull(files.read(StoryCacheKeys.PREPARED_NAMESPACE, "42.bin"))[0].toInt())
+            assertContentEquals(encoded, files.read(StoryCacheKeys.PREPARED_NAMESPACE, "42.bin"))
         }
     }
 
-    @Test fun validLegacyCachesRemainReadableWithoutReparsingJson() = runTest {
+    @Test fun retiredFormatsRebuildOfflineOnceAndReopenAsFlatBuffers() = runTest {
         val files = RecordingFiles()
         val repository = StoryCacheRepository(files, InMemoryStoryCacheMetadataStore())
         val service = StoryCacheService(repository,
             ArticleSnapshotService(KtorHttpClient(client = { error("Offline") }), null), { 0L })
         assertTrue(repository.storeStory(42, raw, 1_000))
         val prepared = parser.prepare(raw)
-        for (encoding in listOf(PreparedCommentCodec.Encoding.PROTOBUF, PreparedCommentCodec.Encoding.JSON)) {
-            files.write(StoryCacheKeys.PREPARED_NAMESPACE, "42.bin", PreparedCommentCodec.encode(prepared, encoding))
+        val encoded = PreparedCommentCodec.encode(prepared)
+        for (fixture in listOf(PreparedCommentWireFixtures.PROTOBUF, PreparedCommentWireFixtures.JSON)) {
+            files.write(StoryCacheKeys.PREPARED_NAMESPACE, "42.bin", Base64.decode(fixture))
+            assertNull(repository.loadPreparedThread(42))
+            assertEquals(prepared, service.loadPreparedThread(42))
+            assertContentEquals(encoded, files.read(StoryCacheKeys.PREPARED_NAMESPACE, "42.bin"))
             val reads = files.rawReads
             assertEquals(prepared, service.loadPreparedThread(42))
             assertEquals(reads, files.rawReads)
+        }
+    }
+
+    @Test fun onlyFlatBuffersCanReopenWhenTheRawResponseIsMissing() = runTest {
+        val files = RecordingFiles()
+        val repository = StoryCacheRepository(files, InMemoryStoryCacheMetadataStore())
+        val service = StoryCacheService(repository,
+            ArticleSnapshotService(KtorHttpClient(client = { error("Offline") }), null), { 0L })
+        assertTrue(repository.storeStory(42, raw, 1_000))
+        assertTrue(files.remove(StoryCacheKeys.FULL_NAMESPACE, StoryCacheKeys.storyFile(42)))
+        files.write(StoryCacheKeys.PREPARED_NAMESPACE, "42.bin", Base64.decode(PreparedCommentWireFixtures.FLATBUFFERS))
+        assertEquals(listOf(7, 8), assertNotNull(service.loadPreparedThread(42)).restore().comments.map { it.id })
+        assertEquals(0, files.rawReads)
+        for (fixture in listOf(PreparedCommentWireFixtures.PROTOBUF, PreparedCommentWireFixtures.JSON)) {
+            files.write(StoryCacheKeys.PREPARED_NAMESPACE, "42.bin", Base64.decode(fixture))
+            assertNull(service.loadPreparedThread(42))
         }
     }
 

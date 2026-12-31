@@ -111,6 +111,7 @@ class CommentsScreenController private constructor(
     val comments: List<PortableCommentItem> get() = screenState.comments
     val visibleComments: List<PortableVisibleComment> get() = screenState.visibleComments
     val displaySettings: CommentDisplaySettings? get() = screenState.displaySettings
+    val commentAvatarOptions get() = displaySettings?.takeIf { it.userAvatarsEnabled }?.userAvatarOptions
     val commentsLoaded: Boolean get() = screenState.commentsLoaded
     val initialThreadCached: Boolean get() = screenState.initialThreadCached
     val showingCachedFallback: Boolean get() = screenState.showingCachedFallback
@@ -541,6 +542,26 @@ class CommentsScreenController private constructor(
         interactionStore.showCommentSearch()
         syncInteractionState()
         listener.onSearchVisibilityChanged(true)
+    }
+
+    /** True while the shared latest-replies dialog is in front of the thread. */
+    var latestRepliesVisible by mutableStateOf(false)
+        private set
+
+    val commentResultsVisible: Boolean get() = searchDialogVisible || latestRepliesVisible
+
+    fun dismissCommentResults() {
+        if (latestRepliesVisible) latestRepliesVisible = false else dismissCommentSearch()
+    }
+
+    fun showLatestReplies() {
+        latestRepliesVisible = true
+    }
+
+    /** Reveals a flat latest reply in the threaded list, reusing the search-result reveal path. */
+    fun selectLatestReply(comment: PortableCommentItem) {
+        latestRepliesVisible = false
+        listener.onSearchResultSelected(comment)
     }
 
     fun showCommentActions(

@@ -10,7 +10,6 @@ import com.simon.harmonichackernews.data.FileStoryCacheStore
 import com.simon.harmonichackernews.data.InMemoryStoryCacheMetadataStore
 import com.simon.harmonichackernews.data.PreparedCommentCodec
 import com.simon.harmonichackernews.data.Story
-import com.simon.harmonichackernews.data.StoryCacheKeys
 import com.simon.harmonichackernews.data.StoryCacheRepository
 import com.simon.harmonichackernews.network.AlgoliaCommentsParser
 import com.simon.harmonichackernews.network.AlgoliaCommentsResponse
@@ -44,26 +43,16 @@ class PreparedCommentsBenchmark {
     }
     private val repository = StoryCacheRepository(files, InMemoryStoryCacheMetadataStore(), crc32 = crc32)
 
-    @Test fun rawReadMedium() = read("medium", null)
-    @Test fun rawReadLarge() = read("large", null)
-    @Test fun protobufReadMedium() = read("medium", PreparedCommentCodec.Encoding.PROTOBUF)
-    @Test fun protobufReadLarge() = read("large", PreparedCommentCodec.Encoding.PROTOBUF)
-    @Test fun protobufReadSmall() = read("small", PreparedCommentCodec.Encoding.PROTOBUF)
-    @Test fun protobufRead2000() = read("2000", PreparedCommentCodec.Encoding.PROTOBUF)
-    @Test fun flatbuffersReadSmall() = read("small", PreparedCommentCodec.Encoding.FLATBUFFERS)
-    @Test fun flatbuffersReadMedium() = read("medium", PreparedCommentCodec.Encoding.FLATBUFFERS)
-    @Test fun flatbuffersRead2000() = read("2000", PreparedCommentCodec.Encoding.FLATBUFFERS)
-    @Test fun flatbuffersReadLarge() = read("large", PreparedCommentCodec.Encoding.FLATBUFFERS)
-    @Test fun jsonReadMedium() = read("medium", PreparedCommentCodec.Encoding.JSON)
-    @Test fun jsonReadLarge() = read("large", PreparedCommentCodec.Encoding.JSON)
-    @Test fun rawPrepareAndWriteMedium() = write("medium", null)
-    @Test fun rawPrepareAndWriteLarge() = write("large", null)
-    @Test fun protobufPrepareAndWriteMedium() = write("medium", PreparedCommentCodec.Encoding.PROTOBUF)
-    @Test fun protobufPrepareAndWriteLarge() = write("large", PreparedCommentCodec.Encoding.PROTOBUF)
-    @Test fun flatbuffersPrepareAndWriteMedium() = write("medium", PreparedCommentCodec.Encoding.FLATBUFFERS)
-    @Test fun flatbuffersPrepareAndWriteLarge() = write("large", PreparedCommentCodec.Encoding.FLATBUFFERS)
-    @Test fun jsonPrepareAndWriteMedium() = write("medium", PreparedCommentCodec.Encoding.JSON)
-    @Test fun jsonPrepareAndWriteLarge() = write("large", PreparedCommentCodec.Encoding.JSON)
+    @Test fun rawReadMedium() = read("medium", usePrepared = false)
+    @Test fun rawReadLarge() = read("large", usePrepared = false)
+    @Test fun flatbuffersReadSmall() = read("small", usePrepared = true)
+    @Test fun flatbuffersReadMedium() = read("medium", usePrepared = true)
+    @Test fun flatbuffersRead2000() = read("2000", usePrepared = true)
+    @Test fun flatbuffersReadLarge() = read("large", usePrepared = true)
+    @Test fun rawPrepareAndWriteMedium() = write("medium", usePrepared = false)
+    @Test fun rawPrepareAndWriteLarge() = write("large", usePrepared = false)
+    @Test fun flatbuffersPrepareAndWriteMedium() = write("medium", usePrepared = true)
+    @Test fun flatbuffersPrepareAndWriteLarge() = write("large", usePrepared = true)
 
     @Test fun unchangedRefreshMedium() = unchangedRefresh("medium")
     @Test fun unchangedRefreshLarge() = unchangedRefresh("large")
@@ -106,42 +95,32 @@ class PreparedCommentsBenchmark {
         return root.put("descendants", 2000).toString()
     }
 
-    private fun seed(size: String, encoding: PreparedCommentCodec.Encoding?): Int = runBlocking {
+    private fun seed(size: String, usePrepared: Boolean): Int = runBlocking {
         val raw = fixture(size)
-        val prepared = parser.prepare(raw)
-        val id = prepared.story.id
-        check(repository.storeStory(id, raw, 1_000))
-        if (encoding != null) check(files.write(
-            StoryCacheKeys.PREPARED_NAMESPACE, "$id.bin", PreparedCommentCodec.encode(prepared, encoding, crc32),
-        ))
-        id
+        val parsed = if (usePrepared) parser.parsePrepared(raw) else parser.parse(raw)
+        check(repository.storeStory(parsed.id, raw, 1_000, parsed.cacheSummary))
+        parsed.id
     }
 
-    private fun read(size: String, encoding: PreparedCommentCodec.Encoding?) {
-        val id = seed(size, encoding)
+    private fun read(size: String, usePrepared: Boolean) {
+        val id = seed(size, usePrepared)
         benchmarkRule.measureRepeated {
             runBlocking(Dispatchers.Default) {
-                val parsed = if (encoding == null) parser.parse(repository.loadStoryPayload(id))
+                val parsed = if (!usePrepared) parser.parse(repository.loadStoryPayload(id))
                 else requireNotNull(repository.loadPreparedThread(id)).restore()
                 prepareSnapshots(parsed, size)
             }
         }
     }
 
-    private fun write(size: String, encoding: PreparedCommentCodec.Encoding?) {
+    private fun write(size: String, usePrepared: Boolean) {
         val raw = fixture(size)
         benchmarkRule.measureRepeated {
             runBlocking(Dispatchers.Default) {
-                val parsed = if (encoding == null) parser.parse(raw) else parser.parsePrepared(raw)
+                val parsed = if (usePrepared) parser.parsePrepared(raw) else parser.parse(raw)
                 prepareSnapshots(parsed, size)
                 val summary = requireNotNull(parsed.cacheSummary)
-                if (encoding != null) {
-                    // Keep the same raw/summary write path while selecting the sidecar encoding.
-                    val rawSummary = summary.withoutPreparedThread()
-                    check(repository.storeStory(parsed.id, raw, 1_000, rawSummary))
-                    check(files.write(StoryCacheKeys.PREPARED_NAMESPACE, "${parsed.id}.bin",
-                        PreparedCommentCodec.encode(requireNotNull(summary.preparedThread), encoding, crc32)))
-                } else check(repository.storeStory(parsed.id, raw, 1_000, summary))
+                check(repository.storeStory(parsed.id, raw, 1_000, summary))
             }
         }
     }
@@ -162,9 +141,7 @@ class PreparedCommentsBenchmark {
             val prepared = parser.prepare(raw)
             instrumentation.sendStatus(2, Bundle().apply {
                 putString("preparedCacheSizes", "$size raw=${raw.encodeToByteArray().size} " +
-                    "protobuf=${PreparedCommentCodec.encode(prepared, PreparedCommentCodec.Encoding.PROTOBUF).size} " +
-                    "flatbuffers=${PreparedCommentCodec.encode(prepared).size} " +
-                    "json=${PreparedCommentCodec.encode(prepared, PreparedCommentCodec.Encoding.JSON).size}")
+                    "flatbuffers=${PreparedCommentCodec.encode(prepared).size}")
             })
         }
     }
@@ -172,13 +149,8 @@ class PreparedCommentsBenchmark {
     /** Separate, untimed workload for all-thread CPU sampling; never use profiled timing results. */
     @Test fun profileLarge() {
         val mode = InstrumentationRegistry.getArguments().getString("prepared.profile.mode") ?: return
-        val encoding = when (mode) {
-            "raw" -> null
-            "protobuf" -> PreparedCommentCodec.Encoding.PROTOBUF
-            "flatbuffers" -> PreparedCommentCodec.Encoding.FLATBUFFERS
-            else -> error("prepared.profile.mode must be raw, protobuf or flatbuffers")
-        }
-        val id = seed("large", encoding)
+        require(mode == "raw" || mode == "flatbuffers") { "prepared.profile.mode must be raw or flatbuffers" }
+        val id = seed("large", usePrepared = mode == "flatbuffers")
         Thread.sleep(2_000)
         runBlocking(Dispatchers.Default) {
             val end = System.nanoTime() + 15_000_000_000L

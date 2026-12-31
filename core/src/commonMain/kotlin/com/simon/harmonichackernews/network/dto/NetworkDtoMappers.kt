@@ -3,6 +3,7 @@ package com.simon.harmonichackernews.network.dto
 import com.simon.harmonichackernews.data.Comment
 import com.simon.harmonichackernews.data.Story
 import com.simon.harmonichackernews.network.StoryTextProcessor
+import com.simon.harmonichackernews.network.validPollOptionIds
 import com.simon.harmonichackernews.utils.HackerNewsLinks
 
 fun HackerNewsItemDto.toStory(): Story? = Story().takeIf { story -> applyTo(story) }
@@ -58,7 +59,8 @@ fun HackerNewsItemDto.applyTo(story: Story, preserveTime: Boolean = false): Bool
     story.parentId = parent
     story.isJob = type == "job"
     story.isDead = dead
-    story.pollOptionIds = parts.takeIf(List<Int>::isNotEmpty)?.toIntArray()
+    story.isPoll = type == "poll"
+    story.pollOptionIds = parts.validPollOptionIds()?.toIntArray()
     story.kids = kids.takeIf(List<Int>::isNotEmpty)?.toIntArray()
 
     if (story.isComment && story.title.isNullOrEmpty()) {

@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.presentation
 
 import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.data.Story
+import com.simon.harmonichackernews.network.CommentStoryLink
 import com.simon.harmonichackernews.network.HackerNewsListPage
 import com.simon.harmonichackernews.network.StoryFeedResult
 import kotlin.test.Test
@@ -11,6 +12,25 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class StoryFeedRuntimeTest {
+    @Test
+    fun pagedCommentLinksFillInTitlesWithoutReplacingLoadedStoryDetails() {
+        val runtime = runtime(StoriesSessionState())
+        val store = StoryListStore()
+        val type = StoryType.HIGHLIGHTS
+        val first = HackerNewsListPage(listOf(11), listOf(11), "next")
+        runtime.applyInitial(store, type, StoryFeedResult.Scraped(first))
+        runtime.beginNextScrapedPage(store, type)
+        val next = HackerNewsListPage(
+            listOf(12), listOf(12), null, commentStories = mapOf(12 to CommentStoryLink(4, "Root")),
+        )
+        runtime.applyNextScrapedPage(store, type, next)
+        assertEquals(4, store.state.value.items.last().rootStoryId)
+        assertEquals("Root", store.stories.last().rootStoryTitle)
+        store.stories.last().updateRootStoryFrom(Story("Loaded", 4, true, false))
+        runtime.applyInitial(store, type, StoryFeedResult.Scraped(next))
+        assertEquals("Loaded", store.stories.single().rootStoryTitle)
+    }
+
     @Test
     fun duplicateIdsProduceOneRowPerStoryInFirstSeenOrderAcrossRefreshes() {
         val runtime = runtime(StoriesSessionState())

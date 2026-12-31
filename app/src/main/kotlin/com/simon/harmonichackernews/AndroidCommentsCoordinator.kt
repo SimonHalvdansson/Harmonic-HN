@@ -517,6 +517,10 @@ class AndroidCommentsCoordinator(
                 composeController?.scrollToSearchResult(commentId)
             }
 
+            override fun openComment(commentId: Int) {
+                navigation.navigationState.openStory(StoryDestination(commentId))
+            }
+
             override fun collapseSheetForWebsite() = collapseBottomSheetForWebsite()
 
             override fun onSheetProgressChanged(expandedFraction: Float) {

@@ -168,7 +168,6 @@ fun UserProfileDialog(
                 id = loadState.profile.id,
                 meta = loadState.profile.meta,
                 about = loadState.profile.about,
-                hasSubmissions = loadState.profile.hasSubmissions,
             ),
         )
     }

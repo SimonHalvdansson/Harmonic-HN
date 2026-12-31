@@ -44,7 +44,7 @@ class UserProfileRepositoryTest {
             backgroundScope, nowMillis = { now }, maxEntries = 2, freshMillis = 50,
             dispatcher = StandardTestDispatcher(testScheduler),
         )
-        assertTrue(repository.load(" Alice ").hasSubmissions)
+        assertEquals(UserProfileData("Alice", 1_000, 10, ""), repository.load(" Alice "))
         repository.load("Alice")
         repository.load("alice")
         assertEquals(listOf("Alice", "alice"), requests)

@@ -91,6 +91,12 @@ internal fun FrontpageInfoDialog(
         StoryType.BEST_COMMENTS -> "The most-upvoted Hacker News comments from the last 48 hours."
         StoryType.HIGHLIGHTS -> "A curated collection of standout Hacker News comments and discussions from over the years."
         StoryType.ACTIVE -> "Stories with the most active discussions on Hacker News right now."
+        StoryType.POOL -> "Links selected for a second chance at the Hacker News frontpage."
+        StoryType.ASKNEW -> "The newest posts from Hacker News' New Ask page."
+        StoryType.INVITED -> "Stories whose authors accepted an invitation to repost them for a second chance at the frontpage."
+        StoryType.LAUNCHES -> "Launch announcements from Y Combinator startups."
+        StoryType.SHOWNEW -> "All Show HN submissions, newest first, including those on the ranked Show HN page."
+        StoryType.OVER_POINTS -> "Stories on Hacker News with at least 100 points."
         StoryType.FRONT -> "Stories that appeared on the Hacker News frontpage on a particular day. Use the date controls to browse past days."
         StoryType.UNSLOP -> "Hacker News stories with AI-related posts filtered out by unslop.news."
         else -> return

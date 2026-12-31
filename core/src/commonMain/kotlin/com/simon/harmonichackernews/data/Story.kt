@@ -51,6 +51,7 @@ class Story : LinkPreviewState {
 
     var faviconTintMode: String? = null
     var kids: IntArray? = null
+    var isPoll: Boolean = false
     var pollOptionIds: IntArray? = null
     var pollOptions: ArrayList<PollOption>? = null
     var loaded: Boolean = false
