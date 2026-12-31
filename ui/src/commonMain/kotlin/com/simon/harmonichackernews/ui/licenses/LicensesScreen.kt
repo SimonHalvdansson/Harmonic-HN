@@ -423,15 +423,19 @@ private fun noticeText(license: LicenseEntry, body: String) = buildAnnotatedStri
 }
 
 @Composable
-private fun LicenseIcon(license: LicenseEntryUi, size: Dp) {
+internal fun LicenseIcon(license: LicenseEntryUi, size: Dp) {
+    val icon = licenseIconResource(license.name)
+    val inset = license.name in InsetLicenseIcons
+    // A white layer beneath an opaque logo can bleed through the antialiased corners.
+    val needsBacking = icon == null || inset || icon == Res.drawable.library_logo_compose_latex ||
+        icon == Res.drawable.library_logo_compose_multiplatform
     Box(
         modifier = Modifier
             .size(size)
             .clip(LicenseIconShape)
-            .background(Color.White),
+            .then(if (needsBacking) Modifier.background(Color.White) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        val icon = licenseIconResource(license.name)
         if (icon == null) {
             // License attribution must remain accessible even before a project logo is added.
             Text(
@@ -446,7 +450,7 @@ private fun LicenseIcon(license: LicenseEntryUi, size: Dp) {
             contentDescription = null,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(if (license.name in InsetLicenseIcons) 4.dp else 0.dp),
+                .padding(if (inset) 4.dp else 0.dp),
             contentScale = ContentScale.Fit,
         )
     }
