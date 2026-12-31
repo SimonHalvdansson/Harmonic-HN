@@ -24,6 +24,7 @@ enum class StoryType(
     ASKNEW("New Ask HN", "asknew", true, false, false),
     INVITED("Invited reposts", "invited", true, false, false),
     LAUNCHES("Launches", "launches", true, false, false),
+    SHOWNEW("New Show HN", "shownew", true, false, false),
     FRONT("Front", "front", true, false, false),
     UNSLOP("unslop.news", additionalFrontpage = true),
     BOOKMARKS("Bookmarks"),
@@ -89,6 +90,7 @@ enum class StoryType(
             ASKNEW,
             INVITED,
             LAUNCHES,
+            SHOWNEW,
             FRONT,
             UNSLOP,
         )

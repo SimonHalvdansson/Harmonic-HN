@@ -95,6 +95,7 @@ internal fun FrontpageInfoDialog(
         StoryType.ASKNEW -> "The newest posts from Hacker News' New Ask page."
         StoryType.INVITED -> "Stories whose authors accepted an invitation to repost them for a second chance at the frontpage."
         StoryType.LAUNCHES -> "Launches of YC startups."
+        StoryType.SHOWNEW -> "The newest Show HN submissions, before they reach the ranked Show HN page."
         StoryType.FRONT -> "Stories that appeared on the Hacker News frontpage on a particular day. Use the date controls to browse past days."
         StoryType.UNSLOP -> "Hacker News stories with AI-related posts filtered out by unslop.news."
         else -> return
