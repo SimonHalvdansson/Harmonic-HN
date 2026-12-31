@@ -5,7 +5,6 @@ import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
 import com.simon.harmonichackernews.ui.content.rememberArticleCategoryPresentation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -46,18 +45,8 @@ fun SubmissionsRoute(
     val userTags = dependencies.userTags
     val tags by userTags.updates.collectAsStateWithLifecycle(initialValue = remember(userTags) { userTags.current() })
     val onIntent = remember(store) { { intent: SubmissionsIntent -> store.accept(intent) } }
-    val scope = rememberCoroutineScope()
-    val previewResources = remember(scope, previewService, tintStore) {
-        StoryListResourceRuntime(
-            scope = scope,
-            service = previewService,
-            settings = displaySettings,
-            tintStore = tintStore,
-        )
-    }
-    SideEffect { previewResources.updateSettings(displaySettings) }
+    val previewResources = rememberSubmissionPreviews(displaySettings, previewService, tintStore)
     val states by previewResources.statesFlow.collectAsStateWithLifecycle()
-    DisposableEffect(previewResources) { onDispose(previewResources::dispose) }
     val tintBaseColor = HarmonicTheme.targetColorScheme.cardBackground.toArgb()
     key(store) {
         SubmissionsScreen(
@@ -94,4 +83,22 @@ fun SubmissionsRoute(
             onOpenLink = onOpenLink,
         )
     }
+}
+
+@Composable
+internal fun rememberSubmissionPreviews(
+    displaySettings: StoryDisplaySettings,
+    previewService: StoryPreviewResourceService,
+    tintStore: StoryResourceTintStore,
+): StoryListResourceRuntime {
+    val scope = rememberCoroutineScope()
+    val resources = remember(scope, previewService, tintStore) {
+        StoryListResourceRuntime(scope, previewService, displaySettings, tintStore)
+    }
+    DisposableEffect(resources, displaySettings) {
+        resources.updateSettings(displaySettings)
+        onDispose { }
+    }
+    DisposableEffect(resources) { onDispose(resources::dispose) }
+    return resources
 }

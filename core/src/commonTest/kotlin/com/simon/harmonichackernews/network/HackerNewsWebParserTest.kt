@@ -41,8 +41,16 @@ class HackerNewsWebParserTest {
         """.trimIndent()
         val page = HackerNewsWebParser.parseStoryListPage(html, commentsPage = false)
         assertEquals(12, page.storyHeaders.getValue(42).score)
+        val profileLink = html.replace("class=\"hnuser\"", "href=\"user?id=reader\"")
+        val domainPage = HackerNewsWebParser.parseStoryListPage(profileLink, commentsPage = false)
+        assertEquals(page.storyHeaders, domainPage.storyHeaders)
+        val olderPage = HackerNewsWebParser.parseStoryListPage(
+            profileLink.replace("""<a href="item?id=42">3 comments</a>""", """<a class="hnpast" href="past">past</a>"""),
+            commentsPage = false,
+        )
+        assertEquals(0, olderPage.storyHeaders.getValue(42).descendants)
         val missingAuthor = HackerNewsWebParser.parseStoryListPage(
-            html.replace("class=\"hnuser\"", "href=\"user?id=reader\""), commentsPage = false,
+            html.replace("class=\"hnuser\"", "href=\"item?id=123\""), commentsPage = false,
         )
         assertEquals(listOf(42), missingAuthor.itemIds)
         assertEquals(emptyMap(), missingAuthor.storyHeaders)

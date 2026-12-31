@@ -364,68 +364,19 @@ private fun BoxScope.SubmissionsList(
                     )
                 } else {
                     val model = storyItemModel(story, displaySettings)
-                    StoryRow(
+                    SubmissionStoryRow(
+                        story = story,
                         model = model,
-                        style = displaySettings.toStoryRowStyle(
-                            StoryRowStyleContext(
-                                score = story.score,
-                                commentCount = story.descendants,
-                                isRead = story.isRead,
-                                showIndex = false,
-                            ),
+                        displaySettings = displaySettings,
+                        previewResources = previewResources,
+                        styleContext = StoryRowStyleContext(
+                            score = story.score,
+                            commentCount = story.descendants,
+                            isRead = story.isRead,
+                            showIndex = false,
                         ),
-                        listItem = true,
-                        animateChanges = true,
                         onLinkClick = { onIntent(SubmissionsIntent.OpenStoryLink(story)) },
                         onCommentClick = { onIntent(SubmissionsIntent.OpenStoryComments(story)) },
-                        onPreviewLoadSuccess = {
-                            model.previewImageUrl?.let { imageUrl ->
-                                previewResources.completePreviewImageLoad(
-                                    story.id,
-                                    story.url.orEmpty(),
-                                    imageUrl,
-                                    success = true,
-                                )
-                            }
-                        },
-                        onPreviewLoadFailed = {
-                            model.previewImageUrl?.let { imageUrl ->
-                                previewResources.completePreviewImageLoad(
-                                    story.id,
-                                    story.url.orEmpty(),
-                                    imageUrl,
-                                    success = false,
-                                )
-                            }
-                        },
-                        onPreviewTintExtracted = { tintColor ->
-                            val sourceUrl = model.previewImageUrl
-                            val baseColor = model.tintFallbackArgb
-                            if (sourceUrl != null && baseColor != null) {
-                                previewResources.recordTint(
-                                    story = story,
-                                    kind = StoryResourceTintKind.PREVIEW_IMAGE,
-                                    sourceUrl = sourceUrl,
-                                    baseColorArgb = baseColor,
-                                    paletteConfigKey = displaySettings.paletteTintMode,
-                                    tintColorArgb = tintColor,
-                                )
-                            }
-                        },
-                        onFaviconTintExtracted = { tintColor ->
-                            val sourceUrl = model.faviconUrl
-                            val baseColor = model.tintFallbackArgb
-                            if (sourceUrl != null && baseColor != null) {
-                                previewResources.recordTint(
-                                    story = story,
-                                    kind = StoryResourceTintKind.FAVICON,
-                                    sourceUrl = sourceUrl,
-                                    baseColorArgb = baseColor,
-                                    paletteConfigKey = displaySettings.paletteTintMode,
-                                    tintColorArgb = tintColor,
-                                )
-                            }
-                        },
                     )
                 }
             }
@@ -769,3 +720,45 @@ private fun EmptySubmissions(
 }
 
 private val legacyTextStyle = TextStyle()
+
+/** Both author and domain listings load previews lazily and retain the same image and tint state. */
+@Composable
+internal fun SubmissionStoryRow(
+    story: Story,
+    model: StoryRowModel,
+    displaySettings: StoryDisplaySettings,
+    previewResources: StoryListResourceRuntime,
+    styleContext: StoryRowStyleContext,
+    onLinkClick: () -> Unit,
+    onCommentClick: () -> Unit,
+) {
+    fun imageLoaded(success: Boolean) {
+        val imageUrl = model.previewImageUrl ?: return
+        previewResources.completePreviewImageLoad(story.id, story.url.orEmpty(), imageUrl, success)
+    }
+
+    fun recordTint(kind: StoryResourceTintKind, sourceUrl: String?, color: Int) {
+        previewResources.recordTint(
+            story = story,
+            kind = kind,
+            sourceUrl = sourceUrl ?: return,
+            baseColorArgb = model.tintFallbackArgb ?: return,
+            paletteConfigKey = displaySettings.paletteTintMode,
+            tintColorArgb = color,
+        )
+    }
+
+    StoryRow(
+        storyId = story.id,
+        model = model,
+        style = displaySettings.toStoryRowStyle(styleContext),
+        listItem = true,
+        animateChanges = true,
+        onLinkClick = onLinkClick,
+        onCommentClick = onCommentClick,
+        onPreviewLoadSuccess = { imageLoaded(true) },
+        onPreviewLoadFailed = { imageLoaded(false) },
+        onPreviewTintExtracted = { recordTint(StoryResourceTintKind.PREVIEW_IMAGE, model.previewImageUrl, it) },
+        onFaviconTintExtracted = { recordTint(StoryResourceTintKind.FAVICON, model.faviconUrl, it) },
+    )
+}
