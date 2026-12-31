@@ -5,6 +5,7 @@ package com.simon.harmonichackernews.ui.stories
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,12 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +35,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
@@ -47,23 +51,27 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupPositionProvider
+import com.simon.harmonichackernews.resources.Res
+import com.simon.harmonichackernews.resources.ic_palette
 import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.ui.common.Button
 import com.simon.harmonichackernews.ui.common.GlassPopupBackground
 import com.simon.harmonichackernews.ui.common.HarmonicTooltip
-import com.simon.harmonichackernews.ui.common.TextButton
 import com.simon.harmonichackernews.ui.common.currentSharedHazeState
 import com.simon.harmonichackernews.ui.navigation.ActivityNavigationTransitionDurationMillis
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.painterResource
 
-private val HintCornerRadius = 12.dp
+private val HintCornerRadius = 18.dp
 
 @Composable
 internal fun StoriesMenuWelcomeHint(
@@ -126,23 +134,32 @@ internal fun StoriesMenuWelcomeHint(
                 Box {
                     // Keep the pointing caret on the outer surface and the text above the glass.
                     GlassPopupBackground(GlassSurface.Menus, RoundedCornerShape(HintCornerRadius), colors.containerColor, backdrop)
-                    Column(Modifier.width(maxWidth).heightIn(max = maxHeight)
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+                    val scheme = MaterialTheme.colorScheme
+                    val type = MaterialTheme.typography
+                    val frame = Modifier.width(maxWidth).heightIn(max = maxHeight)
+                    Column(frame.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp)) {
                         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                            Text("Make it yours", fontFamily = AppUiFontFamily,
-                                fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium,
-                                color = colors.titleContentColor, modifier = Modifier.semantics { heading() })
-                            Spacer(Modifier.height(4.dp))
-                            Text("Login and extensive customization options are available from here when you feel like it",
-                                fontFamily = AppUiFontFamily, style = MaterialTheme.typography.bodyMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(painterResource(Res.drawable.ic_palette), null, tint = scheme.primary, modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(9.dp))
+                                Text("Make it yours", fontFamily = AppUiFontFamily,
+                                    fontWeight = FontWeight.Bold, style = type.titleMedium, fontSize = 18.sp,
+                                    color = scheme.onSurface, modifier = Modifier.semantics { heading() })
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text("Open this menu to log in or change how stories and comments look.",
+                                color = scheme.onSurfaceVariant, fontFamily = AppUiFontFamily, style = type.bodyMedium)
                         }
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(
+                            Button(
                                 onClick = dismiss,
-                                colors = ButtonDefaults.textButtonColors(contentColor = colors.actionContentColor),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = scheme.primary.copy(alpha = 0.14f), contentColor = scheme.primary),
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 7.dp),
+                                elevation = null,
                             ) {
-                                Text("Got it", fontFamily = AppUiFontFamily)
+                                Text("Got it", fontFamily = AppUiFontFamily, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
