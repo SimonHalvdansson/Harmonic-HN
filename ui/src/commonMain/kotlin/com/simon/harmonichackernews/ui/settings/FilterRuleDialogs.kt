@@ -6,10 +6,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.border
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,9 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +42,7 @@ import com.simon.harmonichackernews.settings.DomainFilterHostPolicy
 import com.simon.harmonichackernews.settings.DomainFilterRule
 import com.simon.harmonichackernews.settings.TitleFilterMatchMode
 import com.simon.harmonichackernews.settings.TitleFilterRule
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import com.simon.harmonichackernews.ui.common.Button
 import com.simon.harmonichackernews.ui.common.PlatformDisableDialogWindowAnimations
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
@@ -326,7 +321,6 @@ fun DomainFilterRuleEditor(
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 internal fun TitleFilterRuleEditorContent(
     fieldState: TextFieldState,
     mode: TitleFilterMatchMode,
@@ -343,37 +337,23 @@ internal fun TitleFilterRuleEditorContent(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(vertical = if (inlineHint) 0.dp else 4.dp).testTag("title-filter-rule-content"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val interactionSource = remember { MutableInteractionSource() }
-            val focused by interactionSource.collectIsFocusedAsState()
-            BasicTextField(
+            TextField(
                 state = fieldState,
                 enabled = enabled,
-                interactionSource = interactionSource,
                 modifier = Modifier.fillMaxWidth().heightIn(min = if (inlineHint) 48.dp else 64.dp)
                     .focusRequester(focusRequester).testTag("title-filter-rule-input")
-                    .semantics { contentDescription = "Word or phrase" }
-                    .then(if (inlineHint) Modifier.border(
-                        if (focused) 2.dp else 1.dp,
-                        if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                        RoundedCornerShape(4.dp),
-                    ) else Modifier),
+                    .semantics { contentDescription = "Word or phrase" },
+                shape = TextFieldDefaults.roundedShape,
+                colors = harmonicTextFieldColors(),
+                label = if (inlineHint) null else { { Text("Word or phrase") } },
+                placeholder = if (inlineHint) { { Text("Word or phrase") } } else null,
+                contentPadding = if (inlineHint) PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    else TextFieldDefaults.contentPaddingWithLabel(),
                 textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp,
                     lineHeight = 24.sp, fontFamily = AppUiFontFamily),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 onKeyboardAction = { onSave() },
-                decorator = if (inlineHint) TextFieldDecorator { input ->
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
-                        if (text.isEmpty()) Text("Word or phrase", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 16.sp, lineHeight = 24.sp, fontFamily = AppUiFontFamily)
-                        input()
-                    }
-                } else OutlinedTextFieldDefaults.decorator(
-                    state = fieldState, enabled = enabled, lineLimits = TextFieldLineLimits.SingleLine,
-                    outputTransformation = null, interactionSource = interactionSource,
-                    label = { Text("Word or phrase") },
-                ),
             )
             Column {
                 Text("Match", fontFamily = AppUiFontFamily, fontWeight = FontWeight.Medium)
@@ -409,10 +389,12 @@ internal fun DomainFilterRuleEditorContent(
     val isIpAddress = host?.let(DomainFilterHostPolicy::isIpv4) == true
     val examples = remember(rule) { domainFilterPreviewExamples(rule) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 4.dp).testTag("domain-filter-rule-content"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(
+        TextField(
             value = text, onValueChange = { if (enabled) onTextChanged(it) },
             modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).testTag("domain-filter-rule-input"),
             label = { Text("Domain or URL") }, singleLine = true, isError = text.isNotBlank() && host == null,
+            shape = TextFieldDefaults.roundedShape,
+            colors = harmonicTextFieldColors(),
             supportingText = if (text.isNotBlank()) {
                 {
                     if (host == null) Text("Enter a valid domain or http(s) URL without login details.")
@@ -442,7 +424,8 @@ internal fun DomainFilterRuleEditorContent(
             Text(if (customTest) "Hide custom test" else "Test a domain or URL")
         }
         if (customTest) {
-            OutlinedTextField(value = testDomain, onValueChange = { testDomain = it },
+            TextField(value = testDomain, onValueChange = { testDomain = it },
+                shape = TextFieldDefaults.roundedShape, colors = harmonicTextFieldColors(),
                 modifier = Modifier.fillMaxWidth().testTag("domain-filter-custom-test"), label = { Text("Domain or URL to test") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
             if (testDomain.isNotBlank()) {

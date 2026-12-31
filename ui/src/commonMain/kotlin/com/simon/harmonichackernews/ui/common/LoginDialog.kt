@@ -23,8 +23,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -195,7 +196,7 @@ fun LoginDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
             ) {
-                OutlinedTextField(
+                TextField(
                     value = username,
                     onValueChange = { if (canInteract) username = it },
                     modifier = Modifier
@@ -205,13 +206,15 @@ fun LoginDialog(
                         .semantics { contentType = ContentType.Username },
                     enabled = !loading,
                     label = { Text(stringResource(Res.string.login_dialog_username)) },
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = harmonicTextFieldColors(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = KeyboardType.Text,
                         imeAction = ImeAction.Next,
                     ),
                     singleLine = true,
                 )
-                OutlinedTextField(
+                TextField(
                     value = password,
                     onValueChange = { if (canInteract) password = it },
                     modifier = Modifier
@@ -221,6 +224,8 @@ fun LoginDialog(
                         .semantics { contentType = ContentType.Password },
                     enabled = !loading,
                     label = { Text(stringResource(Res.string.login_dialog_password)) },
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = harmonicTextFieldColors(),
                     visualTransformation = if (passwordVisible) {
                         VisualTransformation.None
                     } else {

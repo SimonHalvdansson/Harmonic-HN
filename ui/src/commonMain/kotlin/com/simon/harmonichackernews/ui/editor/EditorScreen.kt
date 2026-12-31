@@ -1,6 +1,8 @@
 package com.simon.harmonichackernews.ui.editor
 
 import org.jetbrains.compose.resources.DrawableResource
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
+import com.simon.harmonichackernews.ui.theme.cardBackground
 import com.simon.harmonichackernews.ui.theme.pageBackground
 import com.simon.harmonichackernews.resources.*
 
@@ -51,7 +53,8 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.simon.harmonichackernews.ui.common.TextButton
@@ -545,7 +548,7 @@ private fun PostFields(
                 .heightIn(min = maxHeight)
                 .height(IntrinsicSize.Min),
         ) {
-            OutlinedTextField(
+            TextField(
                 state = title,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -575,9 +578,10 @@ private fun PostFields(
                 ),
                 onKeyboardAction = { focusManager.moveFocus(FocusDirection.Next) },
                 lineLimits = TextFieldLineLimits.SingleLine,
-                shape = editorFieldShape,
+                shape = TextFieldDefaults.roundedShape,
+                colors = harmonicTextFieldColors(MaterialTheme.colorScheme.cardBackground),
             )
-            OutlinedTextField(
+            TextField(
                 state = url,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -593,9 +597,10 @@ private fun PostFields(
                 ),
                 onKeyboardAction = { focusManager.moveFocus(FocusDirection.Next) },
                 lineLimits = TextFieldLineLimits.SingleLine,
-                shape = editorFieldShape,
+                shape = TextFieldDefaults.roundedShape,
+                colors = harmonicTextFieldColors(MaterialTheme.colorScheme.cardBackground),
             )
-            OutlinedTextField(
+            TextField(
                 state = text,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -610,7 +615,8 @@ private fun PostFields(
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                 ),
-                shape = editorFieldShape,
+                shape = TextFieldDefaults.roundedShape,
+                colors = harmonicTextFieldColors(MaterialTheme.colorScheme.cardBackground),
             )
         }
     }
@@ -623,7 +629,7 @@ private fun CommentField(
     compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    OutlinedTextField(
+    TextField(
         state = state,
         modifier = modifier
             .fillMaxWidth()
@@ -637,7 +643,8 @@ private fun CommentField(
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Sentences,
         ),
-        shape = editorFieldShape,
+        shape = TextFieldDefaults.roundedShape,
+        colors = harmonicTextFieldColors(MaterialTheme.colorScheme.cardBackground),
     )
 }
 
@@ -835,8 +842,6 @@ private fun informationMessage(isPost: Boolean): String = buildString {
     append("URLs in comments become links automatically. If a link ends in the wrong place, ")
     append("wrap the URL in <angle brackets>. URLs in submission text stay as plain text.")
 }
-
-private val editorFieldShape = RoundedCornerShape(4.dp)
 
 private val editorTextStyle: TextStyle
     @Composable get() = TextStyle(

@@ -102,7 +102,9 @@ import org.jetbrains.compose.resources.painterResource
 import com.simon.harmonichackernews.ui.settings.SettingsAlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -769,7 +771,12 @@ internal fun IosCommentsScaffold(
             text = {
                 Column {
                     Text(dialog.message)
-                    if (dialog.prompt) OutlinedTextField(input, onValueChange = { input = it })
+                    if (dialog.prompt) TextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = harmonicTextFieldColors(),
+                    )
                 }
             },
             confirmButton = {

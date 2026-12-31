@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import com.simon.harmonichackernews.ui.common.HarmonicLoadingIndicator
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -551,8 +552,16 @@ private fun AccountCheckingHoursDialog(preferences: AccountAlertPreferences, onD
         title = { SettingsDialogTitle("Checking hours") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Use local time in 24-hour format. A range can continue past midnight.")
-            OutlinedTextField(start, { start = it }, label = { Text("From (HH:mm)") }, singleLine = true, isError = parse(start) == null)
-            OutlinedTextField(end, { end = it }, label = { Text("Until (HH:mm)") }, singleLine = true, isError = parse(end) == null || parse(start) == parse(end))
+            TextField(
+                value = start, onValueChange = { start = it },
+                shape = TextFieldDefaults.roundedShape, colors = harmonicTextFieldColors(),
+                label = { Text("From (HH:mm)") }, singleLine = true, isError = parse(start) == null,
+            )
+            TextField(
+                value = end, onValueChange = { end = it },
+                shape = TextFieldDefaults.roundedShape, colors = harmonicTextFieldColors(),
+                label = { Text("Until (HH:mm)") }, singleLine = true, isError = parse(end) == null || parse(start) == parse(end),
+            )
         } },
         confirmButton = { SettingsDialogTextButton(onClick = { onSelected(requireNotNull(parse(start)), requireNotNull(parse(end))) }, enabled = valid) { Text("Save") } },
         dismissButton = { SettingsDialogTextButton(onClick = onDismiss) { Text("Cancel") } },

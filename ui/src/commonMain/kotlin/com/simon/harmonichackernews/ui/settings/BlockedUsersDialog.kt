@@ -17,8 +17,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_close
 import com.simon.harmonichackernews.resources.ic_edit
 import com.simon.harmonichackernews.resources.ic_person
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import com.simon.harmonichackernews.ui.common.PlatformDisableDialogWindowAnimations
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import org.jetbrains.compose.resources.painterResource
@@ -90,10 +92,12 @@ fun BlockedUsersDialog(
                 )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    TextField(
                         value = input,
                         onValueChange = { if (!inputLocked) input = it },
                         label = { Text("Exact username") }, singleLine = true,
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = harmonicTextFieldColors(),
                         modifier = Modifier.weight(1f).focusRequester(focus),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false,
@@ -215,11 +219,13 @@ fun LegacyUsernameReviewDialog(
                 Text(explanation,
                     fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 savedTag?.let { Text("Saved tag: $it", fontFamily = AppUiFontFamily) }
-                OutlinedTextField(
+                TextField(
                     value = username,
                     onValueChange = { if (!dismissal.isClosing) { username = it; error = null } },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     label = { Text("Exact username") }, singleLine = true,
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = harmonicTextFieldColors(),
                     isError = error != null,
                     supportingText = { Text(error ?: "Capitalization must match the account on HN.") },
                     keyboardOptions = KeyboardOptions(

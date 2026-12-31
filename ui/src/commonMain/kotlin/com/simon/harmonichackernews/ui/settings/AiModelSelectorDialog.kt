@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import com.simon.harmonichackernews.ui.common.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,7 +45,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.ui.common.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
@@ -270,7 +272,7 @@ fun AiModelSelectorDialog(
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                     )
-                    OutlinedTextField(
+                    TextField(
                         value = modelInput,
                         onValueChange = {
                             if (!dismissing) {
@@ -285,6 +287,8 @@ fun AiModelSelectorDialog(
                             .padding(start = 24.dp, top = 18.dp, end = 24.dp, bottom = 10.dp)
                             .heightIn(min = HarmonicDimens.compose_settings_dialog_single_line_field_height),
                         label = { Text(stringResource(Res.string.ai_model_id_hint)) },
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = harmonicTextFieldColors(),
                         isError = modelError != null,
                         supportingText = modelError?.let { message -> { Text(message) } },
                         singleLine = true,

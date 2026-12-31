@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -13,8 +13,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.simon.harmonichackernews.resources.HarmonicDimens
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -105,7 +107,7 @@ fun AiSummaryTextDialog(
         text = {
             CompleteSettingsDialogDismissal(dismissal)
             RequestSettingsDialogFocus(focusRequester, enabled = !dismissal.isClosing && !saving)
-            OutlinedTextField(
+            TextField(
                 value = value,
                 onValueChange = {
                     if (!saving && !dismissal.isClosing) {
@@ -119,8 +121,8 @@ fun AiSummaryTextDialog(
                     .padding(top = 4.dp)
                     .then(
                         if (maxLines <= 1 && maxLength == null && displayedError == null) {
-                            Modifier.height(
-                                HarmonicDimens.compose_settings_dialog_single_line_field_height,
+                            Modifier.heightIn(
+                                min = HarmonicDimens.compose_settings_dialog_single_line_field_height,
                             )
                         } else {
                             Modifier
@@ -128,6 +130,8 @@ fun AiSummaryTextDialog(
                     )
                     .focusRequester(focusRequester),
                 label = { Text(hint) },
+                shape = TextFieldDefaults.roundedShape,
+                colors = harmonicTextFieldColors(),
                 isError = displayedError != null,
                 supportingText = if (maxLength != null) {
                     { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -238,7 +242,7 @@ fun AiSummaryBaseUrlDialog(
                         )
                     }
                 }
-                OutlinedTextField(
+                TextField(
                     value = url,
                     onValueChange = {
                         if (!dismissal.isClosing) {
@@ -252,6 +256,8 @@ fun AiSummaryBaseUrlDialog(
                         .padding(top = 18.dp)
                         .focusRequester(focusRequester),
                     label = { Text("Base URL") },
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = harmonicTextFieldColors(),
                     isError = error != null,
                     supportingText = error?.let { message -> { Text(message) } },
                     singleLine = true,

@@ -14,9 +14,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import com.simon.harmonichackernews.ui.common.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -391,7 +393,7 @@ private fun DebugOpenSetting(
                 .padding(start = 56.dp, top = 6.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            OutlinedTextField(
+            TextField(
                 value = value,
                 onValueChange = {
                     value = if (numeric) it.filter(Char::isDigit) else it
@@ -399,6 +401,8 @@ private fun DebugOpenSetting(
                 },
                 modifier = Modifier.weight(1f),
                 label = { Text(label, fontFamily = AppUiFontFamily) },
+                shape = TextFieldDefaults.roundedShape,
+                colors = harmonicTextFieldColors(MaterialTheme.colorScheme.surfaceContainer),
                 singleLine = true,
                 isError = error != null,
                 supportingText = error?.let { message ->
@@ -421,7 +425,7 @@ private fun DebugOpenSetting(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)),
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
-                    .padding(start = 10.dp, top = 12.dp)
+                    .padding(start = 10.dp, top = 4.dp)
                     .size(48.dp),
             ) {
                 Icon(

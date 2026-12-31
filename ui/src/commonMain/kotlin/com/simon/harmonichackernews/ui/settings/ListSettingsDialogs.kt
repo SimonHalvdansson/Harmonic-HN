@@ -31,7 +31,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedIconButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +66,7 @@ import com.simon.harmonichackernews.resources.HarmonicDimens
 import com.simon.harmonichackernews.settings.AppFont
 import com.simon.harmonichackernews.settings.WebViewPreloadMode
 import com.simon.harmonichackernews.ui.content.FontMetrics
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
@@ -339,11 +341,13 @@ fun StringListEditorDialog(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    OutlinedTextField(
+                    TextField(
                         value = input,
                         onValueChange = { if (!dismissal.isClosing) input = it },
                         modifier = Modifier.weight(1f).focusRequester(focusRequester),
                         label = { Text(inputLabel) },
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = harmonicTextFieldColors(),
                         isError = invalid,
                         supportingText = if (invalid) {
                             { Text(emptyInputError) }
@@ -364,7 +368,7 @@ fun StringListEditorDialog(
                         onClick = { addValues(input) },
                         enabled = canAdd && !dismissal.isClosing,
                         modifier = Modifier
-                            .padding(start = 10.dp, top = 12.dp)
+                            .padding(start = 10.dp, top = 4.dp)
                             .size(48.dp),
                     ) {
                         Icon(

@@ -4,8 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -17,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simon.harmonichackernews.presentation.DebugAccountIdentity
 import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_account_circle
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import com.simon.harmonichackernews.ui.common.Button
 import com.simon.harmonichackernews.ui.common.OutlinedButton
 import com.simon.harmonichackernews.ui.common.TextButton
@@ -43,7 +45,9 @@ internal fun DebugAccountControls(identity: DebugAccountIdentity, onOpenAccount:
         Text("Account preview", fontFamily = AppUiFontFamily, color = MaterialTheme.colorScheme.onSurface)
         Text("View public activity and test Account settings as another user. Your real Hacker News login stays unchanged.",
             fontFamily = AppUiFontFamily, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(username, { username = it; error = null }, modifier = Modifier.fillMaxWidth(),
+        TextField(username, { username = it; error = null }, modifier = Modifier.fillMaxWidth(),
+            shape = TextFieldDefaults.roundedShape,
+            colors = harmonicTextFieldColors(MaterialTheme.colorScheme.surfaceContainer),
             label = { Text("HN username") }, singleLine = true, isError = error != null,
             supportingText = error?.let { message -> { Text(message) } })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

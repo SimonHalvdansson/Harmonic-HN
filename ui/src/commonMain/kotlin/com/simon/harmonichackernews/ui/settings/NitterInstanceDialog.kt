@@ -2,11 +2,13 @@ package com.simon.harmonichackernews.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,8 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.network.NitterInstance
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 
 @Composable
 fun NitterInstanceDialog(
@@ -45,11 +49,13 @@ fun NitterInstanceDialog(
                         lineHeight = TextUnit.Unspecified,
                     ),
                 )
-                OutlinedTextField(
+                TextField(
                     value = value,
                     onValueChange = { value = it; invalid = false },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     label = { Text("Instance URL") },
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = harmonicTextFieldColors(),
                     singleLine = true,
                     isError = invalid,
                     supportingText = if (invalid) {

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import com.simon.harmonichackernews.ui.common.Button
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,8 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import com.simon.harmonichackernews.ui.common.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -145,7 +147,7 @@ fun DebugNotificationsDialog(
                             fontFamily = AppUiFontFamily, fontSize = 13.sp, lineHeight = 18.sp)
                     }
                 }
-                OutlinedTextField(
+                TextField(
                     value = username,
                     onValueChange = {
                         username = it
@@ -153,6 +155,8 @@ fun DebugNotificationsDialog(
                     },
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                     label = { Text("Username") },
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = harmonicTextFieldColors(),
                     isError = error != null,
                     supportingText = error?.let { message -> { Text(message) } },
                     singleLine = true,

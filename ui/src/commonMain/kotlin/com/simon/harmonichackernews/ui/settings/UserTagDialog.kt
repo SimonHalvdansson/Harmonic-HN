@@ -11,8 +11,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_close
 import com.simon.harmonichackernews.settings.UserTagColor
 import com.simon.harmonichackernews.ui.common.PlatformDisableDialogWindowAnimations
+import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -71,11 +73,13 @@ fun UserTagDialog(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
+                TextField(
                     value = tagValue,
                     onValueChange = { if (!dismissal.isClosing) tagValue = it },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).focusRequester(focusRequester),
                     label = { Text("Tag") },
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = harmonicTextFieldColors(),
                     trailingIcon = {
                         if (tag.isNotEmpty()) {
                             IconButton(
