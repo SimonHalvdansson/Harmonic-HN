@@ -25,6 +25,26 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class HackerNewsProfileRecoveryTest {
     @Test
+    fun creationTimeReadsOnlyTheFirebaseFieldAndHandlesUnknownValues() = runTest {
+        val responses = listOf(" 1160418092\n", "null", "", "invalid", """{"created":1160418092}""")
+        var requests = 0
+        val client = HttpClient(MockEngine { request ->
+            assertEquals(HttpMethod.Get, request.method)
+            assertEquals("https://hacker-news.firebaseio.com/v0/user/Alice_42/created.json", request.url.toString())
+            respond(responses[requests++])
+        })
+        try {
+            val api = KtorHackerNewsApi(client, requestDispatcher = StandardTestDispatcher(testScheduler))
+            assertEquals(1160418092L, api.getUserCreated(" Alice_42 "))
+            repeat(responses.size - 1) { assertNull(api.getUserCreated("Alice_42")) }
+            assertFailsWith<IllegalArgumentException> { api.getUserCreated(" ") }
+            assertEquals(responses.size, requests)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
     fun connectionFailureRetriesTheSamePublicGet() = runTest {
         var attempts = 0
         val client = HttpClient(MockEngine { request ->

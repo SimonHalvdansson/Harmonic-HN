@@ -13,8 +13,6 @@ import com.simon.harmonichackernews.network.dto.toStory
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.appendPathSegments
-import com.simon.harmonichackernews.utils.HackerNewsLinks
-import com.fleeksoft.ksoup.Ksoup
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -59,13 +57,10 @@ class KtorHackerNewsApi(
     override suspend fun getUserCreated(username: String): Long? = withContext(requestDispatcher) {
         val normalized = username.trim()
         require(normalized.isNotEmpty()) { "A Hacker News username is required" }
-        val url = URLBuilder(HackerNewsLinks.absolutePath("user")).apply {
-            parameters.append("id", normalized)
-        }.buildString()
-        val document = Ksoup.parse(client().getTextOrThrow(url), baseUri = HackerNewsLinks.ROOT_URL)
-        val identity = document.selectFirst("tr.athing td[timestamp] a") ?: return@withContext null
-        if (identity.text().trim() != normalized) return@withContext null
-        identity.closest("td[timestamp]")?.attr("timestamp")?.toLongOrNull()
+        val url = URLBuilder(API_BASE)
+            .appendPathSegments("user", normalized, "created.json", encodeSlash = true)
+            .buildString()
+        client().getTextOrThrow(url).trim().toLongOrNull()
     }
 
     override suspend fun getMaxItemId(): Int = withContext(requestDispatcher) {
