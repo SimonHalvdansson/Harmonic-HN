@@ -54,9 +54,8 @@ class NewAccountCreationTimeLoader(
 /**
  * Lazily resolves comment authors against [NewAccountPolicy] without unbounded network traffic.
  *
- * Threads can name hundreds of authors, so verdicts are requested one row at a time, callers
- * sharing an in-flight username await the same lookup, parallelism is capped, and only the small
- * creation timestamp (not the profile) is retained in a bounded, oldest-first cache. A failed
+ * Opening rows and later on-demand requests share in-flight lookups by username.
+ * Parallelism is capped and a bounded, oldest-first cache retains creation timestamps. A failed
  * lookup is remembered for [failureRetryMillis] so an offline device does not retry on every
  * scroll or recomposition, and [maxLookups] caps the distinct requests a session can issue. Every
  * path degrades to "unknown", which callers render without a badge.
@@ -66,7 +65,7 @@ class NewAccountTracker(
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val maxEntries: Int = 1024,
     private val maxLookups: Int = 512,
-    private val maxConcurrentLookups: Int = 3,
+    private val maxConcurrentLookups: Int = 5,
     private val failureRetryMillis: Long = 5 * 60 * 1000L,
     private val creationCache: AccountCreationCache? = null,
     private val isOnline: () -> Boolean = { true },

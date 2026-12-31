@@ -1294,6 +1294,51 @@ class CommentsPresenterTest {
     }
 
     @Test
+    fun commentsStartWarmsOnlyOpeningAuthorsAndRowsShareTheirRequests() = runTest {
+        val session = CommentsSessionState()
+        val presenter = CommentsPresenter(
+            backgroundScope, session,
+            CommentThreadRepository(FakeAlgoliaRepository("{}"), UnusedHackerNewsRepository),
+            UnusedPollOptions, savedItemActions(), UnusedVotingService,
+        )
+        val requests = mutableListOf<String>()
+        val gate = CompletableDeferred<Unit>()
+        val tracker = NewAccountTracker(
+            loader = { name ->
+                requests += name
+                gate.await()
+                UserProfileData(name, 1_000L, 0, "", false)
+            },
+            nowMillis = { 2_000_000L },
+        )
+        val runtime = CommentsFeatureRuntime(backgroundScope, session, presenter) { 2_000_000L }
+        val store = CommentsFeatureStore(backgroundScope, runtime, newAccounts = tracker)
+        val story = Story("Shared", 42, true, false)
+        store.start(story, showWebsite = false, scrollToCommentId = -1, restoring = false, restoredSorting = null)
+        runCurrent()
+        assertTrue(requests.isEmpty())
+        val comments = listOf("a", "b", "c", "d", "e", "f").mapIndexed { index, author ->
+            Comment().apply { id = index + 1; parent = story.id; by = author; text = "comment" }
+        }
+        runtime.thread.appendLoadedComments(story, comments, "Default", false)
+        runCurrent()
+        assertEquals(listOf("a", "b", "c", "d", "e"), requests)
+        val visible = async { tracker.resolve("a") }
+        val scrolled = async { tracker.resolve("f") }
+        runCurrent()
+        assertEquals(5, requests.size, "the sixth author waits for a permit")
+        gate.complete(Unit)
+        assertEquals(true, visible.await())
+        assertEquals(true, scrolled.await())
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), requests)
+        assertEquals(true, tracker.cached("e"))
+        comments.first().by = "changed"
+        runtime.thread.appendLoadedComments(story, comments, "Default", false)
+        runCurrent()
+        assertEquals(6, requests.size, "later thread updates do not trigger another prefetch")
+    }
+
+    @Test
     fun firstStorySnapshotContainsRestoredCardAndRefreshPublishesNewDetails() = runTest {
         val session = CommentsSessionState()
         val story = Story("Shared", 42, true, false)
