@@ -90,6 +90,7 @@ class SettingsSearchTest {
         val index = SettingsSearchIndex(entries())
         for ((query, expected) in listOf(
             "dead comments" to "Hide comments", "flagged" to "Hide comments",
+            "code shading" to "Tint code block background",
             "adblock" to "Block in-app browser ads", "grey" to "Grayed-out appearance",
             "typeface" to "Font", "avatar" to "UserAvatars", "backup" to "Export settings",
         )) assertTrue(index.search(query).any { it.title == expected }, query)

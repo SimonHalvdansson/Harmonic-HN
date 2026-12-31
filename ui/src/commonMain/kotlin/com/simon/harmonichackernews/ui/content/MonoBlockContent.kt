@@ -14,6 +14,10 @@ import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 
@@ -46,6 +50,7 @@ internal fun AnnotatedString.monoBlockParts(): List<CommentTextPart> {
 internal fun MonoBlockContent(
     text: AnnotatedString,
     enabled: Boolean,
+    tintBackground: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable (AnnotatedString, Modifier) -> Unit,
 ) {
@@ -55,14 +60,30 @@ internal fun MonoBlockContent(
         return
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        parts.forEach { part ->
+        parts.forEachIndexed { index, part ->
             if (part.monoBlock) {
                 val scroll = rememberScrollState()
-                Box(Modifier.fillMaxWidth().horizontalScroll(scroll, enabled = scroll.maxValue > 0)) {
+                val overflows = scroll.maxValue in 1 until Int.MAX_VALUE
+                // Draw into the existing paragraph gap. Padding inside the viewport would
+                // cause blocks that just fit to start scrolling when the tint is enabled.
+                val background = if (tintBackground && overflows) {
+                    val tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                    Modifier.drawBehind {
+                        val inset = 4.dp.toPx()
+                        val topInset = if (index == 0) 0f else inset
+                        drawRoundRect(
+                            color = tint,
+                            topLeft = Offset(-inset, -topInset),
+                            size = Size(size.width + 2 * inset, size.height + topInset + inset),
+                            cornerRadius = CornerRadius(8.dp.toPx()),
+                        )
+                    }
+                } else Modifier
+                Box(Modifier.fillMaxWidth().then(background).horizontalScroll(scroll, enabled = scroll.maxValue > 0)) {
                     content(part.text, Modifier)
                 }
                 val indicator = scroll.scrollIndicatorState
-                if (indicator != null && scroll.maxValue in 1 until Int.MAX_VALUE) {
+                if (indicator != null && overflows) {
                     val color = MaterialTheme.colorScheme.onSurfaceVariant
                     Spacer(
                         Modifier.fillMaxWidth().height(2.dp).nonInteractiveScrollbar(

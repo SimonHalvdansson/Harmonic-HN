@@ -273,6 +273,7 @@ fun HeaderStoryBody(
                         bodyHtml = block.bodyHtml.orEmpty(),
                         trimParagraphEdges = interleaved,
                         scrollMonoBlocks = story.isComment && settings.scrollMonoBlocks,
+                        tintMonoBlocks = settings.tintMonoBlocks,
                         fontFamily = typography.family,
                         fontSize = typography.commentTextSize,
                         onLinkLongClick = onLinkLongClick,
@@ -300,6 +301,7 @@ internal fun HeaderStoryTextBlock(
     scrollMonoBlocks: Boolean,
     fontFamily: FontFamily,
     fontSize: Float,
+    tintMonoBlocks: Boolean = false,
     onLinkLongClick: (String, String, androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
     val platform = LocalCommentsPreviewPlatform.current
@@ -328,7 +330,7 @@ internal fun HeaderStoryTextBlock(
         }
     } else prepared
     if (annotated.isEmpty()) return
-    MonoBlockContent(annotated, scrollMonoBlocks) { part, modifier ->
+    MonoBlockContent(annotated, scrollMonoBlocks, tintMonoBlocks) { part, modifier ->
         val geometry = if (hasLinks && part.hasCommentLinks()) remember(part) { HeaderTextLinkGeometry() } else null
         val linkModifier = if (geometry != null && linkGestureState != null) {
             Modifier.onPlaced { geometry.coordinates = it }

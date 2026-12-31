@@ -139,6 +139,7 @@ class CommentsSettingsPresenter(
             indicatorThickness = comments.indicatorThickness,
             highlightQuotes = comments.highlightQuotes,
             scrollMonoBlocks = comments.scrollMonoBlocks,
+            tintMonoBlocks = comments.tintMonoBlocks,
             quoteSpacing = comments.quoteSpacing,
             quoteHighlightColor = comments.quoteHighlightColor,
             quoteHighlightStyle = comments.quoteHighlightStyle,

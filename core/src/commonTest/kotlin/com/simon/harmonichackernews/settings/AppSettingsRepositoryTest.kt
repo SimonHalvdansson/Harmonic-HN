@@ -186,6 +186,26 @@ class AppSettingsRepositoryTest {
     }
 
     @Test
+    fun monoBlockTintDefaultsOffAndSurvivesDisablingHorizontalScroll() {
+        val store = InMemoryKeyValueStore()
+        val repository = AppSettingsRepository(store, store.changes)
+        fun restored() = CommentDisplaySettings.from(
+            AppSettingsRepository(store, store.changes).snapshot().comments, false, false, false, false,
+        )
+        assertTrue(restored().scrollMonoBlocks)
+        assertFalse(restored().tintMonoBlocks)
+        repository.setCommentBoolean(CommentBooleanPreference.TINT_MONO_BLOCKS, true)
+        for (scroll in listOf(false, true)) {
+            repository.setCommentBoolean(CommentBooleanPreference.SCROLL_MONO_BLOCKS, scroll)
+            assertEquals(scroll, restored().scrollMonoBlocks)
+            assertTrue(restored().tintMonoBlocks)
+        }
+        repository.setCommentBoolean(CommentBooleanPreference.TINT_MONO_BLOCKS, false)
+        assertFalse(restored().tintMonoBlocks)
+        assertTrue(restored().scrollMonoBlocks)
+    }
+
+    @Test
     fun quoteHighlightingDefaultsOffAndPersistsInDisplaySettings() {
         val store = TestKeyValueStore()
         val repository = AppSettingsRepository(store, kotlinx.coroutines.flow.emptyFlow())

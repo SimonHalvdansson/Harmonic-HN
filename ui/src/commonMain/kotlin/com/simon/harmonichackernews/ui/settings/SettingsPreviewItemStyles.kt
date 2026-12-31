@@ -34,6 +34,7 @@ internal fun CommentsSettingsUiState.toPreviewCommentRowStyle(): CommentRowStyle
         spacingScale = com.simon.harmonichackernews.settings.RowSpacingPreferences.scale(spacing),
         highlightQuotes = highlightQuotes,
         scrollMonoBlocks = scrollMonoBlocks,
+        tintMonoBlocks = tintMonoBlocks,
         quoteSpacing = quoteSpacing,
         quoteHighlightColor = quoteHighlightColor,
         quoteHighlightStyle = quoteHighlightStyle,

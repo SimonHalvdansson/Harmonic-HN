@@ -34,6 +34,7 @@ import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_account_tree
 import com.simon.harmonichackernews.resources.ic_code
 import com.simon.harmonichackernews.resources.ic_data_table
+import com.simon.harmonichackernews.resources.ic_palette
 import com.simon.harmonichackernews.resources.settings_section_mono_blocks
 import com.simon.harmonichackernews.settings.AppSettingsRepository
 import com.simon.harmonichackernews.settings.CommentBooleanPreference
@@ -91,7 +92,7 @@ fun MonoBlocksSettingsRoute(repository: AppSettingsRepository, onBack: () -> Uni
     val state = presenter.state(settings)
     var example by rememberSaveable { mutableStateOf(MonoExample.TABLE) }
     val title = stringResource(Res.string.settings_section_mono_blocks)
-    SettingsPage(title = title, showNavigation = true, onBack = onBack) {
+    SettingsPage(title = title, showNavigation = true, onBack = onBack, contentVersion = state.hashCode()) {
         item {
             SettingsMainToggle(
                 title = "Scroll blocks horizontally",
@@ -121,6 +122,17 @@ fun MonoBlocksSettingsRoute(repository: AppSettingsRepository, onBack: () -> Uni
                     ),
                     selected = example,
                     onSelected = { example = it },
+                )
+            }
+        }
+        item {
+            SettingsCategory("Appearance", titleTopPadding = 8.dp) {
+                SwitchSettingRow(
+                    title = "Tint code block background",
+                    icon = Res.drawable.ic_palette,
+                    checked = state.tintMonoBlocks,
+                    enabled = state.scrollMonoBlocks,
+                    onCheckedChange = { repository.setCommentBoolean(CommentBooleanPreference.TINT_MONO_BLOCKS, it) },
                 )
             }
         }

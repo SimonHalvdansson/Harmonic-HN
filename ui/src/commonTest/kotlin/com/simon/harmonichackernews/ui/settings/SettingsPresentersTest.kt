@@ -4,6 +4,7 @@ import com.simon.harmonichackernews.settings.ScrollPastAction
 import com.simon.harmonichackernews.settings.OpenPostAction
 import com.simon.harmonichackernews.data.LinkPreviewType
 import com.simon.harmonichackernews.settings.AppSettingsRepository
+import com.simon.harmonichackernews.settings.CommentBooleanPreference
 import com.simon.harmonichackernews.settings.CommentSortingPreference
 import com.simon.harmonichackernews.settings.CommentsProvider
 import com.simon.harmonichackernews.settings.ContentFilterRepository
@@ -20,6 +21,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SettingsPresentersTest {
+    @Test
+    fun monoBlockTintReachesTheLivePreview() {
+        val store = InMemoryKeyValueStore()
+        val repository = AppSettingsRepository(store, store.changes)
+        val presenter = CommentsSettingsPresenter(repository)
+        assertFalse(presenter.state().toPreviewCommentRowStyle().tintMonoBlocks)
+        repository.setCommentBoolean(CommentBooleanPreference.TINT_MONO_BLOCKS, true)
+        assertTrue(presenter.state().toPreviewCommentRowStyle().tintMonoBlocks)
+    }
+
     @Test
     fun newAccountBadgesDefaultOnAndPersistIndependentlyOfCommentMarkers() {
         val store = InMemoryKeyValueStore()

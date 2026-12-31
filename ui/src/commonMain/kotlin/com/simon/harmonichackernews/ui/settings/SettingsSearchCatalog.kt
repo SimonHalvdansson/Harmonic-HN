@@ -103,6 +103,7 @@ internal fun settingsSearchCatalog(
     page(SettingsSection.HeaderDisplay, "comments header toolbar post details buttons")
     page(SettingsSection.ThreadDepth, "indent indentation nesting rainbow lines")
     page(SettingsSection.MonoBlocks, "monospace horizontal scroll code blocks tables ASCII diagrams wrap")
+    group(SettingsSection.MonoBlocks, "Appearance", "Tint code block background" to "color colour shading scrollable")
     page(SettingsSection.QuoteHighlighting, "blockquote quotations quoted text")
     if (capabilities.commentTranslation) page(SettingsSection.CommentTranslation, "translate language automatic button detail dialog")
     page(SettingsSection.UserAvatars, "avatar avatars identicon profile pictures images",

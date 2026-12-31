@@ -97,6 +97,7 @@ class RowStyleMappingsTest {
                     preferredFont = "serif",
                     animateChanges = false,
                     transparentNonCardBackground = true,
+                    tintMonoBlocks = true,
                 ),
             ),
         )
@@ -156,6 +157,7 @@ class RowStyleMappingsTest {
     )
 
     private fun commentSettings() = CommentDisplaySettings(
+        tintMonoBlocks = true,
         collapseParent = false,
         showFavicons = false,
         showHeaderPreviewImage = false,
@@ -183,6 +185,7 @@ class RowStyleMappingsTest {
     )
 
     private fun threadCommentStyle(animateChanges: Boolean) = CommentRowStyle(
+        tintMonoBlocks = true,
         displayStyle = DisplayStyle.RAISED,
         textSize = 18.5f,
         collectLinks = true,

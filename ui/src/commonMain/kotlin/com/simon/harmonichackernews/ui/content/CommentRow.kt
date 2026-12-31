@@ -146,6 +146,7 @@ data class CommentRowStyle(
     val indicatorThickness: CommentIndicatorThickness = CommentIndicatorThickness.STANDARD,
     val highlightQuotes: Boolean = false,
     val scrollMonoBlocks: Boolean = true,
+    val tintMonoBlocks: Boolean = false,
     val quoteHighlightColor: QuoteHighlightColor = QuoteHighlightColor.MATERIAL,
     val quoteSpacing: QuoteSpacing = QuoteSpacing.COMFORTABLE,
     val quoteHighlightStyle: QuoteHighlightStyle = QuoteHighlightStyle.BOTH,
@@ -298,6 +299,7 @@ fun CommentRow(
         CommentBodyText(
             highlightQuotes = style.highlightQuotes,
             scrollMonoBlocks = style.scrollMonoBlocks,
+            tintMonoBlocks = style.tintMonoBlocks,
             quoteSpacing = style.quoteSpacing,
             quoteHighlightColor = style.quoteHighlightColor,
             quoteHighlightStyle = style.quoteHighlightStyle,
@@ -349,6 +351,7 @@ fun CommentRow(
                     CommentBodyText(
                         highlightQuotes = style.highlightQuotes,
                         scrollMonoBlocks = style.scrollMonoBlocks,
+                        tintMonoBlocks = style.tintMonoBlocks,
                         quoteSpacing = style.quoteSpacing,
                         quoteHighlightColor = style.quoteHighlightColor,
                         quoteHighlightStyle = style.quoteHighlightStyle,
@@ -655,6 +658,7 @@ fun CommentRow(
                                 CommentBodyText(
                                     highlightQuotes = style.highlightQuotes,
                                     scrollMonoBlocks = style.scrollMonoBlocks,
+                                    tintMonoBlocks = style.tintMonoBlocks,
                                     quoteSpacing = style.quoteSpacing,
                                     quoteHighlightColor = style.quoteHighlightColor,
                                     quoteHighlightStyle = style.quoteHighlightStyle,
@@ -751,6 +755,7 @@ private fun CommentRowLayout(
 @Composable
 internal fun CommentBodyText(
     scrollMonoBlocks: Boolean = true,
+    tintMonoBlocks: Boolean = false,
     highlightQuotes: Boolean,
     quoteSpacing: QuoteSpacing,
     quoteHighlightColor: QuoteHighlightColor,
@@ -831,7 +836,7 @@ internal fun CommentBodyText(
         val paddedSegments = remember(paragraph, decorateQuotes) {
             if (decorateQuotes) paragraph.quotePaddingSegments() else listOf(paragraph)
         }
-        CommentParagraphContent(paddedSegments, paragraphModifier, scrollMonoBlocks) { segment, textModifier ->
+        CommentParagraphContent(paddedSegments, paragraphModifier, scrollMonoBlocks, tintMonoBlocks) { segment, textModifier ->
             // Most comments contain no links. Keep their text free of gesture nodes and geometry
             // callbacks; quoted text still receives the layout callback needed for its decoration.
             val segmentHasLinks = hasLinks && remember(segment) { segment.hasCommentLinks() }
@@ -916,10 +921,11 @@ private fun CommentParagraphContent(
     segments: List<AnnotatedString>,
     modifier: Modifier,
     scrollMonoBlocks: Boolean,
+    tintMonoBlocks: Boolean,
     content: @Composable (AnnotatedString, Modifier) -> Unit,
 ) {
     QuoteSpacedContent(segments, { 0.dp }, modifier) { segment, textModifier ->
-        MonoBlockContent(segment, scrollMonoBlocks, textModifier, content)
+        MonoBlockContent(segment, scrollMonoBlocks, tintMonoBlocks, textModifier, content)
     }
 }
 
