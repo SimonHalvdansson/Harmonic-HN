@@ -110,13 +110,14 @@ class SettingsSearchTest {
         assertFalse(entries().any { it.screenRoute == "notifications" })
         assertTrue(entries().any { it.screenRoute == "account" && it.title == "Account" })
         assertTrue(entries().any { it.title == "Log in" })
+        assertEquals("account", target("Flag and vouch").screenRoute)
         assertFalse(entries().any { it.title == "Check now" })
     }
 
     @Test fun accountSearchIncludesActivityAlertsMutingAndOldRouteCompatibility() {
         val entries = entries(SettingsSearchAvailability(loggedIn = true))
         val account = entries.filter { it.screenRoute == "account" }
-        for (title in listOf("Recent activity", "Check now", "Replies to your comments", "Comments on your submissions", "Muted discussions", "Wi-Fi only", "Limit checking hours", "Log out")) {
+        for (title in listOf("Flag and vouch", "Recent activity", "Check now", "Replies to your comments", "Comments on your submissions", "Muted discussions", "Wi-Fi only", "Limit checking hours", "Log out")) {
             assertTrue(account.any { it.title == title }, title)
         }
         assertEquals(SettingsSection.Account, SettingsSection.fromRoute("notifications"))

@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews.ui.comments
 
 import com.simon.harmonichackernews.ui.common.statusBarScrollToTop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import com.simon.harmonichackernews.ui.content.CommentAuthorBadge
@@ -31,7 +32,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -104,6 +107,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.adapters.CommentDisplaySettings
+import com.simon.harmonichackernews.network.HackerNewsModerationAction
+import com.simon.harmonichackernews.presentation.ItemModerationPolicy
 import com.simon.harmonichackernews.presentation.PortableCommentItem
 import com.simon.harmonichackernews.presentation.CommentMenuAction
 import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
@@ -534,6 +539,9 @@ private fun CommentActionCardContent(
     val downvoted = !upvoted && comment.id in controller.commentActionDownvotedIds
     val voteLoading = controller.commentActionVoteLoadingId == comment.id
     val favoriteLoading = controller.commentActionFavoriteLoadingId == comment.id
+    var pendingModeration by remember(comment.id, settings.canModerate) {
+        mutableStateOf<HackerNewsModerationAction?>(null)
+    }
     val canReply = hasAccount && !AgePolicy.isOlderThanTwoWeeks(comment.time)
     val typography = rememberContentTypography(settings.font, settings.preferredTextSize)
     val commentTextSize = settings.preferredTextSize - 1f
@@ -710,12 +718,7 @@ private fun CommentActionCardContent(
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
+                CommentActionRow {
                     if (hasAccount) {
                         CommentDialogVoteButtons(
                             upvoted, downvoted,
@@ -762,6 +765,17 @@ private fun CommentActionCardContent(
                             CommentMenuAction.SHARE,
                         )
                     }
+                    ItemModerationPolicy.availableActions(
+                        hasAccount = settings.canModerate,
+                        isDead = ItemModerationPolicy.isDead(comment.comment.isDead, comment.text),
+                    ).forEach { moderationAction ->
+                        CommentActionIcon(
+                            icon = moderationAction.drawable,
+                            description = moderationAction.label,
+                        ) {
+                            pendingModeration = moderationAction
+                        }
+                    }
                 }
 
                 if (canReply) {
@@ -790,6 +804,63 @@ private fun CommentActionCardContent(
                         )
                     }
                 }
+            }
+        }
+
+        pendingModeration?.let { moderationAction ->
+            AlertDialog(
+                onDismissRequest = { pendingModeration = null },
+                title = { Text(moderationAction.confirmTitle) },
+                text = { Text(moderationAction.confirmBody) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingModeration = null
+                            controller.listener.onCommentAction(
+                                comment,
+                                moderationAction.menuAction,
+                            )
+                        },
+                    ) { Text(moderationAction.label) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingModeration = null }) { Text("Cancel") }
+                },
+            )
+        }
+    }
+}
+
+private val HackerNewsModerationAction.confirmTitle: String
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> "Flag this comment?"
+        HackerNewsModerationAction.VOUCH -> "Vouch for this comment?"
+    }
+
+private val HackerNewsModerationAction.confirmBody: String
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> "HN does not let you undo a flag."
+        HackerNewsModerationAction.VOUCH -> "This restores the comment for other readers."
+    }
+
+/** Keep vote, translation and account actions together, even when all are enabled. */
+@Composable
+internal fun CommentActionRow(content: @Composable () -> Unit) {
+    Layout(
+        content = content,
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp).horizontalScroll(rememberScrollState()),
+    ) { actions, constraints ->
+        // Horizontal scrolling preserves the viewport as minWidth. Only scroll when even
+        // compact buttons would no longer fit, e.g. in a narrow split-screen window.
+        val count = actions.size
+        val height = 48.dp.roundToPx()
+        val buttonWidth = (constraints.minWidth / count.coerceAtLeast(1)).coerceIn(40.dp.roundToPx(), height)
+        val width = maxOf(constraints.minWidth, count * buttonWidth)
+        val buttons = actions.map { it.measure(Constraints.fixed(buttonWidth, height)) }
+        layout(width, height) {
+            val space = width - count * buttonWidth
+            buttons.forEachIndexed { index, button ->
+                button.placeRelative(index * buttonWidth + space * (index + 1) / (count + 1), 0)
             }
         }
     }
@@ -887,3 +958,21 @@ private data class CommentActionVisual(
     val description: String,
     val loading: Boolean,
 )
+
+private val HackerNewsModerationAction.drawable: DrawableResource
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> Res.drawable.ic_flag
+        HackerNewsModerationAction.VOUCH -> Res.drawable.ic_verified
+    }
+
+private val HackerNewsModerationAction.label: String
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> "Flag"
+        HackerNewsModerationAction.VOUCH -> "Vouch"
+    }
+
+private val HackerNewsModerationAction.menuAction: CommentMenuAction
+    get() = when (this) {
+        HackerNewsModerationAction.FLAG -> CommentMenuAction.FLAG
+        HackerNewsModerationAction.VOUCH -> CommentMenuAction.VOUCH
+    }

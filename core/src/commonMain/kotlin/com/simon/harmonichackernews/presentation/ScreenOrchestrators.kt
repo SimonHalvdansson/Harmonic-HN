@@ -5,6 +5,7 @@ import com.simon.harmonichackernews.data.Story
 import com.simon.harmonichackernews.navigation.EditorDestination
 import com.simon.harmonichackernews.navigation.EditorType
 import com.simon.harmonichackernews.navigation.StoryDestination
+import com.simon.harmonichackernews.network.HackerNewsModerationAction
 import com.simon.harmonichackernews.utils.AgePolicy
 import com.simon.harmonichackernews.utils.HtmlTextUtils
 import com.simon.harmonichackernews.utils.HackerNewsLinks
@@ -57,6 +58,8 @@ data class CommentActionContext(
     val upvoted: Boolean,
     val downvoted: Boolean,
     val nowMillis: Long,
+    /** API comments carry the dead bit; scraped rows still expose it only as a marker. */
+    val isDead: Boolean = ItemModerationPolicy.isDead(comment.isDead, comment.text),
 )
 
 /**
@@ -137,6 +140,7 @@ object CommentsUiOrchestrator {
         story: Story,
         opThreadFilterEnabled: Boolean,
         userThreadFilterEnabled: Boolean = false,
+        hasAccount: Boolean = false,
     ): FeatureDecision<CommentsAction, CommentsPlatformEffect> = when (action) {
         CommentsMoreAction.REFRESH -> FeatureDecision()
         CommentsMoreAction.OPEN_PARENT -> itemEffect(story.parentId)
@@ -176,6 +180,18 @@ object CommentsUiOrchestrator {
             ),
         )
         CommentsMoreAction.DISABLE_AD_BLOCK -> effect(CommentsPlatformEffect.DisableAdBlock)
+        CommentsMoreAction.FLAG -> moderation(
+            moderationAction = HackerNewsModerationAction.FLAG,
+            itemId = story.id,
+            hasAccount = hasAccount,
+            isDead = story.isDead,
+        )
+        CommentsMoreAction.VOUCH -> moderation(
+            moderationAction = HackerNewsModerationAction.VOUCH,
+            itemId = story.id,
+            hasAccount = hasAccount,
+            isDead = story.isDead,
+        )
         CommentsMoreAction.ARCHIVE_ORG,
         CommentsMoreAction.ARCHIVE_IS,
         CommentsMoreAction.ARCHIVE_TODAY,
@@ -239,6 +255,18 @@ object CommentsUiOrchestrator {
             CommentMenuAction.FAVORITE -> accountAction(context.hasAccount) {
                 CommentsAction.ToggleCommentFavorite(comment.id)
             }
+            CommentMenuAction.FLAG -> moderation(
+                moderationAction = HackerNewsModerationAction.FLAG,
+                itemId = comment.id,
+                hasAccount = context.hasAccount,
+                isDead = context.isDead,
+            )
+            CommentMenuAction.VOUCH -> moderation(
+                moderationAction = HackerNewsModerationAction.VOUCH,
+                itemId = comment.id,
+                hasAccount = context.hasAccount,
+                isDead = context.isDead,
+            )
             CommentMenuAction.UPVOTE,
             CommentMenuAction.UNVOTE,
             CommentMenuAction.DOWNVOTE -> when {
@@ -263,6 +291,22 @@ object CommentsUiOrchestrator {
         effect(CommentsPlatformEffect.OpenStory(StoryDestination(storyId = itemId)))
     } else {
         FeatureDecision()
+    }
+
+    /**
+     * Vouch belongs to dead items and flag to visible ones. A signed-out request asks for login;
+     * a request HN would not offer for this item is dropped rather than sent.
+     */
+    private fun moderation(
+        moderationAction: HackerNewsModerationAction,
+        itemId: Int,
+        hasAccount: Boolean,
+        isDead: Boolean,
+    ): FeatureDecision<CommentsAction, CommentsPlatformEffect> = when {
+        !hasAccount -> effect(CommentsPlatformEffect.RequestLogin)
+        ItemModerationPolicy.isAvailable(moderationAction, hasAccount, isDead) ->
+            action(CommentsAction.ModerateItem(itemId, moderationAction))
+        else -> FeatureDecision()
     }
 
     private fun accountAction(

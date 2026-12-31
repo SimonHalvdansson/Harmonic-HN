@@ -87,6 +87,7 @@ fun HackerNewsItemDto.toComment(): Comment? {
         comment.time = time
         comment.parent = parent
         comment.expanded = true
+        comment.isDead = dead
         comment.text = StoryTextProcessor.preprocessHtml(text).orEmpty()
         comment.children = kids.size
         comment.kidsIds = kids.takeIf(List<Int>::isNotEmpty)?.toIntArray()

@@ -79,6 +79,8 @@ enum class CommentsMoreAction {
     ARCHIVE_IS,
     ARCHIVE_TODAY,
     ARCHIVE_PH,
+    FLAG,
+    VOUCH,
 }
 
 enum class CommentsSheetAction {
@@ -99,6 +101,8 @@ enum class CommentMenuAction {
     UNVOTE,
     DOWNVOTE,
     REPLY,
+    FLAG,
+    VOUCH,
 }
 
 enum class VoteDirection(val wireValue: String) {

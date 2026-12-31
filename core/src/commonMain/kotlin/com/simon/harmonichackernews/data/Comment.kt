@@ -7,6 +7,7 @@ class Comment {
     var id: Int = 0
     var parent: Int = 0
     var text: String? = null
+    var isDead: Boolean = false
 
     private var cachedExpandedAnchorTextSource: String? = null
 
@@ -33,6 +34,7 @@ class Comment {
         copy.parent = parent
         copy.by = by
         copy.text = text
+        copy.isDead = isDead
         copy.cachedExpandedAnchorText = expandedAnchorText
         copy.cachedExpandedAnchorTextSource = text
         copy.time = time

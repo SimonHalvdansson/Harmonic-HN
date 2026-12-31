@@ -66,6 +66,7 @@ enum class CommentBooleanPreference(internal val storageKey: String) {
     COLLAPSE_TOP_LEVEL(UserPreferenceKeys.COLLAPSE_TOP_LEVEL),
     HIDE_DELAYED_COMMENTS(UserPreferenceKeys.HIDE_DELAYED_COMMENTS),
     HIDE_DEAD_COMMENTS(UserPreferenceKeys.HIDE_DEAD_COMMENTS),
+    FLAG_AND_VOUCH(UserPreferenceKeys.FLAG_AND_VOUCH),
     HIDE_FLAGGED_COMMENTS(UserPreferenceKeys.HIDE_FLAGGED_COMMENTS),
     SWAP_LONG_PRESS_TAP(UserPreferenceKeys.COMMENTS_SWAP_LONG),
     SWIPE_BACK(UserPreferenceKeys.COMMENTS_DISABLE_SWIPE_BACK),

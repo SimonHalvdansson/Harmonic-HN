@@ -112,6 +112,7 @@ data class CommentSnapshot(
     val createdAtEpochSeconds: Int = 0,
     val childIds: List<Int> = emptyList(),
     val expandedAnchorText: String? = null,
+    val isDead: Boolean = false,
 )
 
 @Serializable
@@ -254,6 +255,7 @@ fun Comment.toSnapshot(): CommentSnapshot = CommentSnapshot(
     createdAtEpochSeconds = time,
     childIds = kidsIds.immutableIds(),
     expandedAnchorText = expandedAnchorText,
+    isDead = isDead,
 )
 
 fun Comment.presentationSnapshot(): CommentPresentationSnapshot = CommentPresentationSnapshot(
@@ -269,6 +271,7 @@ fun Comment.applySnapshot(snapshot: CommentSnapshot): Comment = apply {
     by = snapshot.author
     parent = snapshot.parentId
     text = snapshot.text
+    isDead = snapshot.isDead
     time = snapshot.createdAtEpochSeconds
     kidsIds = snapshot.childIds.takeIf(List<Int>::isNotEmpty)?.toIntArray()
 }

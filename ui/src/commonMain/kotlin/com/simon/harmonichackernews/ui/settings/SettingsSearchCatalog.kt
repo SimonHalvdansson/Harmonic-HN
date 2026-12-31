@@ -310,6 +310,7 @@ internal fun settingsSearchCatalog(
         if (capabilities.systemSettings) group(SettingsSection.Account, "Notifications",
             "System notification settings" to "sound vibration permissions android ios alerts")
     }
+    group(SettingsSection.Account, "Moderation", "Flag and vouch" to "flagging vouching posts comments dead")
     group(SettingsSection.Data, "Bookmarks",
         "Enable bookmarks" to "saved save offline favorites favourites",
         "Export bookmarks" to "backup save file transfer",

@@ -137,6 +137,7 @@ class CommentsFeatureRuntime(
     private var headerLoadJob: Job? = null
     private var initialLoadJob: Job? = null
     private var headerGeneration = 0
+    private var openedWithoutStoryHeader = false
 
     private var useAlgolia = true
     private var filteredUsers: Set<String> = emptySet()
@@ -231,6 +232,7 @@ class CommentsFeatureRuntime(
     ) {
         cancelPendingHeader()
         initialThreadCached = !sessionState.commentsLoaded && isThreadCached(initialStory.id)
+        openedWithoutStoryHeader = !initialStory.loaded
         if (!restoring) {
             automaticSummaryDeferred = false
             discussionRuntime?.reset()
@@ -446,6 +448,9 @@ class CommentsFeatureRuntime(
                 loadPreparedThread = loadPreparedResponse,
                 openingRequest = initialRequest,
                 userInitiated = refreshing,
+                // Cached Algolia headers can restore a title and ranking but have no dead bit.
+                resolveModerationStatus = settingsState.value?.displaySettings?.canModerate == true &&
+                    (openedWithoutStoryHeader || refreshing || story.kids == null),
                 cachedCommentsPreviouslyViewed = hasViewedComments(story.id),
             ),
         )
@@ -702,6 +707,7 @@ class CommentsFeatureRuntime(
                 story,
                 threadState.opThreadFilterEnabled,
                 threadState.userThreadFilterEnabled,
+                hasAccount,
             ),
         )
     }
@@ -744,7 +750,12 @@ class CommentsFeatureRuntime(
     }
 
     private fun execute(decision: FeatureDecision<CommentsAction, CommentsPlatformEffect>) {
-        decision.actions.forEach(presenter::dispatch)
+        decision.actions.forEach { action ->
+            // Recheck at dispatch in case a preference changed while a confirmation was open.
+            if (action !is CommentsAction.ModerateItem || settingsState.value?.displaySettings?.canModerate == true) {
+                presenter.dispatch(action)
+            }
+        }
         if (decision.refreshState || decision.refreshNavigation) {
             changed(decision.refreshNavigation)
         }
@@ -874,6 +885,29 @@ class CommentsFeatureRuntime(
                     )
                 }
             }
+            is CommentsPresenterEffect.ModerationCompleted -> {
+                val presentation = ItemModerationPresentation.failure(
+                    effect.moderationAction,
+                    effect.result,
+                )
+                if (presentation == null) {
+                    platform(CommentsPlatformEffect.ShowMessage(ItemModerationPresentation.successMessage(effect.moderationAction)))
+                } else {
+                    mutableEffects.tryEmit(CommentsFeatureEffect.ActionFailed(presentation))
+                }
+            }
+            is CommentsPresenterEffect.ModerationStartFailed -> mutableEffects.tryEmit(
+                CommentsFeatureEffect.ActionFailed(
+                    ActionFailurePresentation(
+                        result = HackerNewsActionResult.Failure(
+                            summary = "Moderation failed",
+                            detail = effect.cause.message,
+                        ),
+                        message = "Couldn't send the moderation action",
+                        showDetails = false,
+                    ),
+                ),
+            )
             is CommentsPresenterEffect.SavedItemActionStarted -> changed()
             is CommentsPresenterEffect.SavedItemActionStartFailed -> {
                 changed()

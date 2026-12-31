@@ -117,6 +117,22 @@ class AppSettingsRepositoryTest {
     }
 
     @Test
+    fun flagAndVouchRequiresOptInAndASignedInAccount() {
+        val store = TestKeyValueStore()
+        fun repository() = AppSettingsRepository(store, kotlinx.coroutines.flow.emptyFlow())
+        fun canModerate(signedIn: Boolean) = CommentDisplaySettings.from(
+            repository().snapshot().comments, false, false, signedIn, false,
+        ).canModerate
+
+        assertFalse(canModerate(true))
+        repository().setCommentBoolean(CommentBooleanPreference.FLAG_AND_VOUCH, true)
+        assertTrue(canModerate(true))
+        assertFalse(canModerate(false))
+        repository().setCommentBoolean(CommentBooleanPreference.FLAG_AND_VOUCH, false)
+        assertFalse(canModerate(true))
+    }
+
+    @Test
     fun hideDeadCommentsDefaultsOnAndPersistsIndependentlyOfDelayedComments() {
         val store = TestKeyValueStore()
         val repository = AppSettingsRepository(store, kotlinx.coroutines.flow.emptyFlow())

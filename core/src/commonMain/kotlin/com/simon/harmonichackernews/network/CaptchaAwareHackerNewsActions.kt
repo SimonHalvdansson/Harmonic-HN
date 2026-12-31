@@ -4,7 +4,7 @@ package com.simon.harmonichackernews.network
 class CaptchaAwareHackerNewsActions(
     private val service: HackerNewsUserService,
     private val respond: suspend (HackerNewsCaptchaChallenge) -> String?,
-) : HackerNewsVotingService, HackerNewsFavoriteService, HackerNewsUserItemsLoader {
+) : HackerNewsVotingService, HackerNewsFavoriteService, HackerNewsModerationService, HackerNewsUserItemsLoader {
     override suspend fun vote(itemId: String, direction: String): HackerNewsActionResult =
         voteForAccount(service.accountUsername(), itemId, direction)
 
@@ -24,6 +24,20 @@ class CaptchaAwareHackerNewsActions(
     ): HackerNewsActionResult = resolve(service.setFavoriteForAccount(username, itemId, favorite, isAccountCurrent)) {
         challenge, token -> service.continueFavoriteCaptchaForAccount(
             username, challenge, token, itemId, favorite, isAccountCurrent,
+        )
+    }
+
+    override suspend fun moderate(
+        itemId: Int,
+        action: HackerNewsModerationAction,
+    ): HackerNewsActionResult = moderateForAccount(service.accountUsername(), itemId, action)
+
+    suspend fun moderateForAccount(
+        username: String?, itemId: Int, action: HackerNewsModerationAction,
+        isAccountCurrent: () -> Boolean = { true },
+    ): HackerNewsActionResult = resolve(service.moderateForAccount(username, itemId, action, isAccountCurrent)) {
+        challenge, token -> service.continueModerationCaptchaForAccount(
+            username, challenge, token, itemId, action, isAccountCurrent,
         )
     }
 
