@@ -6,17 +6,21 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import com.simon.harmonichackernews.resources.Res
@@ -66,8 +70,9 @@ fun StoryTitleText(
     style: TextStyle = LocalTextStyle.current,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
+    isDead: Boolean = false,
 ) {
-    if (badge == null) {
+    if (badge == null && !isDead) {
         androidx.compose.material3.Text(
             text = text,
             modifier = modifier,
@@ -83,7 +88,7 @@ fun StoryTitleText(
         return
     }
 
-    val inlineContent = remember(badge, color) {
+    val inlineContent = if (badge == null) emptyMap() else remember(badge, color) {
         mapOf(
             StoryTitleBadgeInlineId to InlineTextContent(
                 placeholder = Placeholder(
@@ -102,12 +107,12 @@ fun StoryTitleText(
             ),
         )
     }
-    val annotatedText = remember(text, badge) {
-        buildAnnotatedString {
-            append(text)
-            append(' ')
-            appendInlineContent(StoryTitleBadgeInlineId)
-        }
+    val markerColor = if (isDead) {
+        val colors = MaterialTheme.colorScheme
+        lerp(colors.surface, colors.onSurface, 0.72f)
+    } else null
+    val annotatedText = remember(text, badge, markerColor) {
+        annotatedStoryTitle(text, badge, markerColor)
     }
 
     androidx.compose.material3.Text(
@@ -124,6 +129,28 @@ fun StoryTitleText(
         overflow = overflow,
     )
 }
+
+private const val DeadTitleMarker = "[dead]"
+
+internal fun annotatedStoryTitle(text: String, badge: StoryTitleBadge?, markerColor: Color?) =
+    buildAnnotatedString {
+        if (markerColor == null) {
+            append(text)
+        } else {
+            val title = text.removeSuffix(DeadTitleMarker).trimEnd()
+            if (title.isNotEmpty()) {
+                append(title)
+                append(' ')
+            }
+            withStyle(SpanStyle(color = markerColor, fontSize = 0.87.em, fontWeight = FontWeight.Medium)) {
+                append(DeadTitleMarker)
+            }
+        }
+        if (badge != null) {
+            append(' ')
+            appendInlineContent(StoryTitleBadgeInlineId)
+        }
+    }
 
 private const val StoryTitleBadgeInlineId = "story-title-badge"
 

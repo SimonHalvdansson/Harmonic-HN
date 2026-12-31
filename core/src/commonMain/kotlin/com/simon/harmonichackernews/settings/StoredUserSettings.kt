@@ -57,6 +57,7 @@ object UserPreferenceKeys {
     const val FONT = "pref_font"
     const val APPLY_FONT_EVERYWHERE = "pref_apply_font_everywhere"
     const val HIDE_JOBS = "pref_hide_jobs"
+    const val HIDE_DEAD_POSTS = "pref_hide_dead_posts"
     const val SWIPE_TO_HIDE = "pref_swipe_to_hide"
     const val HIDE_CLICKED = "pref_hide_clicked"
     const val ALWAYS_OPEN_COMMENTS = "pref_always_open_comments"
@@ -233,6 +234,7 @@ class StoredUserSettings(
                 ),
                 font = preferredFont(),
                 hideJobs = boolean(UserPreferenceKeys.HIDE_JOBS, false),
+                hideDeadPosts = boolean(UserPreferenceKeys.HIDE_DEAD_POSTS, false),
                 swipeToHide = boolean(UserPreferenceKeys.SWIPE_TO_HIDE, false),
                 alwaysOpenComments = boolean(UserPreferenceKeys.ALWAYS_OPEN_COMMENTS, false),
                 pagination = boolean(UserPreferenceKeys.PAGINATION_MODE, false),

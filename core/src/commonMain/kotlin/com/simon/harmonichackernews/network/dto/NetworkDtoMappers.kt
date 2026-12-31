@@ -58,6 +58,7 @@ fun HackerNewsItemDto.applyTo(story: Story, preserveTime: Boolean = false): Bool
     story.descendants = if (story.isComment) kids.size else descendants
     story.parentId = parent
     story.isJob = type == "job"
+    story.isDead = dead
     story.isPoll = type == "poll"
     story.pollOptionIds = parts.validPollOptionIds()?.toIntArray()
     story.kids = kids.takeIf(List<Int>::isNotEmpty)?.toIntArray()
@@ -65,7 +66,7 @@ fun HackerNewsItemDto.applyTo(story: Story, preserveTime: Boolean = false): Bool
     if (story.isComment && story.title.isNullOrEmpty()) {
         story.title = "Comment by $author"
     } else if (story.title.isNullOrEmpty() && dead) {
-        story.title = "[deleted]"
+        story.title = "[dead]"
     }
 
     val linkUrl = url?.takeUnless(String::isBlank)

@@ -1,14 +1,29 @@
 package com.simon.harmonichackernews.data
 
+import com.simon.harmonichackernews.network.dto.HackerNewsItemDto
+import com.simon.harmonichackernews.network.dto.toStory
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class DomainSnapshotsTest {
+    @Test
+    fun deadStoryKeepsItsTitleAndStatusThroughTheSnapshot() {
+        val item = HackerNewsItemDto(id = 1, by = "author", type = "story", title = "Title", dead = true)
+        val snapshot = assertNotNull(item.toStory()).toSnapshot()
+        val restored = Story().applySnapshot(Json.decodeFromString<StorySnapshot>(Json.encodeToString(snapshot)))
+        assertTrue(restored.isDead)
+        assertEquals("Title", restored.title)
+        assertEquals("[dead]", item.copy(title = null).toStory()?.title)
+        assertNull(item.copy(deleted = true).toStory())
+    }
+
     @Test
     fun idListsAreImmutableCopiesWithNormalListAndSerializationSemantics() {
         for (ids in listOf(intArrayOf(), intArrayOf(500), intArrayOf(500, 501, 500),

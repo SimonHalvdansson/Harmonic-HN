@@ -72,6 +72,8 @@ class Story : LinkPreviewState {
 
     var isLink: Boolean = false
     var isJob: Boolean = false
+    /** Whether Hacker News marked this item as dead. */
+    var isDead: Boolean = false
     var loadingFailed: Boolean = false
     var isComment: Boolean = false
     var isFrontpageLink: Boolean = false

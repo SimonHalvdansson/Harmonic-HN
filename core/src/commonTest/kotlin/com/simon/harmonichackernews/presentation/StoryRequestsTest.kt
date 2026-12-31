@@ -1095,7 +1095,7 @@ class StoryRequestsTest {
             header = { id, _ -> reads += id; cachedHeader(id, if (id <= 30) "Blocked" else "Cached $id") },
             history = history,
         )
-        requests.configureVisibility(ContentFilters(words = listOf("Blocked")), false)
+        requests.configureVisibility(ContentFilters(words = listOf("Blocked")), hideJobs = false, hideDeadPosts = false)
         runtime.configure(pagination = false, readBehavior = StoryReadBehavior(opening = OpenPostAction.Hide, legacyOpening = OpenPostAction.Hide), alwaysOpenComments = false, useIntegratedWebView = false)
         runtime.refresh(false); runCurrent()
         repeat(4) { worker.runAll(); runCurrent() }
@@ -1405,7 +1405,7 @@ class StoryRequestsTest {
         val requests = storyRequests(session, saved, backgroundScope,
             RecordingFeedLoader(StoryFeedResult.ItemIds((1..80).toList())), api)
         val runtime = cacheRuntime(backgroundScope, session, saved, requests, worker)
-        requests.configureVisibility(ContentFilters(words = listOf("Blocked")), false)
+        requests.configureVisibility(ContentFilters(words = listOf("Blocked")), hideJobs = false, hideDeadPosts = false)
         runtime.refresh(false); runCurrent()
         repeat(10) { worker.runAll(); runCurrent() }
         assertEquals((26..37).toList(), runtime.mainStories.take(12).map { it.id })

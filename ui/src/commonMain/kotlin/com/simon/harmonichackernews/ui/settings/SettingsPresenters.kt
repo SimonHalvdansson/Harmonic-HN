@@ -359,11 +359,15 @@ class FiltersTagsSettingsPresenter(
             titleFilterCount = filters.titleRules().size,
             domainFilterCount = filters.domainRules().size,
             hideJobs = snapshot.story.hideJobs,
+            hideDeadPosts = snapshot.story.hideDeadPosts,
         )
     }
 
     fun setHideJobs(value: Boolean) =
         settings.setStoryBoolean(StoryBooleanPreference.HIDE_JOBS, value)
+
+    fun setHideDeadPosts(value: Boolean) =
+        settings.setStoryBoolean(StoryBooleanPreference.HIDE_DEAD_POSTS, value)
 
     fun filterItems(type: ContentFilterType): List<String> = filters.items(type)
     fun setFilterItems(type: ContentFilterType, items: List<String>) = filters.setItems(type, items)

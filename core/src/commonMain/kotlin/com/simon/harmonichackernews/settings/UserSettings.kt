@@ -64,6 +64,7 @@ data class StoryPreferences(
     val categoryTagLocation: CategoryTagLocation = CategoryTagLocation.TITLE,
     val spacing: Int = RowSpacingPreferences.DEFAULT,
     val showDividers: Boolean = false,
+    val hideDeadPosts: Boolean = false,
 ) {
     val markScrolledPostsRead get() = readBehavior.scrolling != ScrollPastAction.DoNothing
     val cardStyle: Boolean
