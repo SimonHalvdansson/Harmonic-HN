@@ -182,6 +182,7 @@ internal fun settingsSearchCatalog(
         "Text size" to "font bigger smaller accessibility zoom",
         "Link formatting" to "reference links collect references urls expand collapse original compact detailed",
         "Highlight author and time" to "highlight metadata author username date time timestamp bold",
+        "New account badges" to "new users author username age 14 days two weeks",
         "Mark new comments" to "unread new replies highlight dot")
     group(SettingsSection.Comments, "Interactions",
         "Hide text of collapsed comments" to "collapse parent minimize minimize hide",

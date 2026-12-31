@@ -87,6 +87,14 @@ class NewAccountTracker(
         require(maxEntries > 0 && maxLookups >= 0 && maxConcurrentLookups > 0 && failureRetryMillis >= 0)
     }
 
+    /** An account must be at least as old as its comment. Missing times give us no lower bound. */
+    fun authorForBadge(comment: PortableCommentItem, accountUser: String?, enabled: Boolean): String? {
+        if (!enabled) return null
+        val author = comment.by?.trim()?.takeIf { it.isNotEmpty() && it != accountUser } ?: return null
+        if (comment.time > 0 && nowMillis() / 1_000L - comment.time >= NewAccountPolicy.WINDOW_SECONDS) return null
+        return author
+    }
+
     /** Best known verdict without touching the network; null while unknown or after a failure. */
     fun cached(username: String): Boolean? = lookup(username.trim(), nowMillis())?.verdict
 

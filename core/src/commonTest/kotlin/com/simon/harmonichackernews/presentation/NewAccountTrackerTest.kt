@@ -2,6 +2,8 @@ package com.simon.harmonichackernews.presentation
 
 import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.data.AccountCreationCache
+import com.simon.harmonichackernews.data.CommentPresentationSnapshot
+import com.simon.harmonichackernews.data.CommentSnapshot
 import com.simon.harmonichackernews.data.InMemoryStoryCacheFileStore
 import com.simon.harmonichackernews.network.HackerNewsApi
 import com.simon.harmonichackernews.network.dto.HackerNewsItemDto
@@ -20,6 +22,25 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NewAccountTrackerTest {
+    @Test
+    fun scrollingSkipsIneligibleAuthorsEvenOnACacheHit() = runTest {
+        val now = 1_800_000_000
+        val tracker = NewAccountTracker(loader = { profile(it, now.toLong()) }, nowMillis = { now * 1_000L })
+        assertEquals(true, tracker.resolve("alice"))
+        fun author(time: Int, own: Boolean = false, enabled: Boolean = true) = tracker.authorForBadge(
+            PortableCommentItem(CommentSnapshot(1, "alice", createdAtEpochSeconds = time), CommentPresentationSnapshot()),
+            accountUser = if (own) "alice" else null,
+            enabled = enabled,
+        )
+        val cutoff = now - NewAccountPolicy.WINDOW_SECONDS.toInt()
+        assertNull(author(cutoff - 1))
+        assertNull(author(cutoff))
+        assertEquals("alice", author(cutoff + 1))
+        assertEquals("alice", author(0))
+        assertNull(author(now, own = true))
+        assertNull(author(now, enabled = false))
+    }
+
     @Test
     fun policyUsesTheTwoWeekWindowExclusively() {
         val now = 1_800_000_000_000L

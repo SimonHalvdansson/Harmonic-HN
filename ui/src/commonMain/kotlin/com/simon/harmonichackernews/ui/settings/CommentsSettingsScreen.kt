@@ -81,6 +81,7 @@ data class CommentsSettingsUiState(
     val userAvatarsEnabled: Boolean = false,
     val userAvatarOptions: UserAvatarOptions = UserAvatarOptions(),
     val markNewComments: Boolean = true,
+    val showNewAccountBadges: Boolean = true,
     val swipeBack: Boolean = false,
     val peekStoryHeader: Boolean = true,
     val spacing: Int = com.simon.harmonichackernews.settings.RowSpacingPreferences.DEFAULT,
@@ -97,6 +98,7 @@ enum class CommentsBooleanSetting(internal val preference: CommentBooleanPrefere
     EmphasizeMetadata(CommentBooleanPreference.HIGHLIGHT_METADATA),
     Dividers(CommentBooleanPreference.SHOW_DIVIDERS),
     MarkNewComments(CommentBooleanPreference.MARK_NEW_COMMENTS),
+    ShowNewAccountBadges(CommentBooleanPreference.SHOW_NEW_ACCOUNT_BADGES),
     TopLevelIndicators(CommentBooleanPreference.TOP_LEVEL_DEPTH_INDICATOR),
     Scrollbar(CommentBooleanPreference.SHOW_SCROLLBAR),
     AnimateChanges(CommentBooleanPreference.ANIMATE_CHANGES),
@@ -164,7 +166,13 @@ fun CommentsSettingsScreen(
             ) { effects ->
                 CompositionLocalProvider(LocalHazePreferences provides effects) {
                     Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.pageBackground)) {
-                        CommentRow(model = SettingsCommentPreviewModel, style = state.toPreviewCommentRowStyle())
+                        CommentRow(
+                            model = SettingsCommentPreviewModel.copy(
+                                author = "willow",
+                                newAccount = state.showNewAccountBadges,
+                            ),
+                            style = state.toPreviewCommentRowStyle(),
+                        )
                     }
                 }
             }
@@ -224,6 +232,16 @@ fun CommentsSettingsScreen(
                     onClick = onUserAvatarsRequested,
                     checked = state.userAvatarsEnabled,
                     onCheckedChange = onUserAvatarsEnabledChanged,
+                )
+            }
+            row {
+                BooleanRow(
+                    "New account badges",
+                    Res.drawable.ic_label,
+                    state.showNewAccountBadges,
+                    CommentsBooleanSetting.ShowNewAccountBadges,
+                    onBooleanChanged,
+                    summary = "Show NEW for accounts under 14 days old",
                 )
             }
             row {

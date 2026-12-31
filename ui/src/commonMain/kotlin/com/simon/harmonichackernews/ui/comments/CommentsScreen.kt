@@ -530,15 +530,14 @@ fun CommentsScreen(
                     controller.suppressedReferenceUrlForComment(item.comment.id)
                 val key = item.comment.translationKey(translationTarget?.takeUnless { mode == CommentTranslationMode.Details })
                 val translation = controller.translations[key]
-                val author = item.comment.by.orEmpty()
-                val ownComment = author == controller.accountUser
-                // Join any opening lookup already in flight. Later rows resolve on demand.
-                var newAccountAuthor by remember(author, ownComment, resumedAt) {
-                    mutableStateOf(!ownComment && newAccounts.cached(author) == true)
-                }
-                LaunchedEffect(author, ownComment, resumedAt) {
-                    if (!ownComment && !newAccountAuthor) newAccountAuthor = newAccounts.resolve(author) == true
-                }
+                val author = newAccounts.authorForBadge(item.comment, controller.accountUser, settings.showNewAccountBadges)
+                val newAccountAuthor = if (author != null) {
+                    var isNew by remember(author, resumedAt) { mutableStateOf(newAccounts.cached(author) == true) }
+                    LaunchedEffect(author, resumedAt) {
+                        if (!isNew) isNew = newAccounts.resolve(author) == true
+                    }
+                    isNew
+                } else false
                 CommentRow(
                     comment = item.comment,
                     translatedHtml = translation?.visibleHtml,

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
@@ -108,11 +109,15 @@ class CommentsFeatureStore internal constructor(
                 if (showWebsite) return@launch
                 // Start before row composition. Only warm the opening rows, once per thread.
                 val rows = runtime.thread.state.first { it.visibleComments.isNotEmpty() }.visibleComments
+                val settings = runtime.settingsState.filterNotNull().first().displaySettings
+                if (!settings.showNewAccountBadges) return@launch
                 val target = scrollToCommentId.takeIf { it > 0 } ?: runtime.sessionState.scrollProgress.topCommentId
                 val start = if (target > 0) rows.indexOfFirst { it.comment.id == target }.coerceAtLeast(0) else 0
                 val opening = rows.subList(start, minOf(start + 5, rows.size))
-                opening.mapNotNull { it.comment.by?.trim() }.distinct().forEach { author ->
-                    if (author != runtime.accountUser) launch { tracker.resolve(author) }
+                opening.mapNotNull {
+                    tracker.authorForBadge(it.comment, runtime.accountUser, settings.showNewAccountBadges)
+                }.distinct().forEach { author ->
+                    launch { tracker.resolve(author) }
                 }
             }
         }
@@ -231,7 +236,12 @@ class CommentsFeatureStore internal constructor(
         }
         jobs += scope.launch { runtime.presenter.state.collect { publish() } }
         jobs += scope.launch { runtime.thread.state.collect { publish() } }
-        jobs += scope.launch { runtime.settingsState.collect { publish() } }
+        jobs += scope.launch {
+            runtime.settingsState.collect {
+                if (it?.displaySettings?.showNewAccountBadges == false) openingAuthors?.cancel()
+                publish()
+            }
+        }
         commentedStoryIds?.let { ids -> jobs += scope.launch { ids.collect { publish() } } }
     }
 

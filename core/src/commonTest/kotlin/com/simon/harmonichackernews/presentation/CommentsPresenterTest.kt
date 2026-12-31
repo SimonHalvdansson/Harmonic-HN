@@ -1311,7 +1311,11 @@ class CommentsPresenterTest {
             },
             nowMillis = { 2_000_000L },
         )
-        val runtime = CommentsFeatureRuntime(backgroundScope, session, presenter) { 2_000_000L }
+        val runtime = CommentsFeatureRuntime(
+            backgroundScope, session, presenter,
+            userSettings = com.simon.harmonichackernews.settings.StoredUserSettings(TestKeyValueStore(), flowOf()),
+        ) { 2_000_000L }
+        runtime.updatePresentationCapabilities(CommentsPresentationCapabilities(false, false))
         val store = CommentsFeatureStore(backgroundScope, runtime, newAccounts = tracker)
         val story = Story("Shared", 42, true, false)
         store.start(story, showWebsite = false, scrollToCommentId = -1, restoring = false, restoredSorting = null)
@@ -1336,6 +1340,43 @@ class CommentsPresenterTest {
         runtime.thread.appendLoadedComments(story, comments, "Default", false)
         runCurrent()
         assertEquals(6, requests.size, "later thread updates do not trigger another prefetch")
+    }
+
+    @Test
+    fun openingAuthorsRespectBadgePreferenceAndCommentAgeBeforeDeduplication() = runTest {
+        val nowSeconds = 1_800_000_000
+        val cutoff = nowSeconds - NewAccountPolicy.WINDOW_SECONDS.toInt()
+        for (enabled in listOf(false, true)) {
+            val session = CommentsSessionState()
+            val presenter = CommentsPresenter(
+                backgroundScope, session,
+                CommentThreadRepository(FakeAlgoliaRepository("{}"), UnusedHackerNewsRepository),
+                UnusedPollOptions, savedItemActions(), UnusedVotingService,
+            )
+            val settings = TestKeyValueStore(mapOf(
+                com.simon.harmonichackernews.settings.UserPreferenceKeys.SHOW_NEW_ACCOUNT_BADGES to enabled,
+            ))
+            val runtime = CommentsFeatureRuntime(
+                backgroundScope, session, presenter,
+                userSettings = com.simon.harmonichackernews.settings.StoredUserSettings(settings, flowOf()),
+            ) { nowSeconds * 1_000L }
+            runtime.updatePresentationCapabilities(CommentsPresentationCapabilities(false, false))
+            val requests = mutableListOf<String>()
+            val tracker = NewAccountTracker(
+                loader = { name -> requests += name; null },
+                nowMillis = { nowSeconds * 1_000L },
+            )
+            val store = CommentsFeatureStore(backgroundScope, runtime, newAccounts = tracker)
+            val story = Story("Shared", 42, true, false)
+            store.start(story, false, -1, false, null)
+            val comments = listOf("old" to cutoff - 1, "boundary" to cutoff, "both" to cutoff,
+                "both" to cutoff + 1, "recent" to nowSeconds).mapIndexed { index, (author, timestamp) ->
+                Comment().apply { id = index + 1; parent = story.id; by = author; time = timestamp; text = "comment" }
+            }
+            runtime.thread.appendLoadedComments(story, comments, "Default", false)
+            runCurrent()
+            assertEquals(if (enabled) listOf("both", "recent") else emptyList(), requests)
+        }
     }
 
     @Test
