@@ -88,6 +88,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -100,6 +107,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlin.time.Clock
+import com.simon.harmonichackernews.settings.RowSpacingPreferences
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.presentation.StoryListItemSnapshot
 import com.simon.harmonichackernews.ui.content.ContentTypography
@@ -416,13 +424,17 @@ internal fun StoriesList(
                             )
                         },
                     )
-                    Box(
-                        // Constrain width before the size animator: content reflows immediately during
-                        // pane resizing, while loaded rows can still animate their height.
-                        itemAnimationModifier.fillMaxWidth().animateContentSize(
-                            animationSpec = tween(StoriesRowMotionDurationMillis, easing = StoriesEasing),
-                        ),
-                    ) {
+                    val reveal = if (story.loaded && !story.isComment) {
+                        rememberStoryRevealAlpha(story.id, controller)
+                    } else null
+                    StoryItemTransition(
+                        modifier = itemAnimationModifier,
+                        index = index,
+                        settings = settings,
+                        typography = rowTypography,
+                        loading = !story.loaded && !story.loadingFailed && !story.isComment,
+                        storyReveal = reveal,
+                    ) { contentAlpha ->
                         if (story.isComment) {
                             val itemHeightModifier = Modifier.onSizeChanged { size ->
                                 controller.updateStoryItemHeight(story.id, size.height)
@@ -468,7 +480,6 @@ internal fun StoriesList(
                             val suppressed = controller.isStorySuppressed(story.id)
                             val keepPreviewSourceVisible =
                                 controller.shouldKeepStoryPreviewSourceVisible(story.id)
-                            val revealAlpha by rememberStoryRevealAlpha(story.id, controller)
                             val storyRevision = controller.storyRevision(story.id)
                             val previewResource = controller.previewResource(story.id)
                                 ?.takeIf { it.pageUrl == story.url }
@@ -535,6 +546,7 @@ internal fun StoriesList(
                             }
                             val itemModifier = Modifier
                                 .graphicsLayer {
+                                    val revealAlpha = contentAlpha.value
                                     alpha = if (keepPreviewSourceVisible) {
                                         revealAlpha
                                     } else {
@@ -673,6 +685,70 @@ internal fun StoriesList(
             modifier = modifier.fillMaxSize(),
             content = content,
         )
+    }
+}
+
+// The placeholder leaves during the first part of the eased reveal, before the title appears.
+private const val PlaceholderFadeEnd = 0.22f
+
+@Composable
+internal fun StoryItemTransition(
+    modifier: Modifier,
+    index: Int,
+    settings: StoryDisplaySettings,
+    typography: ContentTypography,
+    loading: Boolean,
+    storyReveal: State<Float>?,
+    content: @Composable (State<Float>) -> Unit,
+) {
+    // Lazy items are keyed by story ID. A cached story entering the list must never flash a skeleton.
+    val startedWithPlaceholder = remember { loading }
+    val reveal = storyReveal ?: RevealedStoryAlpha
+    val transitioning = startedWithPlaceholder && storyReveal != null &&
+        remember(reveal) { derivedStateOf { reveal.value < 1f } }.value
+    // A late image can resize the row after the reveal has finished. Clip the growing
+    // card to its animated bounds, then leave its normal shadows and dividers alone.
+    var targetHeight by remember { mutableIntStateOf(0) }
+    val hasCard = settings.hasBackground && storyReveal != null
+    val backing = if (hasCard) {
+        val color = MaterialTheme.colorScheme.cardBackground
+        val horizontal = settings.cardHorizontalPadding
+        val vertical = 4.dp * RowSpacingPreferences.scale(settings.spacing)
+        // Draw at the animated size, outside the clip applied by animateContentSize.
+        Modifier.drawWithCache {
+            if (!transitioning && size.height >= targetHeight) {
+                return@drawWithCache onDrawWithContent { drawContent() }
+            }
+            val x = horizontal.roundToPx().toFloat()
+            val y = vertical.roundToPx().toFloat()
+            val bounds = Rect(x, y, size.width - x, size.height - y)
+            val path = Path().apply { addRoundRect(RoundRect(bounds, CornerRadius(8.dp.toPx()))) }
+            onDrawWithContent {
+                clipPath(path) {
+                    if (transitioning) drawRect(color)
+                    this@onDrawWithContent.drawContent()
+                }
+            }
+        }
+    } else Modifier
+    // Constrain width first so pane resizing reflows text immediately.
+    Box(
+        modifier.fillMaxWidth().then(backing).animateContentSize(
+            animationSpec = tween(StoriesRowMotionDurationMillis, easing = StoriesEasing),
+        ).then(if (hasCard) Modifier.onSizeChanged { targetHeight = it.height } else Modifier),
+    ) {
+        val contentAlpha = if (transitioning) {
+            StoryLoadingItem(
+                index, settings, typography,
+                modifier = Modifier.matchParentSize().clearAndSetSemantics {}.graphicsLayer {
+                    alpha = (1f - reveal.value / PlaceholderFadeEnd).coerceAtLeast(0f)
+                },
+            )
+            remember(reveal) {
+                derivedStateOf { ((reveal.value - PlaceholderFadeEnd) / (1f - PlaceholderFadeEnd)).coerceAtLeast(0f) }
+            }
+        } else reveal
+        content(contentAlpha)
     }
 }
 

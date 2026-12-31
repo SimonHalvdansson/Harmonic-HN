@@ -1,7 +1,11 @@
 package com.simon.harmonichackernews.ui.stories
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.key
@@ -10,17 +14,32 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.simon.harmonichackernews.presentation.SavedItemFilter
 import com.simon.harmonichackernews.presentation.SavedItemStateReader
 import com.simon.harmonichackernews.presentation.StoriesMenuAction
+import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.presentation.StoryListItemSnapshot
 import com.simon.harmonichackernews.presentation.StoryPreviewActionKind
 import com.simon.harmonichackernews.presentation.StorySearchOption
+import com.simon.harmonichackernews.settings.DisplayStyle
+import com.simon.harmonichackernews.settings.InMemoryKeyValueStore
+import com.simon.harmonichackernews.settings.StoredUserSettings
+import com.simon.harmonichackernews.ui.content.rememberContentTypography
+import com.simon.harmonichackernews.ui.theme.HarmonicTheme
+import com.simon.harmonichackernews.ui.theme.HarmonicThemeCatalog
+import com.simon.harmonichackernews.ui.theme.cardBackground
 import javax.swing.SwingUtilities
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.emptyFlow
 
 class StoryRevealAnimationTest {
     @Test
@@ -109,6 +128,64 @@ class StoryRevealAnimationTest {
             assertTrue(reset.any { it > 0f && it < 1f })
             assertEquals(1f, reset.last())
         } finally { scene.close() }
+    }
+
+    @Test
+    fun placeholderKeepsCardOpaqueUntilContentArrivesAndFlatRowsStayFlat() = SwingUtilities.invokeAndWait {
+        val defaults = StoryDisplaySettings.from(StoredUserSettings(InMemoryKeyValueStore(), emptyFlow()).story)
+        val colors = HarmonicThemeCatalog.scheme("blue", true).colorScheme
+        for (flat in listOf(false, true)) {
+            val settings = defaults.copy(displayStyle = if (flat) DisplayStyle.FLAT else DisplayStyle.STANDARD)
+            val loading = mutableStateOf(true)
+            val height = mutableStateOf(90)
+            var measuredHeight = 0
+            val controller = controller()
+            val scene = ImageComposeScene(360, 140, Density(1f)) {
+                HarmonicTheme(colors, true) {
+                    val reveal = if (loading.value) null else rememberStoryRevealAlpha(42, controller)
+                    StoryItemTransition(
+                        Modifier.onSizeChanged { measuredHeight = it.height }, 0, settings,
+                        rememberContentTypography(settings.font), loading.value, reveal,
+                    ) { alpha ->
+                        if (loading.value) {
+                            Box(Modifier.fillMaxWidth().height(82.dp))
+                        } else {
+                            Box(Modifier.fillMaxWidth().height(height.value.dp).padding(horizontal = 8.dp, vertical = 4.dp).graphicsLayer {
+                                this.alpha = alpha.value
+                            }.background(Color.Red))
+                        }
+                    }
+                }
+            }
+            try {
+                var t = 0L
+                fun frame() = scene.render(t.also { t += 16_666_667L }).use {
+                    val pixels = it.toComposeImageBitmap().toPixelMap()
+                    assertEquals(0f, pixels[0, 40].alpha)
+                    if (!flat && measuredHeight > 90) {
+                        assertEquals(0f, pixels[180, measuredHeight - 2].alpha, "Preserve the bottom inset during growth")
+                        assertEquals(1f, pixels[180, measuredHeight - 6].alpha)
+                    }
+                    pixels[330, 40]
+                }
+                repeat(3) { frame() }
+                loading.value = false
+                val frames = List(28) { frame() }
+                if (flat) {
+                    assertEquals(0f, frames.first().alpha)
+                    assertTrue(frames.any { it.alpha in 0.01f..0.99f })
+                } else {
+                    assertEquals(colors.cardBackground, frames.first())
+                    assertTrue(frames.all { it.alpha == 1f }, "The card must never expose the page: $frames")
+                    assertTrue(frames.any { it.red > colors.cardBackground.red && it.red < 1f })
+                }
+                assertEquals(Color.Red, frames.last())
+                height.value = 120
+                val sizes = List(28) { frame(); measuredHeight }
+                assertTrue(sizes.any { it in 91..119 })
+                assertEquals(120, sizes.last())
+            } finally { scene.close() }
+        }
     }
 
     private fun controller(seen: MutableSet<Int> = mutableSetOf()) = StoriesScreenController.create(
