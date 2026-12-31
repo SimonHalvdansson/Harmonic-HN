@@ -4,6 +4,7 @@ import com.simon.harmonichackernews.data.Story
 import com.simon.harmonichackernews.network.HackerNewsListPage
 import com.simon.harmonichackernews.network.HackerNewsUserItems
 import com.simon.harmonichackernews.network.HackerNewsWebRepository
+import com.simon.harmonichackernews.network.LatestCommentsPage
 import com.simon.harmonichackernews.network.StoryListingHeader
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
@@ -196,6 +197,7 @@ class DomainSubmissionsStoreTest {
             pages[url] ?: HackerNewsListPage(emptyList(), emptyList(), null)
 
         override suspend fun getListDirectory(): List<Story> = error("Unused")
+        override suspend fun getLatestComments(storyId: Int, page: Int): LatestCommentsPage = error("Unused")
 
         override suspend fun getUserItems(path: String, username: String): HackerNewsUserItems =
             error("Unused")

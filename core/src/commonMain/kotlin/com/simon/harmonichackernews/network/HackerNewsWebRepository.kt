@@ -206,7 +206,7 @@ object HackerNewsWebParser {
         val moreLink = Selector.evaluatorOf("a.morelink[href]")
         val titleLink = Selector.evaluatorOf(".titleline > a[href]")
         val subtext = Selector.evaluatorOf("td.subtext")
-        val author = Selector.evaluatorOf("a.hnuser")
+        val author = Selector.evaluatorOf("a.hnuser, a[href^='user?id='], a[href^='/user?id=']")
         val age = Selector.evaluatorOf(".age[title]")
         val links = Selector.evaluatorOf("a[href]")
     }
@@ -347,7 +347,10 @@ object HackerNewsWebParser {
             val label = anchor.text().replace('\u00a0', ' ')
             val number = if (label == "discuss") 0 else commentCount.matchEntire(label)?.groupValues?.get(1)?.toIntOrNull()
             number?.takeIf { hackerNewsItemId(anchor) == id }
-        } ?: return null
+        } ?: if (subtext.selectFirst("a.hnpast") != null) {
+            // Older submissions with no comments have a past link but no discuss link.
+            0
+        } else return null
         return StoryListingHeader(title, url, author, score, time, count)
     }
 
