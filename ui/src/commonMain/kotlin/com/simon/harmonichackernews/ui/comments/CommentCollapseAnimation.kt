@@ -12,9 +12,15 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import com.simon.harmonichackernews.presentation.PortableVisibleComment
 import com.simon.harmonichackernews.ui.content.contentTween
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 internal data class CommentCollapsePlan(
     val rows: List<PortableVisibleComment>,
@@ -70,6 +76,18 @@ internal fun commentCollapsePlan(
     )
 }
 
+/** Draw an exiting reply at its share of the shrinking subtree. */
+internal fun Modifier.exitingCommentRow(geometry: CollapsingCommentRow, progress: () -> Float): Modifier =
+    clipToBounds()
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            val clippedTop = geometry.clippedTop(progress()).coerceAtMost(placeable.height)
+            layout(placeable.width, placeable.height - clippedTop) {
+                placeable.placeRelative(0, -clippedTop)
+            }
+        }
+        .graphicsLayer { alpha = progress() }
+
 /** Bottom-aligned shrink of one subtree: every child travels the same distance. */
 internal data class CollapsingCommentRow(val offset: Int, val height: Int, val groupHeight: Int) {
     fun clippedTop(progress: Float): Int =
@@ -88,12 +106,50 @@ internal fun CommentCollapsePlan.rowGeometry(heights: Map<Int, Int>): Map<Int, C
     }
 }
 
+/**
+ * The body of a comment whose header was above the reading edge. It shrinks while the header moves
+ * down to that edge, both driven by [progress], so the two cannot drift apart between frames.
+ */
+internal class CollapsingCommentBody(
+    val id: Int,
+    val listIndex: Int,
+    val startOffset: Int,
+    val startProgress: Float = 1f,
+    val collapsing: Boolean = true,
+) {
+    val progress = Animatable(startProgress)
+    private val target = if (collapsing) 0f else 1f
+    val settled: Boolean get() = progress.value == target
+
+    /** Set once nothing is left to drive, handing the row back to its own visibility. */
+    var released by mutableStateOf(false)
+
+    /** The current progress, kept above zero so that it can start another transition. */
+    val fraction: Float get() = progress.value.coerceAtLeast(0.001f)
+
+    suspend fun animate(onFrame: () -> Unit) {
+        if (!settled) progress.animateTo(target, contentTween()) { onFrame() }
+    }
+
+    /** Where the row's top belongs at the current progress. */
+    fun offset(readingTopPx: Int): Int =
+        (readingTopPx + (startOffset - readingTopPx) * progress.value / startProgress).roundToInt()
+}
+
 internal data class AnimatedCommentRows(
     val rows: List<PortableVisibleComment>,
     val exitingIds: Set<Int>,
     val exitGeometry: Map<Int, CollapsingCommentRow>,
     val collapseAnchorIndex: Int?,
     val exitProgress: () -> Float,
+    val collapsingBody: CollapsingCommentBody? = null,
+)
+
+private class PlannedCommentRows(
+    val plan: CommentCollapsePlan,
+    val geometry: Map<Int, CollapsingCommentRow>,
+    val current: List<PortableVisibleComment>,
+    val body: CollapsingCommentBody?,
 )
 
 /** Keep the newly collapsed header at the reading edge, with its next sibling below it. */
@@ -147,17 +203,46 @@ internal fun rememberAnimatedCommentRows(
     val structure = remember(current) {
         CommentTreeStructure(current)
     }
-    val (plan, geometry, plannedCurrent) = remember(structure, enabled, collapseParent, readingTopPx) {
+    // Outlives one plan: re-expanding mid-collapse continues from the current body height.
+    val bodyHolder = remember { arrayOfNulls<CollapsingCommentBody>(1) }
+    val planned = remember(structure, enabled, collapseParent, readingTopPx) {
         val visible = listState.layoutInfo.visibleItemsInfo
-        val clippedRowId = if (collapseParent) visible.firstOrNull {
+        val clippedRow = if (collapseParent) visible.firstOrNull {
             it.offset < readingTopPx && it.offset + it.size > readingTopPx
-        }?.key as? Int else null
+        } else null
+        val clippedRowId = clippedRow?.key as? Int
         val anchorIndex = clippedRowId?.let { collapsedReadingRowIndex(previous, current, it) }
-        // Apply the final row sizes and the new anchor together. Retaining an outgoing body
-        // here lets its old, potentially multi-screen scroll offset carry into later comments.
-        if (anchorIndex != null) {
+        val running = bodyHolder[0]
+        val body = when {
+            // With the setting off the body stays visible, so there is nothing to drive.
+            !enabled || !collapseParent -> null
+            // The story header occupies the first lazy-list item.
+            anchorIndex != null -> CollapsingCommentBody(
+                id = clippedRowId,
+                listIndex = anchorIndex + 1,
+                startOffset = clippedRow.offset,
+                // Collapsing again mid-expand continues from the current height.
+                startProgress = running?.takeIf { it.id == clippedRowId }?.fraction ?: 1f,
+            )
+            running == null || running.settled -> running?.takeIf { body ->
+                !body.released && body.collapsing &&
+                    current.any { it.comment.id == body.id && !it.comment.expanded }
+            }
+            else -> current.indexOfFirst { it.comment.id == running.id }.takeIf { it >= 0 }?.let { index ->
+                val collapsing = !current[index].comment.expanded
+                CollapsingCommentBody(
+                    id = running.id,
+                    listIndex = index + 1,
+                    startOffset = visible.firstOrNull { it.key == running.id }?.offset ?: readingTopPx,
+                    startProgress = running.fraction,
+                    collapsing = collapsing,
+                )
+            }
+        }
+        // Without animations, apply the final row sizes and the new anchor together.
+        if (anchorIndex != null && !enabled) {
             val plan = CommentCollapsePlan(current, collapseAnchorIndex = anchorIndex)
-            return@remember Triple(plan, emptyMap(), current)
+            return@remember PlannedCommentRows(plan, emptyMap(), current, body)
         }
         val heights = visible.mapNotNull {
             (it.key as? Int)?.let { id -> id to it.size }
@@ -167,9 +252,17 @@ internal fun rememberAnimatedCommentRows(
             current,
             heights.keys,
         ) else CommentCollapsePlan(current)
-        Triple(plan, plan.rowGeometry(heights), current)
+        PlannedCommentRows(plan.copy(collapseAnchorIndex = anchorIndex), plan.rowGeometry(heights), current, body)
     }
-    SideEffect { previous = current }
+    val plan = planned.plan
+    val geometry = planned.geometry
+    val plannedCurrent = planned.current
+    val body = planned.body
+    // Stored only once applied, so that an abandoned composition leaves no trace.
+    SideEffect {
+        previous = current
+        bodyHolder[0] = body
+    }
     val rows = remember(plan, current) {
         if (plan.exitingIds.isEmpty()) current
         else if (current === plannedCurrent) plan.rows
@@ -178,11 +271,36 @@ internal fun rememberAnimatedCommentRows(
             plan.rows.map { updated[it.comment.id] ?: it }
         }
     }
-    val progress = remember(plan) { Animatable(1f) }
-    LaunchedEffect(plan) {
-        if (plan.exitingIds.isNotEmpty()) progress.animateTo(0f, contentTween())
+    // Exiting replies share the clock of the anchor they collapse under.
+    val progress = remember(plan, body) {
+        body?.takeIf { it.collapsing && !it.settled && it.startProgress == 1f }?.progress
+            ?: Animatable(1f)
     }
-    val finished by remember(progress) { derivedStateOf { progress.value == 0f } }
-    return if (finished) AnimatedCommentRows(current, emptySet(), emptyMap(), null) { 0f }
-    else AnimatedCommentRows(rows, plan.exitingIds, geometry, plan.collapseAnchorIndex) { progress.value }
+    LaunchedEffect(plan, body) {
+        if (plan.exitingIds.isNotEmpty() && progress !== body?.progress) {
+            launch { progress.animateTo(0f, contentTween()) }
+        }
+        if (body != null) {
+            // A header already on screen stays where it is.
+            var drive = body.collapsing && body.startOffset < readingTopPx
+            body.animate {
+                // A drag or fling takes over the position; the body keeps shrinking.
+                if (listState.isScrollInProgress) drive = false
+                if (drive) listState.requestScrollToItem(body.listIndex, -body.offset(readingTopPx))
+            }
+            // Let the hidden body leave composition before its height is no longer held at zero.
+            repeat(2) { withFrameNanos {} }
+            body.released = true
+        }
+    }
+    val finished by remember(plan, body, progress) {
+        derivedStateOf {
+            if (plan.exitingIds.isEmpty() && body != null) body.settled else progress.value == 0f
+        }
+    }
+    val heldBody = body?.takeUnless { it.released }
+    return if (finished) AnimatedCommentRows(current, emptySet(), emptyMap(), null, { 0f }, heldBody)
+    else AnimatedCommentRows(
+        rows, plan.exitingIds, geometry, plan.collapseAnchorIndex, { progress.value }, heldBody,
+    )
 }
