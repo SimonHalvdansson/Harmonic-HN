@@ -25,6 +25,8 @@ class AiSummarySettingsRepositoryTest {
                 AiSummaryPreferenceKeys.MODEL to legacyId,
             ))
             val repository = AiSummarySettingsRepository(store, TestCredentialStore(), emptyFlow())
+            assertFailsWith<IllegalStateException> { repository.cloudConfig() }
+            repository.setEnabled(true)
             assertEquals(legacyId, repository.modelForPicker())
             assertEquals(legacyId, repository.cloudConfig().model)
             for (id in listOf("openai/gpt-oss-120b", "team/private-model:free", " padded ")) {
@@ -88,6 +90,8 @@ class AiSummarySettingsRepositoryTest {
         )
         assertEquals(AiSummaryMode.LOCAL, repository.snapshot().mode)
         assertFalse(repository.snapshot().enabled(localConfigurationReady = false))
+        assertFalse(repository.snapshot().enabled(localConfigurationReady = true))
+        repository.setEnabled(true)
         assertTrue(repository.snapshot().enabled(localConfigurationReady = true))
     }
 
@@ -112,7 +116,7 @@ class AiSummarySettingsRepositoryTest {
     }
 
     @Test
-    fun availableBuiltInLocalProviderEnablesSummariesByDefault() {
+    fun availableBuiltInLocalProviderDoesNotEnableSummaries() {
         val store = TestKeyValueStore()
         val repository = AiSummarySettingsRepository(store, TestCredentialStore(), emptyFlow())
 
@@ -120,8 +124,8 @@ class AiSummarySettingsRepositoryTest {
 
         val settings = repository.snapshot()
         assertEquals(AiSummaryMode.LOCAL, settings.mode)
-        assertTrue(settings.enabled(localConfigurationReady = true))
-        assertNull(settings.explicitlyEnabled)
+        assertFalse(settings.enabled(localConfigurationReady = true))
+        assertFalse(settings.explicitlyEnabled)
         assertFalse(settings.enabled(localConfigurationReady = false))
     }
 
@@ -138,7 +142,7 @@ class AiSummarySettingsRepositoryTest {
         assertFalse(store.contains(AiSummaryPreferenceKeys.MODE))
 
         repository.preferLocalModeByDefault(localAvailable = true)
-        assertTrue(repository.snapshot().enabled(localConfigurationReady = true))
+        assertFalse(repository.snapshot().enabled(localConfigurationReady = true))
     }
 
     @Test
@@ -162,8 +166,31 @@ class AiSummarySettingsRepositoryTest {
     }
 
     @Test
-    fun incompleteExplicitConfigurationIsDisabled() = runTest {
-        val store = TestKeyValueStore(mapOf(AiSummaryPreferenceKeys.ENABLED to true))
+    fun credentialsAndModelsAloneDoNotEnableAiAndCloudSetupCanStayPending() = runTest {
+        val repository = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow())
+        repository.setText(AiSummaryTextSetting.API_KEY, "secret")
+        repository.setModel("configured")
+        assertFalse(repository.snapshot().enabled(localConfigurationReady = true))
+        repository.setModel("")
+        repository.setEnabled(true)
+        assertFalse(repository.disableIfConfigurationIncomplete(localConfigurationReady = false))
+        assertTrue(repository.snapshot().cloudEnabled)
+        assertFalse(repository.snapshot().enabled(localConfigurationReady = true))
+        repository.setModel("configured")
+        assertTrue(repository.snapshot().enabled(localConfigurationReady = false))
+        repository.preferLocalModeByDefault(localAvailable = true)
+        assertTrue(repository.snapshot().cloudEnabled)
+        repository.setMode(AiSummaryMode.LOCAL)
+        assertFalse(repository.snapshot().explicitlyEnabled)
+        repository.setEnabled(true)
+        repository.forceCloudMode()
+        assertEquals(AiSummaryMode.CLOUD, repository.mode)
+        assertFalse(repository.snapshot().cloudEnabled)
+    }
+
+    @Test
+    fun incompleteExplicitLocalConfigurationIsDisabled() = runTest {
+        val store = TestKeyValueStore(mapOf(AiSummaryPreferenceKeys.ENABLED to true, AiSummaryPreferenceKeys.MODE to "local"))
         val repository = AiSummarySettingsRepository(store, TestCredentialStore(), emptyFlow())
 
         repository.awaitSnapshot()
@@ -174,7 +201,7 @@ class AiSummarySettingsRepositoryTest {
 
     @Test
     fun unresolvedConfigurationNeverPersistsDisabledState() = runTest {
-        val store = TestKeyValueStore(mapOf(AiSummaryPreferenceKeys.ENABLED to true))
+        val store = TestKeyValueStore(mapOf(AiSummaryPreferenceKeys.ENABLED to true, AiSummaryPreferenceKeys.MODE to "local"))
         val repository = AiSummarySettingsRepository(store, TestCredentialStore(), emptyFlow())
 
         repository.awaitSnapshot()

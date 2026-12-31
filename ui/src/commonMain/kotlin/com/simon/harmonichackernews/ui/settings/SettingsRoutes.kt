@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.simon.harmonichackernews.format.DelimitedListPolicy
@@ -90,6 +91,12 @@ fun DataSettingsRoute(
     )
 }
 
+// Restore local edits, but require a fresh tap to open the network-backed model picker.
+private val AiSummaryDialogSaver = Saver<AiSummarySettingsDialog?, String>(
+    save = { it?.takeUnless { dialog -> dialog == AiSummarySettingsDialog.Model }?.name },
+    restore = { AiSummarySettingsDialog.valueOf(it) },
+)
+
 /**
  * Portable AI settings route. Device capability probing and the local-model panel remain host
  * services; configuration completeness, default selection and mode enforcement are shared.
@@ -114,16 +121,18 @@ fun AiSummarySettingsRoute(
     onTextSettingSaved: () -> Unit,
 ) {
     val persistedSettings by repository.updates.collectAsStateWithLifecycle(initialValue = repository.snapshot())
-    var dialog by rememberSaveable { mutableStateOf<AiSummarySettingsDialog?>(null) }
+    var dialog by rememberSaveable(stateSaver = AiSummaryDialogSaver) {
+        mutableStateOf<AiSummarySettingsDialog?>(null)
+    }
 
-    // The page outlives its provider dialog. Changing providers cancels the old lookup,
-    // while dismissing the dialog leaves the new provider's model lookup running.
-    LaunchedEffect(modelDefaults, persistedSettings.baseUrl) {
-        modelDefaults.ensureInitialDefault()
-        if (!repository.hasModelSelection()) {
-            AiSummaryProviders
-                .getProviderForBaseUrl(persistedSettings.baseUrl)
-                ?.let { modelDefaults.ensureProviderDefault(it) }
+    // Only the Enable action requests a recommendation. Neither opening the page nor
+    // restoring saved settings starts a network request. Leaving setup cancels the work.
+    var lookup by remember(repository, persistedSettings.mode, persistedSettings.baseUrl) {
+        mutableStateOf(ModelLookup.Idle)
+    }
+    if (lookup == ModelLookup.Loading && persistedSettings.cloudEnabled) {
+        LaunchedEffect(modelDefaults, persistedSettings.baseUrl) {
+            lookup = if (modelDefaults.chooseCloudDefault()) ModelLookup.Idle else ModelLookup.Failed
         }
     }
     LaunchedEffect(
@@ -146,31 +155,11 @@ fun AiSummarySettingsRoute(
         }
     }
 
-    val configurationComplete =
-        persistedSettings.configurationComplete(localConfigurationReady)
-    val configurationResolved = when (persistedSettings.mode) {
-        AiSummaryMode.LOCAL -> localAvailabilityResolved
-        AiSummaryMode.CLOUD -> persistedSettings.credentialsLoaded
-    }
-    // Preserve the explicitly selected state while secure credentials or local capabilities load.
-    // An unresolved dependency must never look like a persisted user choice to turn summaries off.
-    val enabled = if (configurationResolved) {
-        persistedSettings.enabled(localConfigurationReady)
-    } else {
-        persistedSettings.explicitlyEnabled == true
-    }
-    LaunchedEffect(
-        configurationComplete,
-        configurationResolved,
-        enabled,
-        localConfigurationReady,
-        persistedSettings.credentialsLoaded,
-    ) {
-        if (configurationResolved) {
-            repository.disableIfConfigurationIncomplete(
-                localConfigurationReady = localConfigurationReady,
-                configurationResolved = true,
-            )
+    val cloudMode = persistedSettings.mode == AiSummaryMode.CLOUD
+    val enabled = persistedSettings.explicitlyEnabled
+    LaunchedEffect(cloudMode, localAvailabilityResolved, localConfigurationReady, enabled, persistedSettings.credentialsLoaded) {
+        if (!cloudMode && localAvailabilityResolved) {
+            repository.disableIfConfigurationIncomplete(localConfigurationReady)
         }
     }
 
@@ -178,7 +167,8 @@ fun AiSummarySettingsRoute(
         state = AiSummarySettingsUiState(
             cloudAiSupported = repository.cloudAiSupported,
             enabled = enabled,
-            configurationComplete = configurationComplete,
+            canToggle = enabled || cloudMode || (localAvailabilityResolved && localConfigurationReady),
+            modelLookup = lookup,
             localSummarizationSupported = localSummarizationSupported,
             localUnavailableReason = localUnavailableReason,
             mode = persistedSettings.mode,
@@ -195,19 +185,22 @@ fun AiSummarySettingsRoute(
                 selectedLocalModelId ==
                 LocalModelCatalog.MODEL_GEMINI_NANO,
             geminiNanoSummaryMode = persistedSettings.geminiNanoSummaryMode,
-            disabledReason = if (
-                persistedSettings.mode == AiSummaryMode.CLOUD &&
-                persistedSettings.credentialsLoaded && persistedSettings.apiKey.isBlank()
-            ) {
-                "API key not set"
-            } else {
-                null
+            setupHint = when {
+                !cloudMode || !enabled -> null
+                persistedSettings.credentialsLoaded && persistedSettings.apiKey.isBlank() -> "Add your API key to get started"
+                persistedSettings.systemPrompt.isBlank() -> "Set an article summary prompt to get started"
+                else -> null
             },
         ),
         showNavigation = showNavigation,
         contentVersion = persistedSettings.hashCode() + contentVersion,
         onBack = onBack,
-        onEnabledChanged = repository::setEnabled,
+        onEnabledChanged = { checked ->
+            repository.setEnabled(checked)
+            lookup = if (checked && cloudMode && persistedSettings.model.isBlank() &&
+                AiSummaryProviders.getProviderForBaseUrl(persistedSettings.baseUrl) != null
+            ) ModelLookup.Loading else ModelLookup.Idle
+        },
         onModeSelected = { selectedMode ->
             if (selectedMode == AiSummaryMode.LOCAL && !localModeAvailable) {
                 onLocalModeUnavailable()
@@ -244,7 +237,9 @@ fun AiSummarySettingsRoute(
                 onDismiss = dismiss,
                 onSaved = onTextSettingSaved,
             )
-            AiSummarySettingsDialog.Model -> AiModelSelectorRoute(onDismiss = dismiss)
+            AiSummarySettingsDialog.Model -> if (persistedSettings.cloudEnabled) {
+                AiModelSelectorRoute(onDismiss = dismiss)
+            }
             AiSummarySettingsDialog.SystemPrompt, AiSummarySettingsDialog.DiscussionPrompt -> AiSummaryTextDialog(
                 setting = if (activeDialog == AiSummarySettingsDialog.DiscussionPrompt) AiSummaryTextSetting.DISCUSSION_SYSTEM_PROMPT
                     else AiSummaryTextSetting.SYSTEM_PROMPT,

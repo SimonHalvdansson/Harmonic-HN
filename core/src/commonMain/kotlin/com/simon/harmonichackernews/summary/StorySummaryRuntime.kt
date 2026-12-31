@@ -409,7 +409,6 @@ class CloudStorySummaryBackend(
     private val config: suspend () -> CloudSummaryConfig,
 ) : StorySummaryBackend {
     override fun summarize(input: StorySummaryInput): Flow<StorySummaryEvent> = flow {
-        val currentConfig = config()
         val source = if (input.hasArticleText) input.articleText.orEmpty() else {
             try {
                 useCase.extractArticleText(input.articleUrl)
@@ -421,6 +420,8 @@ class CloudStorySummaryBackend(
                 )
             }
         }
+        // Article extraction may be slow. Check cloud opt-in after it finishes.
+        val currentConfig = config()
         // Retain exactly the cloud payload's input, including its configured character limit.
         val prepared = source.trim().take(currentConfig.inputCharacterLimit)
         emit(StorySummaryEvent.SourceInput(prepared))

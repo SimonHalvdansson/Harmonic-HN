@@ -101,7 +101,6 @@ import com.simon.harmonichackernews.ui.comments.LocalCommentStoryCategories
 import com.simon.harmonichackernews.ui.content.ArticleCategoryLabelPresentation
 import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
 import com.simon.harmonichackernews.platform.accountOrNull
-import com.simon.harmonichackernews.summary.AiSummaryAvailabilityPolicy
 import kotlinx.coroutines.delay
 import com.simon.harmonichackernews.ui.comments.LocalPostHeaderArtwork
 import com.simon.harmonichackernews.ui.comments.PostHeaderArtwork
@@ -156,13 +155,10 @@ fun HeaderDisplaySettingsRoute(
         showInvert = false,
         isTablet = false,
         hasAccountDetails = account.accountOrNull != null,
-        canProvideSummary = settings.debug.mockAiAnswers || AiSummaryAvailabilityPolicy.canProvideSummary(
-            explicitlyEnabled = aiSettings.explicitlyEnabled,
-            mode = aiSettings.mode.storedValue,
-            localAvailable = dependencies.localSummaryEngine?.isReady(
+        canProvideSummary = settings.debug.mockAiAnswers || aiSettings.enabled(
+            localConfigurationReady = dependencies.localSummaryEngine?.isReady(
                 aiSettings.geminiNanoSummaryMode == GeminiNanoSummaryMode.THREE_BULLETS,
             ) == true,
-            cloudApiKeyAvailable = aiSettings.apiKey.isNotBlank(),
         ),
     ).let { display ->
         display.copy(showUpButton = !platformStyle.navigationInSideRail &&

@@ -6,7 +6,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,9 +27,6 @@ fun AndroidWelcomeScreen(
 ) {
     val app = LocalHarmonicUiDependencies.current
     val presenter = remember(app) { AppearanceSettingsPresenter(app.settings) }
-    LaunchedEffect(Unit) {
-        app.aiModelDefaults.ensureInitialDefault()
-    }
     val settings = presenter.snapshot
     WelcomeScreen(
         styleChooser = styleChooser,

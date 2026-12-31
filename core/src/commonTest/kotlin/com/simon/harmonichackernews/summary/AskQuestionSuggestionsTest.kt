@@ -176,6 +176,7 @@ class AskQuestionSuggestionsTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(mode)
+        settings.setEnabled(true)
         return AskConversation(
             this,
             object : HackerNewsApi {

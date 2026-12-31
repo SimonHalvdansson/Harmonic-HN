@@ -1232,7 +1232,8 @@ class CommentsPresenterTest {
 
     @Test
     fun extractionFailuresRecoverThroughBrowserOnceWithoutRetryingProviderFailures() = runTest {
-        for (mode in AiSummaryMode.entries) for (recovered in listOf("Article loaded after browser verification.", null,
+        val optedOut = "Article returned after disabling AI"
+        for (mode in AiSummaryMode.entries) for (recovered in listOf("Article loaded after browser verification.", optedOut, null,
             "Vercel Security Checkpoint: We're verifying your browser")) for (isExtraction in listOf(true, false)) {
             val session = CommentsSessionState()
             val presenter = CommentsPresenter(backgroundScope, session,
@@ -1271,10 +1272,11 @@ class CommentsPresenterTest {
                 assertEquals(null, story.aiSummaryText)
                 assertEquals(1, effects.count { it == CommentsFeatureEffect.RequestSummaryPageTextRetry })
                 val generation = assertNotNull(runtime.summaryPageTextRetryGeneration)
+                if (recovered == optedOut) settings.setEnabled(false)
                 runtime.completeSummaryPageTextRetry(generation, recovered)
                 runCurrent()
                 assertFalse(runtime.summaryLoading)
-                if (WebContentPageText.isReady(recovered)) {
+                if (WebContentPageText.isReady(recovered) && recovered != optedOut) {
                     assertEquals(2, inputs.size)
                     assertEquals(recovered, inputs.last().articleText)
                     assertEquals("Recovered summary", story.aiSummaryText)

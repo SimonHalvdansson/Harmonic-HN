@@ -52,7 +52,7 @@ class DiscussionSummaryRuntime(
     fun available(): Boolean {
         if (mock()) return true
         val config = settings.snapshot()
-        if (config.explicitlyEnabled == false) return false
+        if (!config.explicitlyEnabled) return false
         return when (config.mode) {
             AiSummaryMode.LOCAL -> local?.isReady(useGeminiNanoSummarizationLora = false) == true
             AiSummaryMode.CLOUD -> settings.cloudAiSupported && config.baseUrl.isNotBlank() &&
@@ -115,6 +115,7 @@ class DiscussionSummaryRuntime(
                         val events = when {
                             mockRequest -> MockAiResponses.discussionSummary()
                             cloud != null -> flow {
+                                if (!settings.snapshot().cloudEnabled) throw DiscussionFailure("Cloud AI is turned off.")
                                 summaries.summarizeText(cloud.copy(systemPrompt = config.discussionSystemPrompt, inputCharacterLimit = limit), input.text).collect {
                                     when (it) {
                                         is CloudSummaryEvent.Progress -> emit(StorySummaryEvent.Progress(it.summary))

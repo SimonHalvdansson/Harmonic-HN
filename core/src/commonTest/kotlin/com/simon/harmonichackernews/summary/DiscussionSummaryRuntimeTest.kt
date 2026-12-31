@@ -43,6 +43,7 @@ class DiscussionSummaryRuntimeTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.LOCAL)
+        settings.setEnabled(true)
         settings.setText(AiSummaryTextSetting.DISCUSSION_SYSTEM_PROMPT, "Explain the main disagreement.")
         val requests = mutableListOf<SummaryRequest>()
         val engine = object : LocalSummaryEngine {
@@ -112,6 +113,7 @@ class DiscussionSummaryRuntimeTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.CLOUD)
+        settings.setEnabled(true)
         settings.setModel("small-model")
         settings.setText(AiSummaryTextSetting.API_KEY, "test-key")
         val lengths = mutableListOf<Int>()
@@ -138,6 +140,7 @@ class DiscussionSummaryRuntimeTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.LOCAL)
+        settings.setEnabled(true)
         var cancelled = false
         val engine = object : LocalSummaryEngine {
             override suspend fun isAvailable() = true
@@ -162,10 +165,37 @@ class DiscussionSummaryRuntimeTest {
         assertEquals("", runtime.state.value.text)
     }
 
+    @Test fun cloudDiscussionRequiresOptInForTheFirstAttemptAndRetries() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
+        settings.setModel("example")
+        settings.setText(AiSummaryTextSetting.API_KEY, "test-key")
+        var attempts = 0
+        val cloud = SummaryUseCase(object : CloudSummaryRepository {
+            override suspend fun fetchModelIds(baseUrl: String, apiKey: String): List<String> = error("Not used")
+            override suspend fun extractMainContent(url: String): String = error("Not used")
+            override fun summarize(config: CloudSummaryConfig, text: String?) = flow<CloudSummaryEvent> {
+                attempts++
+                settings.setEnabled(false)
+                error("Context limit")
+            }
+        })
+        val runtime = DiscussionSummaryRuntime(this, settings, cloud, null, { false }, dispatcher)
+        runtime.open(1, "Post", null, source, false)
+        advanceUntilIdle()
+        assertEquals(0, attempts)
+        settings.setEnabled(true)
+        runtime.open(1, "Post", null, source, false)
+        advanceUntilIdle()
+        assertEquals(1, attempts)
+        assertEquals("Cloud AI is turned off.", runtime.state.value.error)
+    }
+
     @Test fun ninetyOneLongCommentsRecoverWhenCloudNeverStartsStreaming() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.CLOUD)
+        settings.setEnabled(true)
         settings.setBaseUrl("https://example.com/v1")
         settings.setModel("slow-model")
         assertTrue(settings.setText(AiSummaryTextSetting.API_KEY, "test-key"))
@@ -197,6 +227,7 @@ class DiscussionSummaryRuntimeTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.CLOUD)
+        settings.setEnabled(true)
         settings.setBaseUrl("https://example.com/v1")
         settings.setModel("unresponsive-model")
         assertTrue(settings.setText(AiSummaryTextSetting.API_KEY, "test-key"))
@@ -226,6 +257,7 @@ class DiscussionSummaryRuntimeTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.CLOUD)
+        settings.setEnabled(true)
         settings.setBaseUrl("https://example.com/v1")
         settings.setModel("configured-model")
         assertTrue(settings.setText(AiSummaryTextSetting.API_KEY, "test-key"))

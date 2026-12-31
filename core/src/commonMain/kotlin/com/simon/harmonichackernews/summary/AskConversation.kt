@@ -74,8 +74,11 @@ class AskConversation(
         suggestionJob = scope.launch {
             try {
                 val mock = mockAnswers()
-                if (!mock && (settings.awaitSnapshot().mode != AiSummaryMode.LOCAL ||
-                        !builtInModelSelected() || localEngine == null)) return@launch
+                if (!mock) {
+                    val config = settings.awaitSnapshot()
+                    if (!config.explicitlyEnabled || config.mode != AiSummaryMode.LOCAL ||
+                        !builtInModelSelected() || localEngine == null) return@launch
+                }
                 mutableState.update { it.copy(loadingSuggestions = true) }
                 val questions = withTimeoutOrNull(30_000) {
                     if (mock) {
@@ -171,7 +174,8 @@ class AskConversation(
                                 "The discussion has changed. Summarize it again to ask a follow-up."
                             }
                         }
-                        check(settings.snapshot().explicitlyEnabled != false) { "AI features are turned off." }
+                        val current = settings.snapshot()
+                        check(current.explicitlyEnabled && current.mode == config.mode) { "AI features are turned off." }
                         if (config.mode == AiSummaryMode.LOCAL) {
                             val engine = localEngine ?: error("No local AI model is available. Configure AI in Settings.")
                             engine.summarizeEvents(SummaryRequest(

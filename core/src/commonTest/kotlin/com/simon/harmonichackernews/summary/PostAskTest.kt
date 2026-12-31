@@ -41,6 +41,7 @@ class PostAskTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.LOCAL)
+        settings.setEnabled(true)
         val requests = mutableListOf<SummaryRequest>()
         val engine = object : LocalSummaryEngine {
             override suspend fun isAvailable() = true
@@ -72,6 +73,7 @@ class PostAskTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.LOCAL)
+        settings.setEnabled(true)
         val requests = mutableListOf<SummaryRequest>()
         val engine = object : LocalSummaryEngine {
             override suspend fun isAvailable() = true
@@ -105,6 +107,30 @@ class PostAskTest {
         assertTrue(conversation.state.value.turns.last().complete)
         assertFalse(conversation.state.value.turns.last().truncated)
         assertTrue(requests.all { it.enableThinking })
+    }
+
+    @Test
+    fun optingOutDuringExtractionPreventsArticleSubmission() = runTest {
+        val settings = AiSummarySettingsRepository(
+            TestKeyValueStore(), TestCredentialStore(), emptyFlow(), StandardTestDispatcher(testScheduler),
+        )
+        settings.setEnabled(true)
+        settings.setText(AiSummaryTextSetting.API_KEY, "test-key")
+        settings.setModel("example")
+        val provider = Repository()
+        val useCase = SummaryUseCase(object : CloudSummaryRepository by provider {
+            override suspend fun extractMainContent(url: String): String {
+                settings.setEnabled(false)
+                return provider.extractMainContent(url)
+            }
+        })
+        val backend = CloudStorySummaryBackend(useCase, settings::cloudConfig)
+        val runtime = StorySummaryRuntime(this, backend, backend)
+        runtime.start(StorySummaryMode.CLOUD, StorySummaryInput("https://example.com", null))
+        advanceUntilIdle()
+        assertEquals(1, provider.extractions)
+        assertTrue(provider.requests.isEmpty())
+        assertIs<StorySummaryStatus.Failure>(runtime.state.value.status)
     }
 
     @Test
@@ -148,6 +174,7 @@ class PostAskTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
             settings.setMode(mode)
+            settings.setEnabled(true)
             settings.setStreamResponses(false)
             val repo = Repository()
             val localRequests = mutableListOf<SummaryRequest>()
@@ -203,6 +230,7 @@ class PostAskTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
             settings.setMode(mode)
+            settings.setEnabled(true)
             val repo = Repository(rejectArticle = true)
             val requests = mutableListOf<SummaryRequest>()
             val engine = object : LocalSummaryEngine {
@@ -245,6 +273,7 @@ class PostAskTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.CLOUD)
+        settings.setEnabled(true)
         val repo = Repository()
         val source = AskSource.Post(
             StoryListItemSnapshot(StorySnapshot(42), StoryPresentationSnapshot()), "Summary", "x".repeat(12_000),
@@ -267,6 +296,7 @@ class PostAskTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.LOCAL)
+        settings.setEnabled(true)
         val requests = mutableListOf<SummaryRequest>()
         val engine = object : LocalSummaryEngine {
             override suspend fun isAvailable() = true
@@ -302,6 +332,7 @@ class PostAskTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.LOCAL)
+        settings.setEnabled(true)
         val requests = mutableListOf<JsonObject>()
         val engine = object : LocalSummaryEngine {
             override suspend fun isAvailable() = true
@@ -339,6 +370,7 @@ class PostAskTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.LOCAL)
+        settings.setEnabled(true)
         var calls = 0
         val engine = object : LocalSummaryEngine {
             override suspend fun isAvailable() = true
@@ -373,6 +405,7 @@ class PostAskTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val settings = AiSummarySettingsRepository(TestKeyValueStore(), TestCredentialStore(), emptyFlow(), dispatcher)
         settings.setMode(AiSummaryMode.LOCAL)
+        settings.setEnabled(true)
         var calls = 0
         val engine = object : LocalSummaryEngine {
             override suspend fun isAvailable() = true

@@ -98,7 +98,6 @@ class HarmonicApplication : Application(), Configuration.Provider, SingletonImag
         appComposition.articleCategories.start()
         preloadScope.launch {
             appComposition.aiSummarySettings.awaitSnapshot()
-            appComposition.aiModelDefaults.ensureInitialDefault()
         }
         appComposition.localModels?.takeIf { it.isIncluded }?.let { models ->
             // Initialize delivery and resume transfers after the feed draws, independently of Gemini Nano.

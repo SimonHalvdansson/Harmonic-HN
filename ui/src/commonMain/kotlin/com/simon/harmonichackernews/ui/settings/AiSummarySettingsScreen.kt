@@ -2,6 +2,8 @@ package com.simon.harmonichackernews.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import com.simon.harmonichackernews.ui.common.HarmonicLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.dp
@@ -17,9 +19,12 @@ import com.simon.harmonichackernews.settings.GeminiNanoSummaryMode
 
 enum class AiSummarySettingsDialog { BaseUrl, ApiKey, Model, SystemPrompt, DiscussionPrompt }
 
+enum class ModelLookup { Idle, Loading, Failed }
+
 data class AiSummarySettingsUiState(
     val enabled: Boolean,
-    val configurationComplete: Boolean,
+    val canToggle: Boolean,
+    val modelLookup: ModelLookup,
     val localSummarizationSupported: Boolean,
     val mode: AiSummaryMode,
     val baseUrl: String,
@@ -33,7 +38,7 @@ data class AiSummarySettingsUiState(
     val showAdditionalInfo: Boolean,
     val geminiNanoSelected: Boolean,
     val geminiNanoSummaryMode: GeminiNanoSummaryMode,
-    val disabledReason: String? = null,
+    val setupHint: String? = null,
     val localUnavailableReason: String? = null,
     val cloudAiSupported: Boolean = true,
 )
@@ -65,12 +70,16 @@ fun AiSummarySettingsScreen(
             SettingsMainToggle(
                 title = "Enable AI features",
                 checked = state.enabled,
-                enabled = state.configurationComplete,
+                enabled = state.canToggle,
                 onCheckedChange = onEnabledChanged,
-                summary = state.disabledReason.takeIf { !state.configurationComplete },
+                summary = state.setupHint,
             )
             Text(
-                text = "Summarize articles or discussions, or use Ask about an article or comment.",
+                text = if (state.mode == AiSummaryMode.CLOUD) {
+                    "Summarize articles and discussions or ask questions. Cloud AI uses OpenRouter for model names and prices."
+                } else {
+                    "Summarize articles or discussions, or use Ask about an article or comment."
+                },
                 modifier = Modifier.padding(horizontal = 24.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontFamily = AppUiFontFamily,
@@ -238,11 +247,25 @@ private fun CloudAiModelSettingsContent(
             onClick = { onDialogRequested(AiSummarySettingsDialog.ApiKey) },
         )
         SettingsDivider()
+        val cloudEnabled = state.enabled && state.mode == AiSummaryMode.CLOUD
+        val loading = cloudEnabled && state.modelLookup == ModelLookup.Loading
+        val failed = cloudEnabled && state.modelLookup == ModelLookup.Failed && state.model.isBlank()
         SettingRow(
             title = "Model",
-            summary = state.model.ifBlank { "Finding a recommended model…" },
+            summary = when {
+                state.model.isNotBlank() -> state.model
+                !cloudEnabled -> "Enable cloud AI to load models"
+                loading -> "Loading models from OpenRouter…"
+                failed -> "Couldn’t load models. Tap to retry or enter a model ID."
+                else -> "Choose a model or enter a model ID"
+            },
             icon = Res.drawable.ic_hard_drive,
-            onClick = { onDialogRequested(AiSummarySettingsDialog.Model) },
+            enabled = cloudEnabled,
+            summaryColor = if (failed) MaterialTheme.colorScheme.error else null,
+            trailing = if (loading) {
+                { HarmonicLoadingIndicator(Modifier.size(28.dp)) }
+            } else null,
+            onClick = if (loading) null else { { onDialogRequested(AiSummarySettingsDialog.Model) } },
         )
     }
 }

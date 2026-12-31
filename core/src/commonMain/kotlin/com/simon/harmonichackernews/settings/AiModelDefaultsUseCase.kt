@@ -4,9 +4,12 @@ import com.simon.harmonichackernews.network.AiModelCatalogRepository
 import com.simon.harmonichackernews.network.AiModelCatalogSelection
 import com.simon.harmonichackernews.network.AiModelCatalogSort
 import com.simon.harmonichackernews.network.AiSummaryProviders
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlin.time.Clock
 
-/** Shared model-selection policy used by every UI host. */
+/** Select a recommendation only in response to the user's cloud setup action. */
 class AiModelDefaultsUseCase(
     private val settings: AiSummarySettingsRepository,
     private val catalog: AiModelCatalogRepository,
@@ -14,43 +17,32 @@ class AiModelDefaultsUseCase(
         Clock.System.now().toEpochMilliseconds() / 1_000L
     },
 ) {
-    suspend fun ensureInitialDefault(): Boolean = runCatching {
-        if (!settings.cloudAiSupported) return false
-        if (settings.hasModelSelection()) return false
-        if (AiSummaryProviders.getProviderForBaseUrl(settings.snapshot().baseUrl)?.id !=
-            AiSummaryProviders.PROVIDER_OPENROUTER
-        ) return false
-        val models = catalog.fetchModels(
-            AiSummaryProviders.OPENAI,
-            AiModelCatalogSort.PRICE_LOW_TO_HIGH,
-        )
-        val latest = settings.snapshot()
-        val provider = AiSummaryProviders.getProviderForBaseUrl(latest.baseUrl)
-        if (settings.hasModelSelection() || provider?.id != AiSummaryProviders.PROVIDER_OPENROUTER) {
+    suspend fun chooseCloudDefault(): Boolean {
+        val initial = settings.snapshot()
+        if (!initial.cloudEnabled || initial.model.isNotBlank()) return false
+        val provider = AiSummaryProviders.getProviderForBaseUrl(initial.baseUrl) ?: return false
+        // Share the first page with the picker. Opening the picker after setup reuses this cache.
+        val models = try {
+            catalog.fetchModels(provider, AiModelCatalogSort.POPULAR)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
             return false
         }
-        val cutoff = nowEpochSeconds() - TWELVE_MONTHS_SECONDS
-        val selected = AiModelCatalogSelection.cheapestModel(models, cutoff)
-            ?: AiModelCatalogSelection.cheapestModel(models, Long.MIN_VALUE)
-            ?: return false
-        settings.setBaseUrl(AiSummaryProviders.defaultBaseUrl)
-        settings.setModel(selected.openRouterId)
-        true
-    }.getOrDefault(false)
+        val selected = if (provider == AiSummaryProviders.defaultProvider) {
+            val openAi = models.filter { it.openRouterId.startsWith("openai/") }
+            AiModelCatalogSelection.cheapestModel(openAi, nowEpochSeconds() - TWELVE_MONTHS_SECONDS)
+                ?: AiModelCatalogSelection.cheapestModel(openAi, Long.MIN_VALUE)
+        } else {
+            AiModelCatalogSelection.cheapestModel(models, Long.MIN_VALUE)
+        } ?: return false
 
-    suspend fun ensureProviderDefault(provider: AiSummaryProviders.Provider): Boolean =
-        runCatching {
-            if (!settings.cloudAiSupported) return false
-            val models = catalog.fetchModels(provider, AiModelCatalogSort.PRICE_LOW_TO_HIGH)
-            val currentProvider = AiSummaryProviders.getProviderForBaseUrl(
-                settings.snapshot().baseUrl,
-            )
-            if (settings.hasModelSelection() || currentProvider?.id != provider.id) return false
-            val selected = AiModelCatalogSelection.cheapestModel(models, Long.MIN_VALUE)
-                ?: return false
-            settings.setModel(selected.requestId)
-            true
-        }.getOrDefault(false)
+        currentCoroutineContext().ensureActive()
+        val current = settings.snapshot()
+        if (!current.cloudEnabled || current.model.isNotBlank() || current.baseUrl != initial.baseUrl) return false
+        settings.setModel(selected.requestId)
+        return true
+    }
 
     private companion object {
         const val TWELVE_MONTHS_SECONDS = 365L * 24L * 60L * 60L

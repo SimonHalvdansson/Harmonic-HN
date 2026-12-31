@@ -55,7 +55,7 @@ enum class AiSummaryMode(val storedValue: String) {
 enum class AiSummaryTextSetting { API_KEY, SYSTEM_PROMPT, DISCUSSION_SYSTEM_PROMPT }
 
 data class AiSummarySettingsSnapshot(
-    val explicitlyEnabled: Boolean?,
+    val explicitlyEnabled: Boolean,
     val mode: AiSummaryMode,
     val baseUrl: String,
     val apiKey: String,
@@ -78,10 +78,10 @@ data class AiSummarySettingsSnapshot(
     fun configurationComplete(localConfigurationReady: Boolean): Boolean =
         if (mode == AiSummaryMode.LOCAL) localConfigurationReady else cloudConfigurationComplete
 
-    fun enabled(localConfigurationReady: Boolean): Boolean {
-        val complete = configurationComplete(localConfigurationReady)
-        return complete && (explicitlyEnabled ?: complete)
-    }
+    val cloudEnabled: Boolean get() = explicitlyEnabled && mode == AiSummaryMode.CLOUD
+
+    fun enabled(localConfigurationReady: Boolean): Boolean =
+        explicitlyEnabled && configurationComplete(localConfigurationReady)
 
     val apiKeyPreview: String
         get() = if (apiKey.isBlank()) "Not set" else apiKey.take(8) + "…"
@@ -117,11 +117,7 @@ class AiSummarySettingsRepository(
         .distinctUntilChanged()
 
     fun snapshot(): AiSummarySettingsSnapshot = AiSummarySettingsSnapshot(
-        explicitlyEnabled = if (store.contains(AiSummaryPreferenceKeys.ENABLED)) {
-            store.getBoolean(AiSummaryPreferenceKeys.ENABLED, false)
-        } else {
-            null
-        },
+        explicitlyEnabled = store.getBoolean(AiSummaryPreferenceKeys.ENABLED, false),
         mode = mode,
         baseUrl = store.getString(
             AiSummaryPreferenceKeys.BASE_URL,
@@ -169,17 +165,24 @@ class AiSummarySettingsRepository(
     }
 
     fun setEnabled(value: Boolean) {
+        // Pin the selected mode before granting permission, even if local discovery is still running.
+        if (value && !store.contains(AiSummaryPreferenceKeys.MODE)) setMode(mode)
         store.putBoolean(AiSummaryPreferenceKeys.ENABLED, value)
     }
 
     fun setMode(value: AiSummaryMode) {
         if (value == AiSummaryMode.CLOUD && !cloudAiSupported) return
+        // An opt-in applies only to the selected mode. In particular, a fallback when a
+        // local model disappears must never silently send content to a cloud service.
+        if (mode != value && store.getBoolean(AiSummaryPreferenceKeys.ENABLED, false)) setEnabled(false)
         store.putString(AiSummaryPreferenceKeys.MODE, value.storedValue)
     }
 
     /** Select a usable built-in local provider without replacing a saved mode or enable choice. */
     fun preferLocalModeByDefault(localAvailable: Boolean) {
-        if (localAvailable && !store.contains(AiSummaryPreferenceKeys.MODE)) {
+        if (localAvailable && !store.contains(AiSummaryPreferenceKeys.MODE) &&
+            !store.getBoolean(AiSummaryPreferenceKeys.ENABLED, false)
+        ) {
             setMode(AiSummaryMode.LOCAL)
         }
     }
@@ -213,10 +216,10 @@ class AiSummarySettingsRepository(
         localConfigurationReady: Boolean,
         configurationResolved: Boolean = true,
     ): Boolean {
-        if (!configurationResolved) return false
+        if (!configurationResolved || mode == AiSummaryMode.CLOUD) return false
         val current = snapshot()
         if (!current.credentialsLoaded) return false
-        if (current.explicitlyEnabled != true || current.configurationComplete(localConfigurationReady)) {
+        if (!current.explicitlyEnabled || current.configurationComplete(localConfigurationReady)) {
             return false
         }
         setEnabled(false)
@@ -282,8 +285,6 @@ class AiSummarySettingsRepository(
         store.putString(AiSummaryPreferenceKeys.MODEL, value)
     }
 
-    fun hasModelSelection(): Boolean = store.contains(AiSummaryPreferenceKeys.MODEL)
-
     suspend fun clearApiKey(): Boolean = withContext(credentialDispatcher) {
         credentialMutex.withLock {
             credentials.remove(CredentialIds.AI_SUMMARY_API_KEY).also { removed ->
@@ -295,6 +296,7 @@ class AiSummarySettingsRepository(
     suspend fun cloudConfig(): CloudSummaryConfig {
         check(cloudAiSupported) { "Cloud AI is unavailable on this platform" }
         val current = awaitSnapshot()
+        check(current.cloudEnabled) { "Cloud AI is turned off." }
         return CloudSummaryConfig(
             baseUrl = current.baseUrl,
             apiKey = current.apiKey,

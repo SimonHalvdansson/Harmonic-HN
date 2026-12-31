@@ -328,14 +328,7 @@ class CommentsFeatureRuntime(
         thread.setHideFlaggedComments(settings.comments.hideFlaggedComments)
         thread.setAccountUser(accountUser)
         val aiSnapshot = summarySettings?.snapshot()
-        val canProvideSummary = settings.debug.mockAiAnswers || (aiSnapshot?.let { snapshot ->
-            AiSummaryAvailabilityPolicy.canProvideSummary(
-                explicitlyEnabled = snapshot.explicitlyEnabled,
-                mode = snapshot.mode.storedValue,
-                localAvailable = localSummaryAvailable(),
-                cloudApiKeyAvailable = snapshot.apiKey.isNotBlank(),
-            )
-        } ?: false)
+        val canProvideSummary = settings.debug.mockAiAnswers || aiSnapshot?.enabled(localSummaryAvailable()) == true
         val previous = mutableSettingsState.value
         val display = CommentDisplaySettings.from(
             preferences = settings.comments,
@@ -692,12 +685,7 @@ class CommentsFeatureRuntime(
             startSummary(null)
             return
         }
-        if (!AiSummaryAvailabilityPolicy.isEnabled(
-                explicitlyEnabled = snapshot.explicitlyEnabled,
-                localAvailable = localSummaryAvailable(),
-                cloudApiKeyAvailable = snapshot.apiKey.isNotBlank(),
-            )
-        ) return
+        if (!snapshot.enabled(localSummaryAvailable())) return
         summaryPageTextRetryAttempted = false
         summaryPageTextRetryPending = false
         if (summaryRuntime?.restoreRecent(currentStory.url.orEmpty()) == true) return
@@ -705,15 +693,18 @@ class CommentsFeatureRuntime(
     }
 
     fun startSummary(articleText: String?) {
-        if (summaryPageTextRetryPending && articleText.isNullOrBlank()) {
+        val snapshot = summarySettings?.snapshot() ?: return
+        val enabled = userSettings?.debug?.mockAiAnswers == true || snapshot.explicitlyEnabled
+        if (summaryPageTextRetryPending && (articleText.isNullOrBlank() || !enabled)) {
             // A failed browser recovery must expose the original useful failure, rather than
             // repeating the same HTTP extraction or submitting empty input to an AI provider.
             summaryPageTextRetryPending = false
             summaryRuntime?.state?.value?.let(::applySummaryState)
             return
         }
+        if (!enabled) return
         val currentStory = story ?: return
-        val mode = when (summarySettings?.snapshot()?.mode ?: return) {
+        val mode = when (snapshot.mode) {
             AiSummaryMode.LOCAL -> StorySummaryMode.LOCAL
             AiSummaryMode.CLOUD -> StorySummaryMode.CLOUD
         }
@@ -1058,12 +1049,7 @@ class CommentsFeatureRuntime(
     private fun requestAutomaticSummaryIfEligible() {
         val currentStory = story ?: return
         val snapshot = summarySettings?.snapshot() ?: return
-        val canProvideSummary = userSettings?.debug?.mockAiAnswers == true || AiSummaryAvailabilityPolicy.canProvideSummary(
-            explicitlyEnabled = snapshot.explicitlyEnabled,
-            mode = snapshot.mode.storedValue,
-            localAvailable = localSummaryAvailable(),
-            cloudApiKeyAvailable = snapshot.apiKey.isNotBlank(),
-        )
+        val canProvideSummary = userSettings?.debug?.mockAiAnswers == true || snapshot.enabled(localSummaryAvailable())
         if (canProvideSummary && currentStory.isLink && !currentStory.summaryGeneratedSuccessfully &&
             !summaryLoading && summaryRuntime?.restoreRecent(currentStory.url.orEmpty()) == true
         ) return
