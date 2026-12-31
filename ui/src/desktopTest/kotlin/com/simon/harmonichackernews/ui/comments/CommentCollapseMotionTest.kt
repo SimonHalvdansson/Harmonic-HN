@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.comments
 
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 private const val READING_TOP = 40
 
@@ -44,6 +46,23 @@ class CommentCollapseMotionTest {
     private val withReply = listOf(Row(1, 0), Row(2, 1, words = 900), Row(3, 2), Row(4, 0, 300))
     private val withoutReply = listOf(Row(1, 0, words = 900), Row(4, 0, 300))
     private val lastComment = listOf(Row(1, 0, 300), Row(2, 0, words = 900))
+
+    @Test
+    fun shortDragDuringClippedCollapseKeepsNextCommentVisible() = SwingUtilities.invokeAndWait {
+        val rows = listOf(Row(1, 0, words = 900)) + (2..30).map { Row(it, 0) }
+        Thread(rows).use { thread ->
+            thread.scrollNearBottomOf(1)
+            thread.collapse(1)
+            thread.frames(5)
+            val dragPx = 12
+            thread.drag(dragPx)
+            thread.frames(40)
+
+            // Only the drag should shift the next comment from its normal landing position.
+            assertEquals(READING_TOP - dragPx, thread.top(1))
+            assertEquals(READING_TOP - dragPx + thread.height(1), thread.top(2))
+        }
+    }
 
     @Test
     fun clippedCollapseMovesHeaderAndNextCommentTogether() = SwingUtilities.invokeAndWait {
@@ -286,6 +305,13 @@ class CommentCollapseMotionTest {
             frames(3)
             list.dispatchRawDelta((height(id) - 300).toFloat())
             frames(3)
+        }
+
+        fun drag(distancePx: Int) = runBlocking {
+            list.scroll(MutatePriority.UserInput) {
+                scrollBy(distancePx.toFloat())
+                frames(2)
+            }
         }
 
         fun collapse(id: Int) { collapsed = collapsed + id }

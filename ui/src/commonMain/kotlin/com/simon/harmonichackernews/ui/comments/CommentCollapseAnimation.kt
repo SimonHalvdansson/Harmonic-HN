@@ -282,11 +282,21 @@ internal fun rememberAnimatedCommentRows(
         }
         if (body != null) {
             // A header already on screen stays where it is.
-            var drive = body.collapsing && body.startOffset < readingTopPx
+            val drive = body.collapsing && body.startOffset < readingTopPx
+            var previousOffset = body.startOffset
+            var interrupted = false
             body.animate {
-                // A drag or fling takes over the position; the body keeps shrinking.
-                if (listState.isScrollInProgress) drive = false
-                if (drive) listState.requestScrollToItem(body.listIndex, -body.offset(readingTopPx))
+                if (!drive) return@animate
+                val offset = body.offset(readingTopPx)
+                // Once a gesture starts, compensate only for the shrinking body.
+                // An absolute request would cancel the drag and discard its distance.
+                if (listState.isScrollInProgress) interrupted = true
+                if (!interrupted) {
+                    listState.requestScrollToItem(body.listIndex, -offset)
+                } else if (listState.layoutInfo.visibleItemsInfo.any { it.key == body.id }) {
+                    listState.dispatchRawDelta((previousOffset - offset).toFloat())
+                }
+                previousOffset = offset
             }
             // Let the hidden body leave composition before its height is no longer held at zero.
             repeat(2) { withFrameNanos {} }
