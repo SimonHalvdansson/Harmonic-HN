@@ -302,17 +302,6 @@ fun AccountSettingsScreen(
                 }
             }
         }
-        item(key = "account-moderation") {
-            SettingsCategory("Moderation") {
-                SwitchSettingRow(
-                    "Flag and vouch",
-                    summary = "Show actions on posts and comments when signed in. Flags can’t be undone.",
-                    icon = Res.drawable.ic_flag,
-                    checked = flagAndVouchEnabled,
-                    onCheckedChange = onFlagAndVouchChanged,
-                )
-            }
-        }
         if (username != null) {
             item(key = "account-status") {
                 val message = accountMessage ?: state.message.takeIf { it.isNotBlank() }
@@ -452,6 +441,17 @@ fun AccountSettingsScreen(
                 Text("The frequency is a minimum interval. Your device decides when automatic checks run and may delay them to save battery. Activity covers replies to comments and submissions from the last 14 days; the latest 100 replies are kept on this device.",
                     Modifier.padding(horizontal = 24.dp, vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontFamily = AppUiFontFamily, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+        }
+        item(key = "account-moderation") {
+            SettingsCategory("Moderation") {
+                SwitchSettingRow(
+                    "Flag and vouch",
+                    summary = "Show actions on posts and comments when signed in. Flags can’t be undone.",
+                    icon = Res.drawable.ic_flag,
+                    checked = flagAndVouchEnabled,
+                    onCheckedChange = onFlagAndVouchChanged,
+                )
             }
         }
     }
