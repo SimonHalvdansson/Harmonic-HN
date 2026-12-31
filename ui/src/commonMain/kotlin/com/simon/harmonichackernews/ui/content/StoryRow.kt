@@ -945,7 +945,8 @@ private fun StoryMainContent(
                         modifier = Modifier.animateStoryRowPlacement(placementAnimation)
                             .animateStoryRowTextSize(placementAnimation, titleSize),
                         badge = model.titleBadge,
-                        color = if (model.isDead) MaterialTheme.colorScheme.error else foreground,
+                        isDead = model.isDead,
+                        color = foreground,
                         fontFamily = typography.family,
                         fontWeight = FontWeight.Bold,
                         fontSize = titleSize.sp,

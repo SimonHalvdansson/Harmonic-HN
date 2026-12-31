@@ -660,11 +660,6 @@ fun CommentRow(
                                     quoteHighlightStyle = style.quoteHighlightStyle,
                                     quotePadding = style.quotePadding,
                                     html = block.bodyHtml.orEmpty(),
-                                    baseColor = if (comment.text?.trim() == "[dead]") {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
                                     modifier = if (hasInterleavedReferences && index > 0) {
                                         Modifier.padding(top = referenceBlockTopPadding(contentBlocks, index))
                                     } else {
@@ -765,7 +760,6 @@ internal fun CommentBodyText(
     modifier: Modifier = Modifier,
     searchTerm: String,
     markedColor: Color,
-    baseColor: Color = MaterialTheme.colorScheme.onSurface,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
     fontSize: Float,
     animateSearchMatches: Boolean,
@@ -806,7 +800,7 @@ internal fun CommentBodyText(
         animatedSearchMatches(
             body = body,
             searchTerm = searchTerm,
-            baseColor = baseColor,
+            baseColor = colors.onSurface,
             markedColor = markedColor,
         )
     } else {
@@ -908,7 +902,7 @@ internal fun CommentBodyText(
                         quoteLayout?.update(result)
                     }
                 } else { _ -> },
-                color = baseColor,
+                color = colors.onSurface,
                 fontFamily = fontFamily,
                 fontSize = fontSize.sp,
                 style = animatedCommentTextStyle,

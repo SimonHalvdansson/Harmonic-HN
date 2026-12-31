@@ -1,5 +1,8 @@
 package com.simon.harmonichackernews.ui.content
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import com.simon.harmonichackernews.data.Story
 import com.simon.harmonichackernews.data.ItemTimeFormatter
 import com.simon.harmonichackernews.data.presentationSnapshot
@@ -186,7 +189,7 @@ class StoryRowModelFactoryTest {
         val model = createBoth(dead)
 
         assertTrue(model.isDead)
-        assertEquals("Killed post [dead]", model.title)
+        assertEquals("Killed post", model.title)
 
         val live = Story("Live post", 8, loaded = true, isRead = false)
         val liveModel = createBoth(live)
@@ -198,7 +201,28 @@ class StoryRowModelFactoryTest {
             isDead = true
             pdfTitle = "Killed PDF"
         }
-        assertEquals("Killed PDF [dead]", createBoth(deadPdf).title)
+        val pdf = createBoth(deadPdf)
+        assertEquals("Killed PDF", pdf.title)
+        assertEquals(StoryTitleBadge.PDF, pdf.titleBadge)
+        assertTrue(pdf.isDead)
+        assertTrue(annotatedStoryTitle(pdf.title, pdf.titleBadge, Color.Gray).text.startsWith("Killed PDF [dead] "))
+    }
+
+    @Test
+    fun onlyTheDeadMarkerGetsSecondaryStylingAndItAppearsOnce() {
+        for (input in listOf("A post", "A post [dead]", "[dead]")) {
+            val title = annotatedStoryTitle(input, null, Color.Gray)
+            assertEquals(if (input == "[dead]") input else "A post [dead]", title.text)
+            val span = title.spanStyles.single()
+            assertEquals(title.text.indexOf("[dead]"), span.start)
+            assertEquals(title.length, span.end)
+            assertEquals(Color.Gray, span.item.color)
+            assertEquals(FontWeight.Medium, span.item.fontWeight)
+            assertEquals(0.87.em, span.item.fontSize)
+        }
+        val live = annotatedStoryTitle("A post [dead]", null, null)
+        assertEquals("A post [dead]", live.text)
+        assertTrue(live.spanStyles.isEmpty())
     }
 
     private fun createBoth(

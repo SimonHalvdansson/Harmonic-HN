@@ -326,6 +326,7 @@ internal fun CommentsPeekHeader(
                         StoryTitleText(
                             text = title.text,
                             badge = title.badge,
+                            isDead = story.isDead,
                             color = colors.onSurface,
                             fontFamily = typography.family,
                             fontWeight = FontWeight.Bold,
