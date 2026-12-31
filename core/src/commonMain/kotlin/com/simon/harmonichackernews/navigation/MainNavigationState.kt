@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews.navigation
 
 import com.simon.harmonichackernews.network.HackerNewsCaptchaChallenge
+import com.simon.harmonichackernews.presentation.SubmissionFilter
 import kotlinx.serialization.Serializable
 
 data class MainStoryRequest(
@@ -26,6 +27,7 @@ data class MainEditorRequest(
 data class MainSubmissionsRequest(
     val serial: Int,
     val userName: String,
+    val initialFilter: SubmissionFilter = SubmissionFilter.BOTH,
 )
 
 /** Portable CAPTCHA dialog state. Platform callbacks deliberately stay in the host shell. */
@@ -99,6 +101,7 @@ data class MainNavigationEntryRestoration(
     val submissionsUserName: String? = null,
     val editorDestination: EditorDestination? = null,
     val welcomeStyleChooser: Boolean = false,
+    val submissionsFilter: SubmissionFilter = SubmissionFilter.BOTH,
 )
 
 @Serializable
@@ -297,8 +300,9 @@ class MainNavigationState(restored: MainNavigationRestoration = MainNavigationRe
 
     fun closeEditor() { pop(MainDestination.EDITOR) }
 
-    fun openSubmissions(userName: String) {
-        MainSubmissionsRequest(++submissionsRequestSerial, userName).also { request ->
+    fun openSubmissions(userName: String, initialFilter: SubmissionFilter = SubmissionFilter.BOTH) {
+        dismissUserDialog()
+        MainSubmissionsRequest(++submissionsRequestSerial, userName, initialFilter).also { request ->
             lastSubmissionsRequest = request
             replaceTopOrPush(MainNavigationEntry.Submissions(request))
         }
@@ -351,6 +355,7 @@ class MainNavigationState(restored: MainNavigationRestoration = MainNavigationRe
                 destination = MainDestination.SUBMISSIONS,
                 serial = entry.request.serial,
                 submissionsUserName = entry.request.userName,
+                submissionsFilter = entry.request.initialFilter,
             )
             is MainNavigationEntry.Editor -> MainNavigationEntryRestoration(
                 destination = MainDestination.EDITOR,
@@ -393,7 +398,7 @@ class MainNavigationState(restored: MainNavigationRestoration = MainNavigationRe
             ?.let { userName ->
                 val serial = restored.serial.coerceAtLeast(1)
                 submissionsRequestSerial = maxOf(submissionsRequestSerial, serial)
-                MainNavigationEntry.Submissions(MainSubmissionsRequest(serial, userName))
+                MainNavigationEntry.Submissions(MainSubmissionsRequest(serial, userName, restored.submissionsFilter))
             }
         MainDestination.EDITOR -> restored.editorDestination
             ?.takeIf { it.isValid }

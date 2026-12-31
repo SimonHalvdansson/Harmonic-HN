@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews.navigation
 
 import com.simon.harmonichackernews.network.HackerNewsCaptchaChallenge
+import com.simon.harmonichackernews.presentation.SubmissionFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,7 +118,8 @@ class MainNavigationStore(
         machine.dismissFailureDetailDialog().also { publish() }
     fun openEditor(destination: EditorDestination) = mutate { openEditor(destination) }
     fun closeEditor() = mutate { closeEditor() }
-    fun openSubmissions(userName: String) = mutate { openSubmissions(userName) }
+    fun openSubmissions(userName: String, initialFilter: SubmissionFilter = SubmissionFilter.BOTH) =
+        mutate { openSubmissions(userName, initialFilter) }
     fun closeSubmissions() = mutate { closeSubmissions() }
     fun openCoulombGas() = mutate { openCoulombGas() }
     fun closeCoulombGas() = mutate { closeCoulombGas() }

@@ -14,6 +14,7 @@ import com.simon.harmonichackernews.app.createSubmissionsStore
 import com.simon.harmonichackernews.navigation.MainStoryRequest
 import com.simon.harmonichackernews.navigation.MainSubmissionsRequest
 import com.simon.harmonichackernews.presentation.CommentsHostRestoration
+import com.simon.harmonichackernews.presentation.SubmissionFilter
 import com.simon.harmonichackernews.presentation.SubmissionsScrollRestoration
 import kotlinx.serialization.Serializable
 
@@ -60,7 +61,12 @@ fun commentsViewModel(scene: HarmonicSceneComposition, request: MainStoryRequest
     viewModel { CommentsViewModel(scene, request, createSavedStateHandle()) }
 
 @Serializable
-internal data class SubmissionsRestoration(val position: Int, val top: Int, val collapsed: Boolean)
+internal data class SubmissionsRestoration(
+    val position: Int,
+    val top: Int,
+    val collapsed: Boolean,
+    val filter: SubmissionFilter = SubmissionFilter.BOTH,
+)
 
 /** Fetches and list state belong to the Nav3 entry, independent of the native host's composition. */
 class SubmissionsViewModel(
@@ -71,8 +77,12 @@ class SubmissionsViewModel(
     private val session = scene.sessions.submissionsStateFor(
         request.serial, request.userName, scene.app.network.algoliaRepository,
     ).also { session ->
-        savedStateHandle.get<SavedState>("submissions")?.let {
-            val restored = decodeFromSavedState<SubmissionsRestoration>(it)
+        val restored = savedStateHandle.get<SavedState>("submissions")?.let {
+            decodeFromSavedState<SubmissionsRestoration>(it)
+        }
+        // Choose the tab before start() makes the first request. Re-entry keeps the user's tab.
+        if (!session.initialized) session.submissions.selectFilter(restored?.filter ?: request.initialFilter)
+        if (restored != null) {
             session.initialized = true
             session.firstVisibleStoryPosition = restored.position
             session.firstVisibleStoryTop = restored.top
@@ -91,6 +101,7 @@ class SubmissionsViewModel(
         savedStateHandle.setSavedStateProvider("submissions") {
             encodeToSavedState(SubmissionsRestoration(
                 session.firstVisibleStoryPosition, session.firstVisibleStoryTop, session.appBarCollapsed,
+                store.state.value.filter,
             ))
         }
     }

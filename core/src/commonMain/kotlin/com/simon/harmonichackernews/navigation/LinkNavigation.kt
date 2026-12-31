@@ -3,12 +3,16 @@ package com.simon.harmonichackernews.navigation
 import com.simon.harmonichackernews.data.StorySnapshot
 import com.simon.harmonichackernews.platform.ExternalLinkOpener
 import com.simon.harmonichackernews.platform.ExternalLinkRequest
+import com.simon.harmonichackernews.presentation.SubmissionFilter
 import com.simon.harmonichackernews.presentation.UserMessageStore
 import com.simon.harmonichackernews.utils.HackerNewsLinks
 
 /** A destination resolved without knowing which native navigation framework will execute it. */
 sealed interface LinkDestination {
-    data class Story(val destination: StoryDestination) : LinkDestination
+    sealed interface Native : LinkDestination
+    data class Story(val destination: StoryDestination) : Native
+    data class Profile(val userName: String) : Native
+    data class Submissions(val userName: String, val filter: SubmissionFilter) : Native
     data class External(val request: ExternalLinkRequest) : LinkDestination
 }
 
@@ -21,23 +25,47 @@ object LinkNavigationPolicy {
     ): LinkDestination? {
         val normalized = url?.trim().orEmpty()
         if (normalized.isEmpty()) return null
-        val item = HackerNewsLinks.parseItemLink(normalized)
-        return if (item != null) {
-            LinkDestination.Story(
-                StoryDestination(
-                    storyId = item.itemId,
-                    scrollToCommentId = item.scrollToCommentId,
-                ),
-            )
-        } else {
-            LinkDestination.External(
-                ExternalLinkRequest(
-                    url = normalized,
-                    preferInApp = preferInApp,
-                    shareable = shareable,
-                ),
+        // HN comments can contain relative hrefs. Preserve the host of network-path references.
+        val candidate = when {
+            normalized.startsWith("//") -> "https:$normalized"
+            normalized.startsWith('/') -> HackerNewsLinks.BASE_URL + normalized
+            normalized.substringBefore('?') in relativePaths -> HackerNewsLinks.absolutePath(normalized)
+            else -> normalized
+        }
+        return nativeDestination(candidate) ?: LinkDestination.External(
+            ExternalLinkRequest(url = normalized, preferInApp = preferInApp, shareable = shareable),
+        )
+    }
+
+    internal fun nativeDestination(url: String?): LinkDestination.Native? {
+        val parsed = HackerNewsLinks.parseUrl(url) ?: return null
+        HackerNewsLinks.itemLink(parsed)?.let { item ->
+            return LinkDestination.Story(
+                StoryDestination(storyId = item.itemId, scrollToCommentId = item.scrollToCommentId),
             )
         }
+        val user = parsed.value.parameters.getAll("id")?.singleOrNull() ?: return null
+        if (!userName.matches(user)) return null
+        return when (parsed.encodedPath) {
+            "/user" -> LinkDestination.Profile(user)
+            "/submitted" -> LinkDestination.Submissions(user, SubmissionFilter.STORIES)
+            "/threads" -> LinkDestination.Submissions(user, SubmissionFilter.COMMENTS)
+            else -> null
+        }
+    }
+
+    private val relativePaths = setOf("item", "user", "submitted", "threads")
+    private val userName = Regex("[a-zA-Z0-9_-]{1,32}")
+}
+
+internal inline fun LinkDestination.Native.open(
+    navigation: MainNavigationStore,
+    openStory: (StoryDestination) -> Unit,
+) {
+    when (this) {
+        is LinkDestination.Story -> openStory(destination)
+        is LinkDestination.Profile -> navigation.showUserDialog(userName)
+        is LinkDestination.Submissions -> navigation.openSubmissions(userName, filter)
     }
 }
 
@@ -61,18 +89,21 @@ class AppLinkNavigator(
         url: String?,
         preferInApp: Boolean = true,
         shareable: Boolean = true,
+        beforeNativeNavigation: () -> Unit = {},
     ): LinkNavigationResult = when (
         val destination = LinkNavigationPolicy.resolve(url, preferInApp, shareable)
     ) {
-        is LinkDestination.Story -> {
-            val route = destination.destination
-            // A #comment preview belongs to the fragment, while navigation opens its parent story.
-            val comment = cachedComment(url.orEmpty())?.takeIf {
-                it.id == route.storyId && it.isComment && !it.text.isNullOrBlank()
+        is LinkDestination.Native -> {
+            beforeNativeNavigation()
+            destination.open(navigation) { route ->
+                // A #comment preview belongs to the fragment, while navigation opens its parent story.
+                val comment = cachedComment(url.orEmpty())?.takeIf {
+                    it.id == route.storyId && it.isComment && !it.text.isNullOrBlank()
+                }
+                navigation.openLinkedStory(
+                    if (comment == null) route else route.copy(seed = StoryNavigationSeed(comment)),
+                )
             }
-            navigation.openLinkedStory(
-                if (comment == null) route else route.copy(seed = StoryNavigationSeed(comment)),
-            )
             LinkNavigationResult.Opened
         }
         is LinkDestination.External -> openExternal(destination.request)

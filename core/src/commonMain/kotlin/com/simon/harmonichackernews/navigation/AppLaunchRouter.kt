@@ -40,26 +40,16 @@ class AppLaunchRouter(
         is AppLaunchRequest.Story -> request.destination?.let { destination ->
             routed { navigation.openStory(destination) }
         } ?: AppLaunchResult.Ignored
-        is AppLaunchRequest.ViewUrl -> routeItemLink(request.url)
-        is AppLaunchRequest.IncomingTextShare -> routeItemLink(
-            HackerNewsLinks.findItemLink(request.text)?.let { link ->
-                HackerNewsLinks.itemUrl(link.itemId, link.scrollToCommentId)
-            },
+        is AppLaunchRequest.ViewUrl -> routeLink(LinkNavigationPolicy.nativeDestination(request.url))
+        is AppLaunchRequest.IncomingTextShare -> routeLink(
+            HackerNewsLinks.sharedUrls(request.text).firstNotNullOfOrNull(LinkNavigationPolicy::nativeDestination),
         )
         AppLaunchRequest.Unknown -> AppLaunchResult.Ignored
     }
 
-    private fun routeItemLink(value: String?): AppLaunchResult {
-        val link = HackerNewsLinks.parseItemLink(value)
-            ?: return AppLaunchResult.Invalid("Unable to parse story")
-        return routed {
-            navigation.openStory(
-                StoryDestination(
-                    storyId = link.itemId,
-                    scrollToCommentId = link.scrollToCommentId,
-                ),
-            )
-        }
+    private fun routeLink(link: LinkDestination.Native?): AppLaunchResult {
+        if (link == null) return AppLaunchResult.Invalid("Unable to open Hacker News link")
+        return routed { link.open(navigation, navigation::openStory) }
     }
 
     private inline fun routed(action: () -> Unit): AppLaunchResult {

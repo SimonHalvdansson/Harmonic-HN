@@ -6,6 +6,7 @@ import com.simon.harmonichackernews.data.Story
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
 
 /**
  * Platform-neutral story-screen session state.
@@ -117,6 +118,7 @@ class SubmissionsSessionState(
     var appBarCollapsed: Boolean = false
 }
 
+@Serializable
 enum class SubmissionFilter {
     STORIES,
     BOTH,

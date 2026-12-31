@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.utils
 
+import com.simon.harmonichackernews.network.NetworkUrl
 import com.simon.harmonichackernews.network.toNetworkUrlOrNull
 import com.simon.harmonichackernews.serialization.JsonStringCodec
 import com.simon.harmonichackernews.settings.DomainFilterHostPolicy
@@ -18,8 +19,8 @@ object HackerNewsLinks {
     const val LOGIN_URL = "$BASE_URL/login"
     const val ITEM_URL_PREFIX = "$BASE_URL/item?id="
 
-    private val itemUrlPattern = Regex(
-        "https?://news\\.ycombinator\\.com/item\\?[^\\s<>\"']+",
+    private val sharedUrlPattern = Regex(
+        """https?://news\.ycombinator\.com(?::\d+)?/(?:item|user|submitted|threads)\?[^\s<>"']+""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -31,16 +32,19 @@ object HackerNewsLinks {
 
     fun absolutePath(path: String): String = "$BASE_URL/${path.trimStart('/')}"
 
-    fun parseItemLink(url: String?): HackerNewsItemLink? {
-        val rawUrl = url ?: return null
-        if (!rawUrl.hasHttpSchemePrefix()) return null
-        val networkUrl = rawUrl.toNetworkUrlOrNull() ?: return null
-        if (!networkUrl.scheme.isHttpScheme() ||
-            !networkUrl.host.equals(HOST, ignoreCase = true) ||
-            networkUrl.encodedPath != "/item"
-        ) {
-            return null
+    internal fun parseUrl(url: String?): NetworkUrl? {
+        if (url == null || !url.hasHttpSchemePrefix()) return null
+        return url.toNetworkUrlOrNull()?.takeIf {
+            it.scheme.isHttpScheme() && it.host.equals(HOST, ignoreCase = true) &&
+                it.value.port == it.value.protocol.defaultPort &&
+                it.value.user == null && it.value.password == null
         }
+    }
+
+    fun parseItemLink(url: String?): HackerNewsItemLink? = parseUrl(url)?.let(::itemLink)
+
+    internal fun itemLink(networkUrl: NetworkUrl): HackerNewsItemLink? {
+        if (networkUrl.encodedPath != "/item") return null
         val itemId = positiveInt(networkUrl.queryParameter("id")) ?: return null
         return HackerNewsItemLink(
             url = networkUrl.toString(),
@@ -49,12 +53,17 @@ object HackerNewsLinks {
         )
     }
 
-    fun findItemLink(text: String?): HackerNewsItemLink? {
-        if (text == null) return null
-        return itemUrlPattern.findAll(text).firstNotNullOfOrNull { match ->
-            parseItemLink(match.value.trimEnd { it in ".,;:!?)]}…’”»。、！？" })
+    internal fun sharedUrls(text: String?): Sequence<String> =
+        sharedUrlPattern.findAll(text.orEmpty()).filter { match ->
+            // A nested target in another site's query string is not the shared URL.
+            val previous = text?.getOrNull(match.range.first - 1)
+            previous == null || previous.isWhitespace() || previous in "([<{'\"“‘«"
+        }.map { match ->
+            match.value.trimEnd { it in ".,;:!?)]}…’”»。、！？" }
         }
-    }
+
+    fun findItemLink(text: String?): HackerNewsItemLink? =
+        sharedUrls(text).firstNotNullOfOrNull(::parseItemLink)
 
     private fun positiveInt(value: String?): Int? =
         value?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }

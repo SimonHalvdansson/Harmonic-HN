@@ -188,7 +188,7 @@ fun UserProfileDialog(
             onEditTag = { tagDialogOpen = true },
             onToggleBlocked = { session.toggleBlocked() },
             onReport = session::report,
-            onOpenLink = { scene.links.open(it) },
+            onOpenLink = { scene.links.open(it, beforeNativeNavigation = onDismiss) },
             nestedDialog = {
                 if (tagDialogOpen) {
                     UserTagRoute(

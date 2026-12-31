@@ -11,6 +11,7 @@ import com.simon.harmonichackernews.navigation.StoryRoute
 import com.simon.harmonichackernews.ui.session.CommentsViewModel
 import com.simon.harmonichackernews.ui.session.HarmonicSceneViewModel
 import com.simon.harmonichackernews.ui.session.SubmissionsViewModel
+import com.simon.harmonichackernews.presentation.SubmissionFilter
 import com.simon.harmonichackernews.presentation.SubmissionsIntent
 import com.simon.harmonichackernews.presentation.SubmissionsScrollRestoration
 import com.simon.harmonichackernews.ui.settings.SettingsNavigationViewModel
@@ -30,21 +31,24 @@ import kotlinx.coroutines.test.setMain
 class NavigationSavedStateTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun submissionsRestoreTheLatestScrollForBothNewAndRetainedHosts() {
+    fun submissionsRestoreTheLatestTabAndScrollForBothNewAndRetainedHosts() {
         Dispatchers.setMain(StandardTestDispatcher())
         val bootstrap = DesktopHarmonicAppBootstrap.inMemory("submissions-state-test")
         val first = bootstrap.app.createScene()
         val second = bootstrap.app.createScene()
         val models = ViewModelStore()
         try {
-            first.navigation.openSubmissions("alice")
+            first.links.open("/threads?id=alice")
             val request = requireNotNull(first.navigation.state.value.submissionsRequest)
             val handle = SavedStateHandle()
             val original = SubmissionsViewModel(first, request, handle)
             models.put("original", original)
+            assertEquals(SubmissionFilter.COMMENTS, original.store.state.value.filter)
+            original.store.accept(SubmissionsIntent.SelectFilter(SubmissionFilter.STORIES))
             original.store.accept(SubmissionsIntent.RecordScrollPosition(8, -23, true))
             val restored = SubmissionsViewModel(second, request, restoredHandle(handle))
             models.put("restored", restored)
+            assertEquals(SubmissionFilter.STORIES, restored.store.state.value.filter)
             assertEquals(SubmissionsScrollRestoration(8, -23, true), restored.scrollRestoration())
             restored.store.accept(SubmissionsIntent.RecordScrollPosition(15, -7, true))
             assertEquals(SubmissionsScrollRestoration(15, -7, true), restored.scrollRestoration())
@@ -68,7 +72,7 @@ class NavigationSavedStateTest {
             original.scene.navigation.apply {
                 openSettings("debug")
                 openStory(StoryRoute(42, showWebsite = true, scrollToCommentId = 99))
-                openSubmissions("alice")
+                openSubmissions("alice", SubmissionFilter.STORIES)
                 openEditor(EditorDestination(EditorType.COMMENT_REPLY, itemId = 99))
             }
             val expected = original.scene.navigation.restoration()

@@ -38,7 +38,10 @@ internal class MainLaunchIntentRouter(
             val result = launches.route(intent?.toLaunchRequest() ?: AppLaunchRequest.Unknown)
         ) {
             AppLaunchResult.Routed -> {
-                if (Intent.ACTION_VIEW.equals(intent?.action, ignoreCase = true)) {
+                val after = navigation.navigationState.state.value
+                if (Intent.ACTION_VIEW.equals(intent?.action, ignoreCase = true) &&
+                    after.storyRequest?.serial != before.storyRequest?.serial
+                ) {
                     navigation.markExternalStoryEntry()
                     editor?.let(::offerResume)
                 }
