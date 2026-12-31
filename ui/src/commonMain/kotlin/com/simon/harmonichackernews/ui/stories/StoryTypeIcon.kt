@@ -23,6 +23,7 @@ internal val StoryType.menuIcon: DrawableResource
         StoryType.POOL -> Res.drawable.ic_pool
         StoryType.ASKNEW -> Res.drawable.ic_mark_chat_unread
         StoryType.INVITED -> Res.drawable.ic_mail
+        StoryType.LAUNCHES -> Res.drawable.ic_rocket
         StoryType.FRONT -> Res.drawable.ic_newspaper
         StoryType.UNSLOP -> Res.drawable.ic_feed_unslop
         StoryType.BOOKMARKS -> Res.drawable.ic_bookmark
