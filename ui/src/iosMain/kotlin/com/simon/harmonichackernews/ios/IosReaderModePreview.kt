@@ -22,7 +22,7 @@ import com.simon.harmonichackernews.settings.ReadingPreferences
 import com.simon.harmonichackernews.ui.reader.ReaderModeResources
 import com.simon.harmonichackernews.ui.reader.ReaderPreviewDocument
 import com.simon.harmonichackernews.ui.navigation.ActivityNavigationTransitionDurationMillis
-import com.simon.harmonichackernews.ui.theme.cardBackground
+import com.simon.harmonichackernews.ui.theme.readerBackground
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
 import kotlinx.coroutines.currentCoroutineContext
@@ -37,7 +37,7 @@ import platform.darwin.NSObject
 @Composable
 internal fun IosReaderModePreview(reading: ReadingPreferences) {
     val colors = MaterialTheme.colorScheme
-    val background = colors.cardBackground.toArgb()
+    val background = colors.readerBackground.toArgb()
     val foreground = colors.onSurface.toArgb()
     var html by remember { mutableStateOf<String?>(null) }
     var height by remember { mutableStateOf(200.dp) }
@@ -88,7 +88,7 @@ internal fun IosReaderModePreview(reading: ReadingPreferences) {
     Box(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             .fillMaxWidth().height(displayedHeight.value.dp).clip(RoundedCornerShape(20.dp))
-            .background(colors.cardBackground),
+            .background(colors.readerBackground),
     ) {
         UIKitView(
             modifier = Modifier.fillMaxSize(),
@@ -128,7 +128,7 @@ internal fun IosReaderModePreview(reading: ReadingPreferences) {
         // while loading, then fade the cover so the blank card and web content blend together.
         val contentAlpha = if (revealReady) previewAlpha.value else 0f
         if (contentAlpha < 1f) {
-            Box(Modifier.matchParentSize().background(colors.cardBackground.copy(alpha = 1f - contentAlpha)))
+            Box(Modifier.matchParentSize().background(colors.readerBackground.copy(alpha = 1f - contentAlpha)))
         }
     }
 }

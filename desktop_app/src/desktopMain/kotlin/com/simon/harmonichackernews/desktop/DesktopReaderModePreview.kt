@@ -11,13 +11,13 @@ import androidx.compose.ui.unit.dp
 import com.simon.harmonichackernews.settings.ReadingPreferences
 import com.simon.harmonichackernews.ui.reader.ReaderModeResources
 import com.simon.harmonichackernews.ui.reader.ReaderPreviewDocument
-import com.simon.harmonichackernews.ui.theme.cardBackground
+import com.simon.harmonichackernews.ui.theme.readerBackground
 import java.awt.Canvas
 
 @Composable
 internal fun DesktopReaderModePreview(reading: ReadingPreferences, visible: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val background = colors.cardBackground.toArgb()
+    val background = colors.readerBackground.toArgb()
     val foreground = colors.onSurface.toArgb()
     var height by remember { mutableStateOf(240.dp) }
     var error by remember { mutableStateOf(false) }
@@ -53,7 +53,7 @@ internal fun DesktopReaderModePreview(reading: ReadingPreferences, visible: Bool
                 factory = { canvas },
                 update = { browser?.setBrowserVisible(visible) },
                 modifier = if (visible) Modifier.fillMaxSize() else Modifier.size(0.dp),
-                background = colors.cardBackground,
+                background = colors.readerBackground,
             )
         }
     } else {

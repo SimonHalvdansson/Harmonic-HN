@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews.ui.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.simon.harmonichackernews.presentation.ReaderModeSourceAssembler
 import com.simon.harmonichackernews.presentation.ReaderModeTheme
@@ -17,6 +18,9 @@ data class ReaderModeFontData(
     }
 }
 
+/** Keep articles and their previews distinct from the surrounding pane and comments sheet. */
+val ColorScheme.readerBackground: Color get() = surfaceContainerLow
+
 /** Converts shared UI tokens and host-loaded font bytes into the common reader-mode protocol. */
 object ReaderModeThemeFactory {
     fun create(
@@ -28,7 +32,7 @@ object ReaderModeThemeFactory {
         lineHeight: Double = 1.68,
     ): ReaderModeTheme = ReaderModeTheme(
         light = light,
-        backgroundColor = css(colors.pageBackground.toArgb()),
+        backgroundColor = css(colors.readerBackground.toArgb()),
         textColor = css(colors.onSurface.toArgb()),
         headingColor = css(colors.onSurface.toArgb()),
         secondaryTextColor = css(colors.onSurfaceVariant.toArgb()),

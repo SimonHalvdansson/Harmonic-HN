@@ -201,6 +201,37 @@ for (const customScrollbar of [false, true]) {
     });
 }
 
+for (const useReadability of [false, true]) {
+    test(`quotes have even insets and retain paragraph spacing (${useReadability ? 'Readability' : 'fallback'})`, async () => {
+        const page = await article(useReadability, {viewport: {width: 393, height: 852}, isMobile: true});
+        try {
+            await page.evaluate(() => {
+                document.querySelector('article p').insertAdjacentHTML('afterend', `
+                    <blockquote><p>One paragraph inside a quotation.</p></blockquote>
+                    <blockquote><p><span>First line</span><br><span>Next line</span></p>
+                        <p>Second paragraph in the same quotation.</p></blockquote>
+                    <blockquote><h3>A heading</h3><p>A paragraph after the heading.</p></blockquote>`);
+            });
+            await enable(page);
+            const quotes = page.locator('#harmonic-reader-article blockquote');
+            assert.equal(await quotes.count(), 3);
+            for (const fontSizePx of [13, 17, 24]) {
+                await page.evaluate(fontSizePx => HarmonicReaderMode.setTheme({fontSizePx}), fontSizePx);
+                const metrics = await quotes.evaluateAll(nodes => nodes.map(node => {
+                    const quote = node.getBoundingClientRect();
+                    const first = node.firstElementChild.getBoundingClientRect();
+                    const last = node.lastElementChild.getBoundingClientRect();
+                    return {top: first.top - quote.top, bottom: quote.bottom - last.bottom, gap: last.top - first.bottom};
+                }));
+                for (const {top, bottom} of metrics) {
+                    assert.ok(top > 0 && Math.abs(top - bottom) < 0.1, `Top ${top}px, bottom ${bottom}px`);
+                }
+                assert.ok(Math.abs(metrics[1].gap - fontSizePx * 1.05) < 0.1);
+            }
+        } finally { await page.close(); }
+    });
+}
+
 test('rapid reader cancellation restores scrollbar styles and the original document', async () => {
     const page = await article(true);
     try {

@@ -141,9 +141,9 @@ class HarmonicThemeCatalogTest {
     }
 
     @Test
-    fun readerUsesPageBackgroundTextLinkAndDividerRolesFromTheSameScheme() {
+    fun readerUsesArticleBackgroundTextLinkAndDividerRolesFromTheSameScheme() {
         val scheme = HarmonicThemeCatalog.scheme("blue", false).colorScheme.copy(
-            surfaceContainer = Color(0xFFABCDEF), onSurface = Color(0xFF234567),
+            surfaceContainerLow = Color(0xFFABCDEF), onSurface = Color(0xFF234567),
             primary = Color(0xFF345678), outlineVariant = Color(0xFF456789),
         )
         val reader = ReaderModeThemeFactory.create(scheme, true, null, 16)
@@ -152,6 +152,19 @@ class HarmonicThemeCatalogTest {
         assertEquals("#345678", reader.linkColor)
         assertEquals("#456789", reader.dividerColor)
     }
+
+    @Test
+    fun readerStandsApartFromThePaneAndUntintedCardsAcrossThemes() {
+        for (option in ColorSchemeCatalog.options) for (dark in listOf(false, true)) for (style in ColorSchemeStyle.entries) {
+            val scheme = HarmonicThemeCatalog.scheme(option.value, dark, style).colorScheme
+            val variant = "${option.value}/$dark/$style"
+            assertNotEquals(scheme.pageBackground, scheme.readerBackground, variant)
+            assertNotEquals(scheme.cardBackground, scheme.readerBackground, variant)
+            assertTrue(colorContrast(scheme.readerBackground, scheme.onSurface) >= 4.5f, variant)
+            assertTrue(colorContrast(scheme.readerBackground, scheme.onSurfaceVariant) >= 4.5f, variant)
+        }
+    }
+
     @Test
     fun rainbowUsesGraySurfacesAndEachRecipeHasItsOwnColorFamilies() {
         for (base in ColorSchemePreferences.generatedValues) for (dark in listOf(false, true)) {
