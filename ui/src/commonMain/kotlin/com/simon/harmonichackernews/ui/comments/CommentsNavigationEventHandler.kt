@@ -15,6 +15,8 @@ class CommentsNavigationEventHandler(
     private val onDisableReaderMode: () -> Unit,
     private val onWebHistoryBack: () -> Unit,
     private val onCloseStory: () -> Unit,
+    private val onWebHistoryGestureProgress: (NavigationEvent, Boolean) -> Unit = { _, _ -> },
+    private val onWebHistoryGestureCancelled: () -> Unit = {},
 ) : NavigationEventHandler<NavigationEventInfo>(NavigationEventInfo.None, isBackEnabled = true) {
     private var gestureTarget: CommentsBackTarget? = null
 
@@ -25,6 +27,7 @@ class CommentsNavigationEventHandler(
             CommentsBackTarget.COMMENT_ACTION ->
                 controller()?.cancelCommentActionPredictiveBack()
             CommentsBackTarget.CLOSE_WEBSITE -> onWebsiteGestureFinished()
+            CommentsBackTarget.WEB_HISTORY -> onWebHistoryGestureCancelled()
             CommentsBackTarget.RESTORE_TWO_PANE -> controller()?.browserPaneState?.restoreBackActive = false
             else -> Unit
         }
@@ -45,6 +48,7 @@ class CommentsNavigationEventHandler(
             )
             CommentsBackTarget.CLOSE_WEBSITE ->
                 onWebsiteGestureProgress(event.progress, false)
+            CommentsBackTarget.WEB_HISTORY -> onWebHistoryGestureProgress(event, false)
             CommentsBackTarget.RESTORE_TWO_PANE -> previewPaneRestore(event.progress)
             else -> Unit
         }
@@ -66,6 +70,7 @@ class CommentsNavigationEventHandler(
             )
             CommentsBackTarget.CLOSE_WEBSITE ->
                 onWebsiteGestureProgress(event.progress, true)
+            CommentsBackTarget.WEB_HISTORY -> onWebHistoryGestureProgress(event, true)
             CommentsBackTarget.RESTORE_TWO_PANE -> previewPaneRestore(event.progress)
             else -> Unit
         }

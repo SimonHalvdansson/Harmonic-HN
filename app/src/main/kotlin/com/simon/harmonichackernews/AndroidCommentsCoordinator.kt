@@ -380,6 +380,8 @@ class AndroidCommentsCoordinator(
         onWebsiteGestureFinished = ::endCommentsPredictiveBackVisuals,
         onHideCustomView = { webViewController.hideCustomView(true) },
         onDisableReaderMode = { webViewController.disableReaderMode() },
+        onWebHistoryGestureProgress = webViewController::updateHistoryPreview,
+        onWebHistoryGestureCancelled = webViewController::cancelHistoryPreview,
         onWebHistoryBack = { webViewController.goBackFromVisibleWebView() },
         onCloseStory = { navigation.closeStory() },
     )
@@ -485,7 +487,11 @@ class AndroidCommentsCoordinator(
 
     fun commitInternalBack() {
         try {
-            backPressedCallback?.takeIf { it.isBackEnabled }?.onBackCompleted()
+            backPressedCallback?.let { handler ->
+                // The last history entry can disappear (e.g. a script redirects) mid-swipe.
+                // Release any preview even when there is no longer an action to commit.
+                if (handler.isBackEnabled) handler.onBackCompleted() else handler.onBackCancelled()
+            }
         } finally {
             endWebViewPredictiveBack()
         }

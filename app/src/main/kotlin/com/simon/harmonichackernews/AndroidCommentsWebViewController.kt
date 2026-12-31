@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews
 
 import android.annotation.SuppressLint
+import android.animation.ValueAnimator
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
@@ -35,6 +36,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.core.view.isGone
+import androidx.navigationevent.NavigationEvent
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import androidx.webkit.WebViewAssetLoader
@@ -73,7 +75,6 @@ import com.simon.harmonichackernews.cache.StoryCacheService
 import com.simon.harmonichackernews.presentation.UserMessageDuration
 import com.simon.harmonichackernews.utils.HarmonicLog
 import java.io.ByteArrayInputStream
-import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CancellationException
@@ -136,6 +137,7 @@ internal class AndroidCommentsWebViewController(
     private val webViewHandler = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var webViewContainer: FrameLayout? = null
+    private var webPage: FrameLayout? = null
     private var initializeOverlay: (() -> Unit)? = null
     private var overlayState: WebContentOverlayState? = null
     private var coveredByComments = false
@@ -201,8 +203,10 @@ internal class AndroidCommentsWebViewController(
     private var predictiveBackScrollX = 0
     private var predictiveBackScrollY = 0
     private var predictiveBackScrollFrozen = false
+    private var historyPreview: CommentsWebViewHistoryPreview? = null
 
     fun bindViews(host: CommentsWebViewHost) {
+        clearHistoryPreview()
         cancelCachedArticleLoad()
         cancelPdfDownload()
         loadingUi.bind(host.overlayState, host.webViewBackdrop)
@@ -210,6 +214,7 @@ internal class AndroidCommentsWebViewController(
         webView = null
         overlayState = host.overlayState
         webViewContainer = host.webViewContainer
+        webPage = host.webPage
         initializeOverlay = host::ensureOverlay
     }
 
@@ -272,6 +277,7 @@ internal class AndroidCommentsWebViewController(
     private fun updateWebViewVisibility() {
         val fullscreenVisible = fullscreen.isShowing
         val pageVisible = integratedWebview && !coveredByComments
+        if (!pageVisible || !hostStarted || fullscreenVisible) clearHistoryPreview()
         if (!fullscreenVisible) {
             // Retain the viewport, DOM, history and scroll position while removing the live
             // WebView draw from the app's RenderThread. Alpha/Compose occlusion is insufficient.
@@ -312,6 +318,42 @@ internal class AndroidCommentsWebViewController(
     }
 
     fun canGoBack(): Boolean = webContentDriver.currentState().canGoBack
+
+    fun updateHistoryPreview(event: NavigationEvent, started: Boolean) {
+        if (started) {
+            clearHistoryPreview()
+            val browser = webView?.takeIf { it.isShown && it.canGoBack() } ?: return
+            val page = webPage ?: return
+            val overlay = overlayState ?: return
+            if (!ValueAnimator.areAnimatorsEnabled() || event.swipeEdge == NavigationEvent.EDGE_NONE) return
+            beginPredictiveBackScrollFreeze()
+            // WebView only exposes history metadata. Preview the host once per gesture, never
+            // the page title, credentials, path or query, and don't start a speculative load.
+            val history = browser.copyBackForwardList()
+            val index = history.currentIndex + backOffset(browser)
+            val url = if (index >= 0) history.getItemAtIndex(index)?.url else null
+            val host = url?.takeIf { WebContentPagePolicy.classify(it, WEB_CONTENT_URLS) == WebContentPageKind.CONTENT }
+                ?.let(::historyPreviewHost)
+            historyPreview = CommentsWebViewHistoryPreview(page, overlay, event.swipeEdge, host)
+        } else {
+            maintainPredictiveBackScrollFreeze()
+        }
+        historyPreview?.update(event.progress)
+    }
+
+    fun cancelHistoryPreview() {
+        endPredictiveBackScrollFreeze()
+        historyPreview?.finish(committed = false)
+    }
+
+    private fun clearHistoryPreview() {
+        val preview = historyPreview ?: return
+        if (preview.isInProgress) endPredictiveBackScrollFreeze()
+        preview.reset()
+        historyPreview = null
+    }
+
+    private fun backOffset(page: WebView) = if (showingErrorPage && page.canGoBackOrForward(-2)) -2 else -1
 
     val isShowingCustomView: Boolean
         get() = fullscreen.isShowing
@@ -394,21 +436,18 @@ internal class AndroidCommentsWebViewController(
     }
 
     fun goBackFromVisibleWebView() {
+        endPredictiveBackScrollFreeze()
+        historyPreview?.finish(committed = true)
         val currentWebView = webView?.takeIf { it.canGoBack() } ?: return
         cancelCachedArticleLoad()
         cancelPdfDownload()
         if (overlayState?.onDownload != null && currentWebView.isGone) {
             currentWebView.isGone = false
             overlayState?.dismissDownload()
-        } else if (showingErrorPage) {
-            webContentSession.showContent()
-            if (currentWebView.canGoBackOrForward(-2)) {
-                currentWebView.goBackOrForward(-2)
-            } else {
-                currentWebView.goBack()
-            }
         } else {
-            currentWebView.goBack()
+            val offset = backOffset(currentWebView)
+            if (showingErrorPage) webContentSession.showContent()
+            if (offset == -1) currentWebView.goBack() else currentWebView.goBackOrForward(offset)
         }
     }
 
@@ -1021,7 +1060,7 @@ internal class AndroidCommentsWebViewController(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun attachWebView(view: WebView) {
-        val container = webViewContainer ?: return
+        val container = webPage ?: return
         view.setOnTouchListener(OnTouchListener { ignored: View?, event: MotionEvent? ->
             if (event == null) return@OnTouchListener false
             if (predictiveBackScrollFrozen) {
@@ -1042,7 +1081,6 @@ internal class AndroidCommentsWebViewController(
         })
         container.addView(
             view,
-            min(1, container.childCount),
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -1290,6 +1328,8 @@ internal class AndroidCommentsWebViewController(
     }
 
     private fun destroy(rendererProcessGone: Boolean) {
+        predictiveBackScrollFrozen = false
+        clearHistoryPreview()
         cancelStartup()
         readAloudJob?.cancel()
         recoveryUrl = null
@@ -1364,6 +1404,7 @@ internal class AndroidCommentsWebViewController(
     }
 
     fun clearViewReferences() {
+        clearHistoryPreview()
         cancelStartup()
         initializedWebView = false
         cancelCachedArticleLoad()
@@ -1371,6 +1412,7 @@ internal class AndroidCommentsWebViewController(
         pdfWebViewSession.release(webView, removeJavascriptInterface = true)
         webView = null
         webViewContainer = null
+        webPage = null
         initializeOverlay = null
         overlayState?.reset()
         overlayState = null
@@ -1465,6 +1507,12 @@ internal class AndroidCommentsWebViewController(
 
         fun isMainFrameDownload(url: String): Boolean =
             mainFrameRequestUrl == url.substringBefore('#')
+
+        override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+            super.doUpdateVisitedHistory(view, url, isReload)
+            // Same-document navigation (pushState, anchors) may have no page-finished callback.
+            if (isCurrentWebViewCallback(view)) callbacks.syncOnBackPressedCallbackEnabledState()
+        }
 
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)

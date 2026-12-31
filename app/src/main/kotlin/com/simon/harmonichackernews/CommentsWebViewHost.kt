@@ -21,6 +21,7 @@ import com.simon.harmonichackernews.utils.AndroidDisplay
 internal class CommentsWebViewHost(private val context: Context) {
     val root: ProtectionLayout
     val webViewContainer: FrameLayout
+    val webPage: FrameLayout
     val fullscreenContainer: FrameLayout
     val webViewBackdrop: View
     val overlayState = WebContentOverlayState()
@@ -46,12 +47,16 @@ internal class CommentsWebViewHost(private val context: Context) {
         }
         content.addView(webViewContainer, webViewContainerParams)
 
+        // Move the loading backdrop with the WebView during history swipes. The progress
+        // indicator and destination label remain in the untransformed parent.
+        webPage = FrameLayout(context)
+        webViewContainer.addView(webPage, matchParentFrameParams())
         webViewBackdrop = View(context).apply {
             id = R.id.comments_webview_backdrop
             alpha = 0f
             setBackgroundColor(Color.WHITE)
         }
-        webViewContainer.addView(webViewBackdrop, matchParentFrameParams())
+        webPage.addView(webViewBackdrop, matchParentFrameParams())
 
         fullscreenContainer = FrameLayout(context).apply {
             id = R.id.comments_fullscreen_container
