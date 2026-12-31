@@ -39,6 +39,7 @@ class WebContentController(
         script: String,
         theme: ReaderModeTheme,
         enabled: Boolean,
+        readAloudEnabled: Boolean = false,
         onResult: (ReaderModeScriptStatus) -> Unit,
     ) {
         val request = ++readerRequest
@@ -52,9 +53,9 @@ class WebContentController(
         fun evaluate(install: Boolean) {
             if (install) readerInstallation = null
             val command = if (install) {
-                ReaderModeScriptProtocol.applyCommand(script, theme, enabled, installation.fontToken)
+                ReaderModeScriptProtocol.applyCommand(script, theme, enabled, installation.fontToken, readAloudEnabled)
             } else {
-                ReaderModeScriptProtocol.updateCommand(theme, enabled, installation.fontToken)
+                ReaderModeScriptProtocol.updateCommand(theme, enabled, installation.fontToken, readAloudEnabled)
             }
             driver.evaluateJavaScript(command) { result ->
                 val current = request == readerRequest && generation == loadState.generation

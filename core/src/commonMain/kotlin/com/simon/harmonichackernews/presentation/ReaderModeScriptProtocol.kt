@@ -27,15 +27,27 @@ object ReaderModeScriptProtocol {
         theme: ReaderModeTheme,
         enabled: Boolean,
         fontToken: String? = null,
+        readAloudEnabled: Boolean = false,
     ): String =
         script + "\nHarmonicReaderMode.setTheme(${themeJson(theme)},${fontToken?.let(::json) ?: "null"});" +
-            "\nHarmonicReaderMode.${if (enabled) "enable" else "disable"}();"
+            "\n${readerCommand(enabled, readAloudEnabled)}"
 
     /** The page confirms its installation; a document replacement requests a full retry. */
-    internal fun updateCommand(theme: ReaderModeTheme, enabled: Boolean, fontToken: String): String =
+    internal fun updateCommand(
+        theme: ReaderModeTheme,
+        enabled: Boolean,
+        fontToken: String,
+        readAloudEnabled: Boolean = false,
+    ): String =
         "(function(){if(!window.HarmonicReaderMode||!HarmonicReaderMode.updateTheme||" +
             "!HarmonicReaderMode.updateTheme(${themeJson(theme, includeFont = false)},${json(fontToken)}))" +
-            "return 'needs_install';return HarmonicReaderMode.${if (enabled) "enable" else "disable"}();})()"
+            "return 'needs_install';return ${readerCommand(enabled, readAloudEnabled)}})()"
+
+    private fun readerCommand(enabled: Boolean, readAloudEnabled: Boolean): String = when {
+        !enabled -> "HarmonicReaderMode.disable();"
+        readAloudEnabled -> "HarmonicReaderMode.enable(true);"
+        else -> "HarmonicReaderMode.enable();"
+    }
 
     internal fun needsInstallation(result: String?): Boolean = normalize(result) == "needs_install"
 

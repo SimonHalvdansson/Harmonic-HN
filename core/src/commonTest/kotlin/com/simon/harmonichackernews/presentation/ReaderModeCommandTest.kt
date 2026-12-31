@@ -28,6 +28,16 @@ class ReaderModeCommandTest {
         assertTrue(update.contains("'HarmonicReaderFont'"))
     }
 
+    @Test fun bothInstallationAndCompactUpdateHonorTheListenPreference() {
+        controller.evaluateReaderMode("script", theme, true, readAloudEnabled = true) {}
+        assertTrue(driver.commands.last().endsWith("HarmonicReaderMode.enable(true);"))
+        controller.evaluateReaderMode("script", theme, true, readAloudEnabled = true) {}
+        assertFalse(driver.commands.last().contains("FONT_BYTES"))
+        assertTrue(driver.commands.last().contains("HarmonicReaderMode.enable(true);"))
+        controller.evaluateReaderMode("script", theme, true, readAloudEnabled = false) {}
+        assertTrue(driver.commands.last().contains("HarmonicReaderMode.enable();"))
+    }
+
     @Test fun fontsScriptsAndNavigationInvalidateInstallation() {
         apply(theme)
         apply(theme.copy(fontFaceCss = "NEW_FONT"))
@@ -49,7 +59,7 @@ class ReaderModeCommandTest {
         apply(theme)
         driver.responses.add("\"needs_install\"")
         val results = mutableListOf<ReaderModeScriptStatus>()
-        controller.evaluateReaderMode("script", theme, true, results::add)
+        controller.evaluateReaderMode("script", theme, true, onResult = results::add)
         assertEquals(3, driver.commands.size)
         assertFalse(driver.commands[1].contains("FONT_BYTES"))
         assertTrue(driver.commands[2].contains(theme.fontFaceCss))

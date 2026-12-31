@@ -524,6 +524,7 @@ internal class AndroidCommentsWebViewController(
                 script = script.orEmpty(),
                 theme = theme,
                 enabled = enable,
+                readAloudEnabled = readingPreferences.readAloudEnabled,
             ) { status ->
                 val callbackContext = hostGateway.context
                 if (callbackContext == null || request != readerApplyRequest || targetWebView !== webView || generation != webContentLoad.state.generation || !hostGateway.isAttached) {

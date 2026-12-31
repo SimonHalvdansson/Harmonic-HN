@@ -646,6 +646,81 @@ for (const useReadability of [false, true]) {
 }
 
 
+test('Listen is part of the first reader layout, stays in flow and returns when scrolled back', async () => {
+    const page = await article(true, {viewport: {width: 393, height: 750}});
+    const idle = {count:0,rate:1};
+    const listen = page.getByRole('button', {name:'Listen',exact:true});
+    try {
+        const firstLayout = await page.evaluate(() => new Promise(resolve => {
+            const observer = new MutationObserver(() => {
+                const reader = document.getElementById('harmonic-reader-mode');
+                if (!reader) return;
+                observer.disconnect();
+                const host = reader.querySelector('harmonic-listen');
+                const button = host?.shadowRoot.querySelector('.start');
+                resolve({
+                    visible: button && getComputedStyle(button).visibility === 'visible',
+                    opacity: host && getComputedStyle(host).opacity,
+                    articleTop: document.getElementById('harmonic-reader-article').offsetTop,
+                });
+            });
+            observer.observe(document.documentElement, {childList:true});
+            HarmonicReaderMode.enable(true);
+        }));
+        assert.equal(firstLayout.visible, true);
+        assert.equal(firstLayout.opacity, '1');
+        await page.evaluate(state => HarmonicReaderMode.readAloudTick(state), idle);
+        assert.equal(await page.locator('harmonic-listen').count(), 1);
+        assert.equal(await page.locator('#harmonic-reader-article').evaluate(el => el.offsetTop),
+            firstLayout.articleTop, 'The first poll must not shift the text');
+        await page.evaluate(() => window.scrollTo(0, 480));
+        const offscreen = await listen.boundingBox();
+        assert.ok(offscreen.y + offscreen.height < 0, JSON.stringify(offscreen));
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await listen.click();
+        assert.equal(await page.evaluate(state => JSON.parse(HarmonicReaderMode.readAloudTick(state)).action, idle), 'start');
+    } finally { await page.close(); }
+});
+
+test('read aloud follows changes while the reader is still opening', async () => {
+    const page = await article(true);
+    try {
+        await page.evaluate(() => {
+            HarmonicReaderMode.enable(true);
+            HarmonicReaderMode.clearReadAloud();
+        });
+        await page.waitForSelector('#harmonic-reader-article');
+        assert.equal(await page.locator('harmonic-listen').count(), 0);
+        await disable(page);
+        await page.evaluate(() => {
+            HarmonicReaderMode.enable(true);
+            HarmonicReaderMode.readAloudTick({count:8,index:2,playing:true,rate:1});
+        });
+        await page.waitForSelector('#harmonic-reader-article');
+        assert.equal(await page.getByRole('button', {name:'Listen',exact:true}).count(), 0);
+        assert.equal(await page.getByRole('button', {name:'Pause',exact:true}).count(), 1);
+    } finally { await page.close(); }
+});
+
+test('reader opens with existing playback and supports articles without a heading', async () => {
+    const page = await article();
+    try {
+        await page.evaluate(() => {
+            document.title = '';
+            document.querySelector('h1').remove();
+            HarmonicReaderMode.readAloudTick({count:8,index:2,playing:false,rate:1});
+            HarmonicReaderMode.enable(true);
+        });
+        await page.waitForSelector('#harmonic-reader-article');
+        assert.equal(await page.locator('#harmonic-reader-mode h1').count(), 0);
+        assert.equal(await page.getByRole('button', {name:'Resume',exact:true}).count(), 1);
+        await disable(page);
+        await page.evaluate(() => HarmonicReaderMode.clearReadAloud());
+        await enable(page);
+        assert.equal(await page.locator('harmonic-listen').count(), 0);
+    } finally { await page.close(); }
+});
+
 test('read aloud only appears in reader mode and restores playback controls on return', async () => {
     const page = await article(true);
     const idle = {count:0,rate:1};
@@ -705,7 +780,7 @@ test('read aloud matches the reader theme and fits one control row on phones', a
         await enable(page);
         await page.evaluate(() => HarmonicReaderMode.readAloudTick({count:30,index:2,playing:true,rate:1,url:location.href,title:document.title}));
         await page.evaluate(() => document.fonts.ready);
-        await page.waitForTimeout(300); // Measure settled spacing after the Listen entrance.
+        await page.waitForTimeout(300); // Measure settled spacing after the player expands.
         const metrics = await page.evaluate(() => {
             const host=document.querySelector('harmonic-listen');
             const controls=[...host.shadowRoot.querySelectorAll('button,select')].filter(el=>!el.closest('[inert],[hidden]'));

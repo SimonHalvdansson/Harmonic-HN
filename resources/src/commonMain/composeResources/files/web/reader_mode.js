@@ -1,5 +1,5 @@
 (function() {
-    if (window.HarmonicReaderMode && window.HarmonicReaderMode.version === 20) {
+    if (window.HarmonicReaderMode && window.HarmonicReaderMode.version === 21) {
         return;
     }
 
@@ -918,7 +918,7 @@
         };
     }
 
-    function enable() {
+    function enable(readAloudEnabled) {
         try {
             if (window[STATE_KEY] && window[STATE_KEY].enabled) {
                 return "enabled";
@@ -939,6 +939,7 @@
 
             window[STATE_KEY] = {
                 enabled: true,
+                readAloudEnabled: readAloudEnabled,
                 page: null,
                 viewport: null,
                 bodyTransition: captureTransitionStyles(document.body),
@@ -978,6 +979,8 @@
                 // Desktop-width or absent viewport metadata otherwise scales down the entire reader.
                 state.viewport = setReaderViewport();
                 correctReaderContrast(document.getElementById("harmonic-reader-mode"));
+                // Lay out the reader with the controls in place before its first frame.
+                if (state.readAloudEnabled) renderReadAloud(speechState || {count:0});
                 document.title = title || originalTitle;
                 window.scrollTo(0, 0);
                 animateIn(document.getElementById("harmonic-reader-mode") || document.body, transitionId);
@@ -1033,23 +1036,19 @@
 
     // Host-driven controls: speech survives document changes and app backgrounding.
     var speechCommand = null;
+    var speechState = null;
     var speechTheme = null;
     // Material Symbols Rounded, fill 0, weight 400, optical size 24 (official Android vectors).
     var speechIcons = {"listen":"<svg viewBox=\"0 0 960 960\" aria-hidden=\"true\"><path d=\"M760,479Q760,396 716,327.5Q672,259 598,225Q583,218 576,203.5Q569,189 574,174Q580,158 595.5,151Q611,144 627,151Q724,194 782,282.5Q840,371 840,479Q840,587 782,675.5Q724,764 627,807Q611,814 595.5,807Q580,800 574,784Q569,769 576,754.5Q583,740 598,733Q672,699 716,630.5Q760,562 760,479ZM280,600L160,600Q143,600 131.5,588.5Q120,577 120,560L120,400Q120,383 131.5,371.5Q143,360 160,360L280,360L412,228Q431,209 455.5,219.5Q480,230 480,257L480,703Q480,730 455.5,740.5Q431,751 412,732L280,600ZM660,480Q660,522 641,559.5Q622,597 591,621Q581,627 570.5,621.5Q560,616 560,604L560,354Q560,342 570.5,336.5Q581,331 591,337Q622,362 641,400Q660,438 660,480ZM400,354L314,440L200,440L200,520L314,520L400,606L400,354ZM300,480L300,480L300,480L300,480L300,480L300,480L300,480Z\"/></svg>","play":"<svg viewBox=\"0 0 960 960\" aria-hidden=\"true\"><path d=\"M320,687L320,273Q320,256 332,244.5Q344,233 360,233Q365,233 370.5,234.5Q376,236 381,239L707,446Q716,452 720.5,461Q725,470 725,480Q725,490 720.5,499Q716,508 707,514L381,721Q376,724 370.5,725.5Q365,727 360,727Q344,727 332,715.5Q320,704 320,687ZM400,480L400,480L400,480L400,480ZM400,614L610,480L400,346L400,614Z\"/></svg>","pause":"<svg viewBox=\"0 0 960 960\" aria-hidden=\"true\"><path d=\"M600,760Q567,760 543.5,736.5Q520,713 520,680L520,280Q520,247 543.5,223.5Q567,200 600,200L680,200Q713,200 736.5,223.5Q760,247 760,280L760,680Q760,713 736.5,736.5Q713,760 680,760L600,760ZM280,760Q247,760 223.5,736.5Q200,713 200,680L200,280Q200,247 223.5,223.5Q247,200 280,200L360,200Q393,200 416.5,223.5Q440,247 440,280L440,680Q440,713 416.5,736.5Q393,760 360,760L280,760ZM600,680L680,680L680,280L600,280L600,680ZM280,680L360,680L360,280L280,280L280,680ZM280,280L280,280L280,680L280,680L280,280ZM600,280L600,280L600,680L600,680L600,280Z\"/></svg>","previous":"<svg viewBox=\"0 0 960 960\" aria-hidden=\"true\"><path d=\"M220,680L220,280Q220,263 231.5,251.5Q243,240 260,240Q277,240 288.5,251.5Q300,263 300,280L300,680Q300,697 288.5,708.5Q277,720 260,720Q243,720 231.5,708.5Q220,697 220,680ZM678,679L430,513Q421,507 416.5,498.5Q412,490 412,480Q412,470 416.5,461.5Q421,453 430,447L678,281Q683,277 689,276Q695,275 700,275Q716,275 728,286Q740,297 740,315L740,645Q740,663 728,674Q716,685 700,685Q695,685 689,684Q683,683 678,679ZM660,480L660,480L660,480L660,480ZM660,570L660,390L524,480L660,570Z\"/></svg>","stop":"<svg viewBox=\"0 0 960 960\" aria-hidden=\"true\"><path d=\"M240,640L240,320Q240,287 263.5,263.5Q287,240 320,240L640,240Q673,240 696.5,263.5Q720,287 720,320L720,640Q720,673 696.5,696.5Q673,720 640,720L320,720Q287,720 263.5,696.5Q240,673 240,640ZM320,640L640,640Q640,640 640,640Q640,640 640,640L640,320Q640,320 640,320Q640,320 640,320L320,320Q320,320 320,320Q320,320 320,320L320,640Q320,640 320,640Q320,640 320,640ZM480,480Q480,480 480,480Q480,480 480,480L480,480Q480,480 480,480Q480,480 480,480L480,480Q480,480 480,480Q480,480 480,480L480,480Q480,480 480,480Q480,480 480,480L480,480Z\"/></svg>","next":"<svg style=\"transform:scaleX(-1)\" viewBox=\"0 0 960 960\" aria-hidden=\"true\"><path d=\"M220,680L220,280Q220,263 231.5,251.5Q243,240 260,240Q277,240 288.5,251.5Q300,263 300,280L300,680Q300,697 288.5,708.5Q277,720 260,720Q243,720 231.5,708.5Q220,697 220,680ZM678,679L430,513Q421,507 416.5,498.5Q412,490 412,480Q412,470 416.5,461.5Q421,453 430,447L678,281Q683,277 689,276Q695,275 700,275Q716,275 728,286Q740,297 740,315L740,645Q740,663 728,674Q716,685 700,685Q695,685 689,684Q683,683 678,679ZM660,480L660,480L660,480L660,480ZM660,570L660,390L524,480L660,570Z\"/></svg>"};
-    function readAloudTick(state) {
-        var host = document.querySelector("harmonic-listen");
+    function renderReadAloud(state) {
         var reader = document.getElementById("harmonic-reader-mode");
-        if (!reader) {
-            if (host) host.remove();
-            var pendingCommand = speechCommand;
-            speechCommand = null;
-            return JSON.stringify(pendingCommand);
-        }
+        if (!reader) return;
+        var host = reader.querySelector("harmonic-listen");
         if (!host) {
-            var heading = reader.querySelector("h1");
-            if (heading && document.getElementById("harmonic-reader-article")) {
+            var article = document.getElementById("harmonic-reader-article");
+            if (article) {
                 host = document.createElement("harmonic-listen");
-                host.style.cssText = "display:block!important;position:sticky!important;top:0!important;z-index:20!important;margin:12px 0 24px!important;";
+                host.style.cssText = "display:block!important;position:static!important;margin:12px 0 24px!important;";
                 var shadow = host.attachShadow({mode:"open"});
                 shadow.innerHTML = '<style>' +
                     ':host{font-size:14px}*{box-sizing:border-box}[hidden]{display:none!important}' +
@@ -1072,8 +1071,6 @@
                     '.rates button{padding:0 6px;flex:1 0 40px;border-radius:12px;color:var(--muted)}.rates button[aria-pressed=true]{background:var(--accent);color:var(--page)}' +
                     '.status,.notice{flex:1 1 100%;padding:3px 12px 2px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}' +
                     '@media(prefers-reduced-motion:no-preference){' +
-                    ':host{animation:listen-appear .18s ease-out both}' +
-                    '@keyframes listen-appear{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}' +
                     'button{transition:background .15s,filter .15s}' +
                     '.start{transition:opacity .14s ease,transform .18s ease,visibility 0s .18s}' +
                     '.bar:not(.active) .start{transition-delay:.06s,.06s,0s}' +
@@ -1136,7 +1133,7 @@
                 });
                 var byline = document.getElementById("harmonic-reader-byline");
                 if (byline) byline.setAttribute("data-harmonic-listen-header", "true");
-                (byline || heading).insertAdjacentElement("afterend", host);
+                article.insertAdjacentElement("beforebegin", host);
             }
         }
         if (host && host.shadowRoot) {
@@ -1192,17 +1189,30 @@
                 }
             }
         }
+    }
+
+    function readAloudTick(state) {
+        speechState = state;
+        var readerState = window[STATE_KEY];
+        if (readerState && readerState.enabled) {
+            readerState.readAloudEnabled = true;
+            renderReadAloud(state);
+        }
         var command = speechCommand;
         speechCommand = null;
         return JSON.stringify(command);
     }
 
     window.HarmonicReaderMode = {
-        version: 20,
+        version: 21,
         clearReadAloud: function() {
             speechCommand = null;
-            var host = document.querySelector("harmonic-listen");
+            speechState = null;
+            if (window[STATE_KEY]) window[STATE_KEY].readAloudEnabled = false;
+            var host = document.querySelector("#harmonic-reader-mode harmonic-listen");
             if (host) host.remove();
+            var byline = document.getElementById("harmonic-reader-byline");
+            if (byline) byline.removeAttribute("data-harmonic-listen-header");
         },
         readAloudTick: readAloudTick,
         setReadAloudTheme: function(theme) { speechTheme = theme; },

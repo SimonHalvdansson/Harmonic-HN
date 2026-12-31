@@ -13,6 +13,25 @@ class NativeReaderModeSessionTest {
     private val theme = ReaderModeTheme(true, "#fff", "#111", "#111", "#555", "#00f", "#ddd", "#eee", fontSizePx = 17)
 
     @Test
+    fun readerOpensWithListenOnlyWhenEnabledAndSupported() = runTest {
+        val commands = mutableListOf<String>()
+        val session = NativeReaderModeSession(this, { commands += it; "enabled" }, script = { "reader source" })
+        val defaults = reading.copy(readerModeDefault = true)
+        session.configure(defaults, readAloudSupported = true) { theme }
+        session.navigationStarted("https://example.com/article")
+        session.pageFinished()
+        runCurrent()
+        assertTrue(commands.last().endsWith("HarmonicReaderMode.enable(true);"))
+        session.configure(defaults.copy(readAloudEnabled = false), readAloudSupported = true) { theme }
+        runCurrent()
+        assertTrue(commands.last().endsWith("HarmonicReaderMode.enable();"))
+        session.configure(defaults) { theme }
+        runCurrent()
+        assertTrue(commands.last().endsWith("HarmonicReaderMode.enable();"))
+        session.dispose()
+    }
+
+    @Test
     fun defaultEnableManualDisableAndNavigationUseSharedPolicy() = runTest {
         val commands = mutableListOf<String>()
         val session = NativeReaderModeSession(this, { command ->

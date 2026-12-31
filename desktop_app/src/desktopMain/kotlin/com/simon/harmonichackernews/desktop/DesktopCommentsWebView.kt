@@ -383,7 +383,7 @@ internal fun DesktopCommentsWebViewScaffold(
     }
     SideEffect { session.navigation = navigation }
     LaunchedEffect(session, reading, colors, dark) {
-        session.reader?.configure(reading) {
+        session.reader?.configure(reading, readAloudSupported = DesktopReadAloud.supported) {
             ReaderModeResources.theme(colors, !dark, reading)
         }
     }

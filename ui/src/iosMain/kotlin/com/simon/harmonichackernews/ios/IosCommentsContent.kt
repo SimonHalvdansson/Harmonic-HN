@@ -318,8 +318,8 @@ internal fun IosCommentsContent(
             )
         }
     }
-    LaunchedEffect(host.webView, reading, readerColors, appearance.dark) {
-        if (reading != null) host.webView?.reader?.configure(reading) {
+    LaunchedEffect(host.webView, reading, readerColors, appearance.dark, readAloud) {
+        if (reading != null) host.webView?.reader?.configure(reading, readAloudSupported = readAloud != null) {
             ReaderModeResources.theme(readerColors, !appearance.dark, reading)
         }
     }

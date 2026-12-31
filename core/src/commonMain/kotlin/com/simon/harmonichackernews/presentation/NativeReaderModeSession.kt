@@ -28,9 +28,15 @@ class NativeReaderModeSession(
     private var eligible = false
     private var disposed = false
     private var theme: (suspend () -> ReaderModeTheme)? = null
+    private var readAloudEnabled = false
 
-    fun configure(reading: ReadingPreferences, theme: suspend () -> ReaderModeTheme) {
+    fun configure(
+        reading: ReadingPreferences,
+        readAloudSupported: Boolean = false,
+        theme: suspend () -> ReaderModeTheme,
+    ) {
         this.theme = theme
+        readAloudEnabled = readAloudSupported && reading.readAloudEnabled
         val restore = machine.state.enabled && (!reading.readerModeEnabled || !reading.integratedWebView)
         machine.configure(reading.readerModeEnabled, reading.integratedWebView, reading.readerModeDefault)
         publish()
@@ -95,7 +101,7 @@ class NativeReaderModeSession(
     private suspend fun apply(enabled: Boolean, feedback: Boolean) {
         val currentTheme = theme?.invoke() ?: return
         val result = ReaderModeScriptProtocol.parseStatus(evaluateCurrent(
-            ReaderModeScriptProtocol.applyCommand(script(), currentTheme, enabled),
+            ReaderModeScriptProtocol.applyCommand(script(), currentTheme, enabled, readAloudEnabled = readAloudEnabled),
         ))
         machine.applyResult(result)
         publish()
