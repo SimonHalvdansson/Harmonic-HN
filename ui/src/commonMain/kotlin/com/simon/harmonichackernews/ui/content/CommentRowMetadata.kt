@@ -163,7 +163,8 @@ internal fun CommentMeta(
                         visible = newAccount,
                         enter = fadeIn(if (animateChanges) tween(120) else snap()) +
                             expandHorizontally(if (animateChanges) contentTween() else snap(), expandFrom = Alignment.Start),
-                        exit = fadeOut(snap()),
+                        exit = fadeOut(if (animateChanges) tween(120) else snap()) +
+                            shrinkHorizontally(if (animateChanges) contentTween() else snap(), shrinkTowards = Alignment.Start),
                     ) {
                         CommentAuthorBadge(
                             "NEW", metaColor, fontFamily,

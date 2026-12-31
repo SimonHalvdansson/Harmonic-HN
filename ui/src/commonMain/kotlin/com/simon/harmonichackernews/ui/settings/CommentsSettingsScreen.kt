@@ -13,6 +13,11 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.ui.theme.pageBackground
@@ -35,6 +40,7 @@ import com.simon.harmonichackernews.settings.CommentVolumeNavigationMode
 import com.simon.harmonichackernews.settings.CommentsProvider
 import com.simon.harmonichackernews.ui.content.CommentRow
 import com.simon.harmonichackernews.ui.content.SettingsCommentPreviewModel
+import kotlinx.coroutines.delay
 
 data class CommentsSettingsUiState(
     val displayStyle: DisplayStyle,
@@ -150,6 +156,13 @@ fun CommentsSettingsScreen(
     focusHideComments: Boolean = LocalSettingsFocusHideComments.current,
 ) {
     val listState = rememberSettingsListState()
+    var previewNewAccount by remember { mutableStateOf(false) }
+    LaunchedEffect(previewNewAccount) {
+        if (previewNewAccount) {
+            delay(5_000)
+            previewNewAccount = false
+        }
+    }
     SettingsPage(
         title = stringResource(Res.string.settings_section_comments),
         showNavigation = showNavigation,
@@ -169,7 +182,7 @@ fun CommentsSettingsScreen(
                         CommentRow(
                             model = SettingsCommentPreviewModel.copy(
                                 author = "willow",
-                                newAccount = state.showNewAccountBadges,
+                                newAccount = previewNewAccount && state.showNewAccountBadges,
                             ),
                             style = state.toPreviewCommentRowStyle(),
                         )
@@ -235,16 +248,6 @@ fun CommentsSettingsScreen(
                 )
             }
             row {
-                BooleanRow(
-                    "New account badges",
-                    Res.drawable.ic_label,
-                    state.showNewAccountBadges,
-                    CommentsBooleanSetting.ShowNewAccountBadges,
-                    onBooleanChanged,
-                    summary = "Show NEW for accounts under 14 days old",
-                )
-            }
-            row {
                 NavigationSwitchSettingRow(
                     title = "Thread depth indicators",
                     summary = state.depthModeLabel,
@@ -288,6 +291,19 @@ fun CommentsSettingsScreen(
                     CommentsBooleanSetting.MarkNewComments,
                     onBooleanChanged,
                     summary = "Highlights newly added comments",
+                )
+            }
+            row {
+                BooleanRow(
+                    "New account badges",
+                    Res.drawable.ic_label,
+                    state.showNewAccountBadges,
+                    CommentsBooleanSetting.ShowNewAccountBadges,
+                    onChanged = { setting, enabled ->
+                        previewNewAccount = enabled
+                        onBooleanChanged(setting, enabled)
+                    },
+                    summary = "Show NEW for the first 14 days",
                 )
             }
         }
