@@ -6,10 +6,8 @@ import com.simon.harmonichackernews.network.StableHash
 import com.simon.harmonichackernews.serialization.JsonObject
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.serialization.Serializable
 
-/** Eager, user-independent content. Preserve field order for legacy Protobuf cache decoding. */
-@Serializable
+/** Eager, user-independent content shared by fresh and cached threads. */
 data class PreparedCommentThread(
     val schemaVersion: Int,
     val textPreparationVersion: Int,
@@ -127,14 +125,12 @@ data class PreparedCommentThread(
     }
 }
 
-@Serializable
 data class PreparedCommentStory(
     val id: Int, val title: String, val points: Int, val createdAtEpochSeconds: Int,
     val type: String, val author: String, val storyId: Int, val parentId: Int,
     val storyTitle: String, val url: String, val text: String,
 )
 
-@Serializable
 data class PreparedCommentRecord(
     val id: Int, val parentId: Int, val author: String, val createdAtEpochSeconds: Int,
     val html: String,

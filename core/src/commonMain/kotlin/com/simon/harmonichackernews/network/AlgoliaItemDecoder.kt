@@ -19,10 +19,6 @@ class AlgoliaStorySummary internal constructor(
     val topLevelCommentIds: List<Int> = emptyList(),
     val preparedThread: PreparedCommentThread? = null,
 ) {
-    /** Keeps benchmark raw/summary writes identical while comparing alternative sidecar encodings. */
-    fun withoutPreparedThread(): AlgoliaStorySummary =
-        AlgoliaStorySummary(metadata, descendants, topLevelCommentIds)
-
     fun encode(fallbackId: Int): String =
         JSONParser.compactAlgoliaStoryFields(metadata, fallbackId, descendants, topLevelCommentIds)
 }
