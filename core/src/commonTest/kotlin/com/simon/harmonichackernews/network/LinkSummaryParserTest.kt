@@ -44,7 +44,13 @@ class LinkSummaryParserTest {
         )!!
         assertEquals("Comment by tptacek", summary.title)
         assertEquals("First paragraph.\n\n* A & B\nNext line.\n\nFinal paragraph.", summary.description)
-        assertEquals(1, summary.commentTextVersion)
+        assertTrue(LinkSummaryParser.isHackerNewsComment(summary))
+        assertTrue(StoryPreviewRepository.isValidSummary(summary.finalUrl, summary))
+        val legacy = summary.copy(commentTextVersion = 1, comment = null)
+        assertFalse(StoryPreviewRepository.isValidSummary(summary.finalUrl, legacy))
+        assertEquals(43025038, summary.comment?.id)
+        assertEquals(1739365814, summary.comment?.createdAtEpochSeconds)
+        assertEquals(3, summary.comment?.descendantCount)
         assertEquals(summary, LinkSummaryCodec.decode(LinkSummaryCodec.encode(summary)))
     }
 
@@ -57,6 +63,7 @@ class LinkSummaryParserTest {
         )!!
         assertTrue(summary.description.startsWith("Intro.\n\nMore words."))
         assertTrue(summary.description.endsWith("…"))
+        assertEquals("Intro.<p>${"More words. ".repeat(700)}", summary.comment?.text)
     }
 
     @Test

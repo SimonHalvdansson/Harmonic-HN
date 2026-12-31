@@ -1,6 +1,7 @@
 package com.simon.harmonichackernews
 
 import com.simon.harmonichackernews.data.Story
+import com.simon.harmonichackernews.network.selectAlgoliaHitFields
 import com.simon.harmonichackernews.utils.StorySearchRanking
 import io.ktor.http.URLBuilder
 import kotlin.time.Clock
@@ -56,6 +57,7 @@ class StorySearchController(
 
     fun buildTopStoriesUrl(startTime: Int, hitsPerPage: Int, page: Int = 0): String {
         return URLBuilder("https://hn.algolia.com/api/v1/search").apply {
+            selectAlgoliaHitFields()
             parameters.append("tags", "story")
             parameters.append("numericFilters", "created_at_i>$startTime")
             parameters.append("hitsPerPage", hitsPerPage.toString())
@@ -69,6 +71,7 @@ class StorySearchController(
         else
             "https://hn.algolia.com/api/v1/search_by_date"
         val builder = URLBuilder(endpoint).apply {
+            selectAlgoliaHitFields()
             parameters.append("query", query.orEmpty())
             parameters.append("tags", "story")
             parameters.append("hitsPerPage", hitsPerPage.toString())

@@ -377,7 +377,7 @@ internal fun handleDesktopBack(
             commentsController.requestDismissLinkPreview()
         commentsController?.isCommentActionOverlayShowing() == true ->
             commentsController.requestDismissCommentActions()
-        commentsController?.searchDialogVisible == true -> commentsController.dismissCommentSearch()
+        commentsController?.commentResultsVisible == true -> commentsController.dismissCommentResults()
         storiesController?.isHeaderMenuShowing() == true ->
             storiesController.requestDismissHeaderMenu()
         commentsController?.isWebsiteVisible() == true -> commentsController.requestExpandSheet()
@@ -429,7 +429,7 @@ private fun DesktopAppContent(
         commentsController?.isHeaderMenuShowing() == true ||
         commentsController?.isLinkPreviewOverlayShowing() == true ||
         commentsController?.isCommentActionOverlayShowing() == true ||
-        commentsController?.searchDialogVisible == true
+        commentsController?.commentResultsVisible == true
     var overlayTransitionSettled by remember { mutableStateOf(!composeOverlayVisible) }
     LaunchedEffect(composeOverlayVisible) {
         if (composeOverlayVisible) {
@@ -471,7 +471,7 @@ private fun DesktopAppContent(
         linkPreview = commentsController
             ?.takeIf {
                 navigation.currentDestination == MainDestination.STORY &&
-                    it.isLinkPreviewOverlayShowing() && !it.searchDialogVisible
+                    it.isLinkPreviewOverlayShowing() && !it.commentResultsVisible
             }
             ?.let { controller ->
                 { DesktopInsetContent(titleBarInset) { DesktopCommentLinkPreview(app, scene, controller) } }

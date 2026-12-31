@@ -69,6 +69,7 @@ object StoryRowModelFactory {
             linkSummaryDescription = item.presentation.linkSummaryDescription,
             aiSummaryText = item.presentation.aiSummaryText,
             points = item.score,
+            isDead = item.isDead && !item.isComment,
             createdAtEpochSeconds = item.createdAtEpochSeconds,
             commentCount = item.descendantCount,
             fullDomain = fullDomain,
@@ -99,6 +100,7 @@ object StoryRowModelFactory {
             linkSummaryDescription = story.linkSummaryDescription,
             aiSummaryText = story.aiSummaryText,
             points = story.score,
+            isDead = story.isDead && !story.isComment,
             createdAtEpochSeconds = story.createdAtEpochSeconds,
             commentCount = story.descendants,
             fullDomain = fullDomain,
@@ -118,6 +120,7 @@ object StoryRowModelFactory {
         linkSummaryDescription: String?,
         aiSummaryText: String?,
         points: Int,
+        isDead: Boolean,
         createdAtEpochSeconds: Int,
         commentCount: Int,
         fullDomain: String,
@@ -141,6 +144,7 @@ object StoryRowModelFactory {
                 titlePresentation.text
             },
             titleBadge = titlePresentation.badge,
+            isDead = isDead,
             previewText = resources.previewText
                 ?: linkSummaryDescription
                 ?: aiSummaryText.orEmpty(),

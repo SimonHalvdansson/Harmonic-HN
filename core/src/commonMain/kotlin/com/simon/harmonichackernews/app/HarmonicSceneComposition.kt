@@ -44,6 +44,7 @@ class HarmonicSceneComposition internal constructor(
         navigation = navigation,
         externalLinks = app.externalLinks,
         userMessages = userMessages,
+        cachedComment = { app.previewResources.peekCommentSummary(it)?.comment },
     )
 
     private var closed = false

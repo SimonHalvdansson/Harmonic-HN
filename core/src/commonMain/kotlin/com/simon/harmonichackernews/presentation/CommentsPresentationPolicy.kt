@@ -44,8 +44,8 @@ object CommentsPresentationPolicy {
     ): PollLoadAction = when {
         !active || loadStarted || story == null || story.isComment -> PollLoadAction.NONE
         story.pollOptionIds != null -> PollLoadAction.LOAD_KNOWN_OPTIONS
-        lookupStarted || story.id <= 0 || !StoryTitlePolicy.mayDescribePoll(story.title) ->
-            PollLoadAction.NONE
+        lookupStarted || story.id <= 0 -> PollLoadAction.NONE
+        !story.isPoll && !StoryTitlePolicy.mayDescribePoll(story.title) -> PollLoadAction.NONE
         else -> PollLoadAction.LOOK_UP_OPTIONS
     }
 
@@ -59,7 +59,8 @@ object CommentsPresentationPolicy {
         target.isComment = source.isComment
         target.text = source.text
         target.kids = source.kids
-        target.pollOptionIds = source.pollOptionIds
+        target.isPoll = source.isPoll
+        if (target.pollOptionIds == null) target.pollOptionIds = source.pollOptionIds
         target.descendants = source.descendants
         target.parentId = source.parentId
         target.loaded = true

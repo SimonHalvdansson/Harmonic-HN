@@ -62,6 +62,17 @@ class LicensesScreenTest {
                 }
             }
         }
+        val mitHeader = compose.onNodeWithText("MIT License")
+        val latex = entries.single { it.name == "Compose LaTeX" }
+        val latexRow = compose.onNodeWithContentDescription(
+            "${latex.name}, ${latex.licenseType}, by ${latex.creator}. View license details.",
+        )
+        latexRow.assertExists()
+        mitHeader.performScrollTo().performClick()
+        latexRow.assertDoesNotExist()
+        mitHeader.performClick()
+        latexRow.assertExists()
+
         for ((name, notice) in mapOf(
             "Compose LaTeX" to "Copyright (c) 2026 huarangmeng",
             "KaTeX math fonts" to "Copyright (c) 2018 Khan Academy",
@@ -78,7 +89,7 @@ class LicensesScreenTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }
             compose.runOnIdle { assertEquals(previousOpenCount, opened.size) }
-            compose.onNodeWithText("Project website").performClick()
+            compose.onNodeWithText("Open project").performClick()
             compose.runOnIdle { assertEquals(entry.url, opened.last()) }
             compose.onNodeWithContentDescription("Back to licenses").performClick()
         }

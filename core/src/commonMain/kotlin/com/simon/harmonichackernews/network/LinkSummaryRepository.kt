@@ -6,6 +6,7 @@ import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.Node
 import com.fleeksoft.ksoup.nodes.TextNode
 import com.fleeksoft.ksoup.select.Selector
+import com.simon.harmonichackernews.data.StorySnapshot
 import com.simon.harmonichackernews.serialization.JsonObject
 import com.simon.harmonichackernews.utils.HtmlTextUtils
 import com.simon.harmonichackernews.utils.RelativeTimeFormatter
@@ -23,6 +24,7 @@ import io.ktor.utils.io.cancel
 import io.ktor.utils.io.readAvailable
 import kotlinx.io.Buffer
 import kotlinx.io.readByteArray
+import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
 data class LinkSummary(
@@ -40,6 +42,7 @@ data class LinkSummary(
     val storyPoints: Int = -1,
     val storyComments: Int = -1,
     val storyUrl: String = "",
+    val comment: StorySnapshot? = null,
 )
 
 object LinkSummaryCodec {
@@ -58,6 +61,9 @@ object LinkSummaryCodec {
         .put("storyPoints", summary.storyPoints)
         .put("storyComments", summary.storyComments)
         .put("storyUrl", summary.storyUrl)
+        .apply {
+            summary.comment?.let { put("comment", Json.encodeToJsonElement(StorySnapshot.serializer(), it)) }
+        }
         .toString()
 
     fun decode(serialized: String?): LinkSummary? {
@@ -79,6 +85,9 @@ object LinkSummaryCodec {
                 storyPoints = json.optInt("storyPoints", -1),
                 storyComments = json.optInt("storyComments", -1),
                 storyUrl = json.optString("storyUrl", ""),
+                comment = json.optJSONObject("comment")?.let {
+                    Json.decodeFromJsonElement(StorySnapshot.serializer(), it.toJsonElement())
+                },
             )
         }.getOrNull()
     }
@@ -270,6 +279,7 @@ class KtorLinkSummaryRepository(
 object LinkSummaryParser {
     const val XKCD_COMIC_CONTENT_TYPE = "application/vnd.xkcd.comic+json"
     const val HACKER_NEWS_ITEM_CONTENT_TYPE = "application/vnd.hacker-news.item+json"
+    internal const val COMMENT_TEXT_VERSION = 2
     private const val HACKER_NEWS_COMMENT_SITE_NAME = "Hacker News · comment"
     private const val HACKER_NEWS_STORY_SITE_NAME = "Hacker News · story"
     private const val MAX_DESCRIPTION_CHARS = 600
@@ -496,6 +506,10 @@ object LinkSummaryParser {
         summary.contentType == HACKER_NEWS_ITEM_CONTENT_TYPE &&
             summary.siteName == HACKER_NEWS_STORY_SITE_NAME
 
+    fun isHackerNewsComment(summary: LinkSummary): Boolean =
+        summary.contentType == HACKER_NEWS_ITEM_CONTENT_TYPE &&
+            summary.siteName == HACKER_NEWS_COMMENT_SITE_NAME
+
     fun extractHackerNewsItem(
         json: String?,
         pageUrl: String,
@@ -513,19 +527,35 @@ object LinkSummaryParser {
                 firstNonEmpty(clean(item.optString("title")), fallbackTitle)
             }
             if (title.isEmpty()) return null
-            val body = cleanHackerNewsText(item.optString("text"))
+            val text = item.optString("text")
+            val body = cleanHackerNewsText(text)
+            val time = item.optInt("time")
             LinkSummary(
                 title = title,
                 siteName = if (comment) HACKER_NEWS_COMMENT_SITE_NAME else HACKER_NEWS_STORY_SITE_NAME,
                 author = author,
-                publishedTime = item.optInt("time").takeIf { it > 0 }?.let {
+                publishedTime = time.takeIf { it > 0 }?.let {
                     RelativeTimeFormatter.format(it.toLong(), Clock.System.now().toEpochMilliseconds())
                 }.orEmpty(),
                 language = "en",
                 contentType = HACKER_NEWS_ITEM_CONTENT_TYPE,
                 description = HtmlTextUtils.normalizeAndTruncatePlainText(body, MAX_DESCRIPTION_CHARS),
                 finalUrl = pageUrl,
-                commentTextVersion = if (comment) 1 else 0,
+                commentTextVersion = if (comment) COMMENT_TEXT_VERSION else 0,
+                comment = if (comment) {
+                    val id = item.optInt("id", hackerNewsItemId(pageUrl)?.toIntOrNull() ?: 0)
+                    StorySnapshot(
+                        id = id,
+                        author = author,
+                        title = title,
+                        text = StoryTextProcessor.preprocessHtml(text),
+                        url = HackerNewsLinks.itemUrl(id),
+                        createdAtEpochSeconds = time,
+                        isComment = true,
+                        parentId = item.optInt("parent"),
+                        descendantCount = item.optJSONArray("kids")?.length() ?: 0,
+                    )
+                } else null,
                 storyMetadataVersion = if (comment) 0 else 1,
                 storyPoints = if (comment) -1 else item.optInt("score", -1),
                 storyComments = if (comment) -1 else item.optInt("descendants", -1),

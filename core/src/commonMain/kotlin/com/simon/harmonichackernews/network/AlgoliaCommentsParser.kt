@@ -51,6 +51,16 @@ data class AlgoliaCommentsResponse(
     val id: Int = 0,
     val cacheSummary: AlgoliaStorySummary? = null,
 ) {
+    val pollOptionIds: List<Int> get() = cacheSummary?.pollOptionIds.orEmpty()
+
+    internal fun applyPollMetadata(story: Story) {
+        if (story.isComment || type == "comment") return
+        if (type == "poll") story.isPoll = true
+        if (story.pollOptionIds == null && pollOptionIds.isNotEmpty()) {
+            story.pollOptionIds = pollOptionIds.toIntArray()
+        }
+    }
+
     fun updateStoryInformation(story: Story, oldCommentCount: Int): Boolean {
         cacheSummary?.topLevelCommentIds?.takeIf { it.isNotEmpty() }?.let {
             story.kids = it.toIntArray()
@@ -70,6 +80,7 @@ data class AlgoliaCommentsResponse(
             story.rootStoryId = storyId
             story.rootStoryTitle = storyTitle
         } else {
+            applyPollMetadata(story)
             story.title = title
             story.isLink = url.isNotEmpty() && url != JSON_NULL_LITERAL
             story.url = if (story.isLink) url else HackerNewsLinks.itemUrl(story.id)

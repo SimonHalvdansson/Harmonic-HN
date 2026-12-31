@@ -57,6 +57,7 @@ object UserPreferenceKeys {
     const val FONT = "pref_font"
     const val APPLY_FONT_EVERYWHERE = "pref_apply_font_everywhere"
     const val HIDE_JOBS = "pref_hide_jobs"
+    const val HIDE_DEAD_POSTS = "pref_hide_dead_posts"
     const val SWIPE_TO_HIDE = "pref_swipe_to_hide"
     const val HIDE_CLICKED = "pref_hide_clicked"
     const val ALWAYS_OPEN_COMMENTS = "pref_always_open_comments"
@@ -108,6 +109,7 @@ object UserPreferenceKeys {
     const val COMMENTS_DISABLE_SWIPE_BACK = "pref_comments_disable_swipeback"
     const val COMMENT_DIVIDERS = "pref_comment_dividers"
     const val MARK_NEW_COMMENTS = "pref_mark_new_comments"
+    const val SHOW_NEW_ACCOUNT_BADGES = "pref_show_new_account_badges"
     const val HIGHLIGHT_COMMENT_META = "pref_highlight_comment_meta"
     const val EXPAND_COLLECTED_LINKS = "pref_expand_collected_links"
     const val COLLECT_LINKS_IN_COMMENTS = "pref_collect_links_in_comments"
@@ -232,6 +234,7 @@ class StoredUserSettings(
                 ),
                 font = preferredFont(),
                 hideJobs = boolean(UserPreferenceKeys.HIDE_JOBS, false),
+                hideDeadPosts = boolean(UserPreferenceKeys.HIDE_DEAD_POSTS, false),
                 swipeToHide = boolean(UserPreferenceKeys.SWIPE_TO_HIDE, false),
                 alwaysOpenComments = boolean(UserPreferenceKeys.ALWAYS_OPEN_COMMENTS, false),
                 pagination = boolean(UserPreferenceKeys.PAGINATION_MODE, false),
@@ -337,6 +340,7 @@ class StoredUserSettings(
                 spacing = RowSpacingPreferences.sanitize(integer(UserPreferenceKeys.COMMENT_SPACING, RowSpacingPreferences.DEFAULT)),
                 showDividers = boolean(UserPreferenceKeys.COMMENT_DIVIDERS, false),
                 markNewComments = boolean(UserPreferenceKeys.MARK_NEW_COMMENTS, true),
+                showNewAccountBadges = boolean(UserPreferenceKeys.SHOW_NEW_ACCOUNT_BADGES, true),
                 highlightMetadata = boolean(UserPreferenceKeys.HIGHLIGHT_COMMENT_META, false),
                 expandedReferenceLinks = boolean(UserPreferenceKeys.EXPAND_COLLECTED_LINKS, true),
                 collectReferenceLinks =

@@ -73,6 +73,9 @@ class HiddenStoryRowsTest {
         assertEquals(listOf(2, 3), filter.apply(rows, emptySet()) { it.id != 1 }.map(Story::id))
         assertTrue(HiddenStoryPolicy.supports(StoryType.LAST_WEEK))
         assertTrue(HiddenStoryPolicy.supports(StoryType.UNSLOP))
+        StoryType.additionalFrontpages
+            .filter { it.isScrapedFrontpage && !it.usesCommentRows() }
+            .forEach { assertTrue(HiddenStoryPolicy.supports(it), it.name) }
         listOf(StoryType.BOOKMARKS, StoryType.HISTORY, StoryType.FAVORITES,
             StoryType.UPVOTED, StoryType.BEST_COMMENTS, StoryType.HIGHLIGHTS).forEach {
             assertFalse(HiddenStoryPolicy.supports(it))

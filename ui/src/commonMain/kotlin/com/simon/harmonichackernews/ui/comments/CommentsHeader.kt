@@ -394,6 +394,7 @@ fun CommentsHeader(
                                                 StoryTitleText(
                                                     text = storyTitle.text,
                                                     badge = storyTitle.badge,
+                                                    isDead = story.isDead && !story.isComment,
                                                     // Preserve text when its wrapping is unchanged. When the
                                                     // image crosses the title, fade through at the two endpoints.
                                                     modifier = Modifier.sharedElement(

@@ -49,7 +49,10 @@ class ReferenceLinkPreviewRuntime(
         if (url.isBlank()) return
         loadJob?.cancel()
         val generation = mutableState.value.generation + 1
-        val known = resolvedSummary?.takeIf { !forceRefresh && StoryPreviewRepository.isValidSummary(url, it) }
+        val known = if (forceRefresh) null else {
+            resolvedSummary?.takeIf { StoryPreviewRepository.isValidSummary(url, it) }
+                ?: previews.peekCommentSummary(url)
+        }
         val initialUrl = known?.finalUrl?.takeIf(String::isNotBlank) ?: url
         mutableState.value = ReferenceLinkPreviewState(
             url = initialUrl,

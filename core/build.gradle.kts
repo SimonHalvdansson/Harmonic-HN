@@ -39,7 +39,6 @@ kotlin {
             api(libs.kotlinx.io.core)
             api(libs.ktor.client.core)
             api(libs.kotlinx.serialization.json)
-            implementation(libs.kotlinx.serialization.protobuf)
             implementation(libs.ksoup)
             implementation(libs.kuri)
             implementation(libs.kotlinx.collections.immutable)

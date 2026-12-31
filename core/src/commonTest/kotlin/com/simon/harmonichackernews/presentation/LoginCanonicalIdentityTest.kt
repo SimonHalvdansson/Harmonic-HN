@@ -5,6 +5,7 @@ import com.simon.harmonichackernews.network.HackerNewsActionRepository
 import com.simon.harmonichackernews.network.HackerNewsActionResult
 import com.simon.harmonichackernews.network.HackerNewsAuthenticatedSession
 import com.simon.harmonichackernews.network.HackerNewsListPage
+import com.simon.harmonichackernews.network.LatestCommentsPage
 import com.simon.harmonichackernews.network.HackerNewsUserItems
 import com.simon.harmonichackernews.network.HackerNewsUserService
 import com.simon.harmonichackernews.network.HackerNewsWebRepository
@@ -188,5 +189,6 @@ class LoginCanonicalIdentityTest {
         override suspend fun getStoryListPage(url: String, commentsPage: Boolean): HackerNewsListPage = error("Unused")
         override suspend fun getListDirectory(): List<Story> = error("Unused")
         override suspend fun getUserItems(path: String, username: String): HackerNewsUserItems = error("Unused")
+        override suspend fun getLatestComments(storyId: Int, page: Int): LatestCommentsPage = error("Unused")
     }
 }

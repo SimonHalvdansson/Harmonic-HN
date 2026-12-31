@@ -509,9 +509,12 @@ class CommentsFeatureRuntime(
             if (!target.loaded) {
                 header.applyTo(target)
                 restoreRichPreview(target)
-            } else if (target.kids?.isNotEmpty() != true && header.topLevelCommentIds.isNotEmpty()) {
-                // Loaded feed/search metadata is newer. Only fill its missing comment ordering.
-                target.kids = header.topLevelCommentIds.toIntArray()
+            } else {
+                // Keep newer feed/search metadata and fill only missing IDs.
+                header.applyPollMetadata(target)
+                if (target.kids?.isNotEmpty() != true && header.topLevelCommentIds.isNotEmpty()) {
+                    target.kids = header.topLevelCommentIds.toIntArray()
+                }
             }
             thread.setStory(target)
             reconcileSettings()

@@ -133,6 +133,51 @@ class StoryRequestsTest {
     }
 
     @Test
+    fun commentListingSkipsParentWalkUntilOpeningTheStoryAndFallsBackForMissingLinks() = runTest {
+        val page = HackerNewsWebParser.parseStoryListPage(
+            """<span class="comhead"><span class="age"><a href="item?id=42">now</a></span>
+                <a href="item?id=30">parent</a>
+                <span class="onstory"><a href="item?id=10" title="Full &amp; uncut">Full...</a></span></span>
+                <span class="comhead"><span class="age"><a href="item?id=43">now</a></span></span>""",
+            commentsPage = true,
+        )
+        val parents = mutableListOf<Int>()
+        val repository = object : HackerNewsRepository by UnusedHackerNewsRepository {
+            override suspend fun getStory(id: Int): Story {
+                parents += id
+                return Story("Story $id", id, true, false).apply { by = "author" }
+            }
+        }
+        val api = object : HackerNewsApi by UnusedHackerNewsApi {
+            override suspend fun getItem(id: Int) = HackerNewsItemDto(
+                id = id, type = "comment", by = "reader", text = "Reply", parent = if (id == 42) 30 else 20,
+            )
+        }
+        val session = StoriesSessionState()
+        val saved = SavedItemsRepository(MemoryKeyValueStore())
+        val runtime = cacheRuntime(
+            backgroundScope, session, saved,
+            storyRequests(session, saved, backgroundScope, RecordingFeedLoader(StoryFeedResult.Scraped(page)), api),
+            StandardTestDispatcher(testScheduler), rootRepository = repository,
+        )
+        runtime.selectType(StoryListTarget.MAIN, StoryType.BEST_COMMENTS)
+        runtime.refresh(false)
+        runCurrent()
+
+        val comment = runtime.mainStories.first()
+        assertEquals(30, comment.parentId)
+        assertEquals(10, comment.rootStoryId)
+        assertEquals("Full & uncut", comment.rootStoryTitle)
+        assertFalse(comment.rootStoryLoaded)
+        assertEquals("Story 20", runtime.mainStories.last().rootStoryTitle)
+        assertEquals(listOf(20), parents)
+        runtime.selectCommentStory(comment)
+        runCurrent()
+        assertEquals(listOf(20, 10), parents)
+        assertTrue(comment.rootStoryLoaded)
+    }
+
+    @Test
     fun scrapedListingHydratesArticleRowsAndFetchesOnlyMissingDetails() = runTest {
         val html = """<table><tr class="athing" id="42"><td><span class="titleline">
             <a href="https://example.org/file.pdf">Paper &amp; notes [pdf]</a></span></td></tr>
@@ -1050,7 +1095,7 @@ class StoryRequestsTest {
             header = { id, _ -> reads += id; cachedHeader(id, if (id <= 30) "Blocked" else "Cached $id") },
             history = history,
         )
-        requests.configureVisibility(ContentFilters(words = listOf("Blocked")), false)
+        requests.configureVisibility(ContentFilters(words = listOf("Blocked")), hideJobs = false, hideDeadPosts = false)
         runtime.configure(pagination = false, readBehavior = StoryReadBehavior(opening = OpenPostAction.Hide, legacyOpening = OpenPostAction.Hide), alwaysOpenComments = false, useIntegratedWebView = false)
         runtime.refresh(false); runCurrent()
         repeat(4) { worker.runAll(); runCurrent() }
@@ -1360,7 +1405,7 @@ class StoryRequestsTest {
         val requests = storyRequests(session, saved, backgroundScope,
             RecordingFeedLoader(StoryFeedResult.ItemIds((1..80).toList())), api)
         val runtime = cacheRuntime(backgroundScope, session, saved, requests, worker)
-        requests.configureVisibility(ContentFilters(words = listOf("Blocked")), false)
+        requests.configureVisibility(ContentFilters(words = listOf("Blocked")), hideJobs = false, hideDeadPosts = false)
         runtime.refresh(false); runCurrent()
         repeat(10) { worker.runAll(); runCurrent() }
         assertEquals((26..37).toList(), runtime.mainStories.take(12).map { it.id })
@@ -1804,6 +1849,7 @@ class StoryRequestsTest {
         connectivity: ConnectivityService = AlwaysOnline,
         nowMillis: () -> Long = { 1_000L },
         hiddenPosts: com.simon.harmonichackernews.data.HiddenPostsStore? = null,
+        rootRepository: HackerNewsRepository = UnusedHackerNewsRepository,
         actions: SavedItemActionUseCase = SavedItemActionUseCase(saved, { 0L },
             voteRequest = { _, _ -> error("Not used") },
             favoriteRequest = { _, _ -> error("Not used") }),
@@ -1819,7 +1865,7 @@ class StoryRequestsTest {
         connectivity = connectivity,
         userSettings = settings,
         loadContentFilters = { ContentFilters() },
-        rootStoryResolver = CommentMasterResolver(UnusedHackerNewsRepository),
+        rootStoryResolver = CommentMasterResolver(rootRepository),
         nowMillis = nowMillis,
         loadCachedStoryHeader = header ?: { id, _ ->
             val story = Story("Loading...", id, false, false)

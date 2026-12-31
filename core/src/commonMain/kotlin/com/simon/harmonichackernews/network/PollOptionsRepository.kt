@@ -8,6 +8,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
+// Reject the entire list so a malformed ballot can fall back to another source.
+internal fun List<Int>.validPollOptionIds(): List<Int>? =
+    takeIf { isNotEmpty() && all { it > 0 } && toSet().size == size }
+
 interface PollOptionsLoader {
     suspend fun findOptionIds(storyId: Int): IntArray
     fun placeholders(optionIds: IntArray): List<PollOption>
@@ -19,7 +23,7 @@ class PollOptionsRepository(
     private val api: HackerNewsApi,
 ) : PollOptionsLoader {
     override suspend fun findOptionIds(storyId: Int): IntArray =
-        api.getItem(storyId)?.parts.orEmpty().toIntArray()
+        api.getItemParts(storyId).validPollOptionIds().orEmpty().toIntArray()
 
     override fun placeholders(optionIds: IntArray): List<PollOption> = optionIds.map { optionId ->
         PollOption().apply { id = optionId }

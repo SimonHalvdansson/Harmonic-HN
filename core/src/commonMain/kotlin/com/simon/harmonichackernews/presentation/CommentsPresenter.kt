@@ -590,6 +590,9 @@ class CommentsPresenter(
                 null
             }
             preloadedAlgolia?.let { prepared ->
+                if (!threadLoadSession.isCurrent(requestId, storyId)) return@launch
+                // Reconciliation can suspend even for a ready preload. Use its IDs immediately.
+                prepared.parsed.applyPollMetadata(action.story)
                 val original = CommentThreadLoadResult.Algolia(prepared.response, prepared.parsed)
                 var partialApplied = false
                 val reconciled = reconcileAlgoliaThread(action, requestId, original, extendInitialBaseline) {
@@ -656,8 +659,14 @@ class CommentsPresenter(
             }
             cachedParsed?.let parsed@ { parsed ->
                 if (!threadLoadSession.isCurrent(requestId, storyId)) return@parsed
-                // An empty cache is provisional when HN already supplied comment IDs.
-                if (parsed.comments.isEmpty() && topLevelCommentIds.isNotEmpty()) return@parsed
+                // A provisional empty tree can still have a complete poll header.
+                if (parsed.comments.isEmpty() && topLevelCommentIds.isNotEmpty()) {
+                    if (parsed.id == storyId && parsed.pollOptionIds.isNotEmpty()) {
+                        parsed.applyPollMetadata(action.story)
+                        if (pollOptionsStoryId == storyId) loadPollOptions(action.story, forceRefresh = false)
+                    }
+                    return@parsed
+                }
                 val prepared = if (!thread.hasLoadedComments) {
                     val headerChanged = parsed.updateStoryInformation(
                         action.story,
@@ -914,18 +923,25 @@ class CommentsPresenter(
             )
         ) {
             PollLoadAction.NONE -> return
-            PollLoadAction.LOAD_KNOWN_OPTIONS -> startPollOptionsLoad(story)
+            PollLoadAction.LOAD_KNOWN_OPTIONS -> {
+                // The thread can provide IDs while the title-based lookup is in flight.
+                pollOptionsGeneration++
+                pollOptionsLoadJob?.cancel()
+                startPollOptionsLoad(story)
+            }
             PollLoadAction.LOOK_UP_OPTIONS -> {
                 pollOptionsLookupStarted = true
                 val generation = pollOptionsGeneration
-                pollOptionsLoadJob = scope.launch {
+                // Install the lookup before starting it: an immediate result can replace it
+                // with the option job before launch returns on an immediate dispatcher.
+                val lookup = scope.launch(start = CoroutineStart.LAZY) {
                     try {
-                        val optionIds = pollOptionsLoader.findOptionIds(story.id)
-                        if (pollOptionsStoryId != story.id || generation != pollOptionsGeneration) return@launch
-                        if (optionIds.isNotEmpty()) {
-                            story.pollOptionIds = optionIds
-                            startPollOptionsLoad(story)
+                        if (story.pollOptionIds == null) {
+                            val optionIds = pollOptionsLoader.findOptionIds(story.id)
+                            if (pollOptionsStoryId != story.id || generation != pollOptionsGeneration) return@launch
+                            if (story.pollOptionIds == null && optionIds.isNotEmpty()) story.pollOptionIds = optionIds
                         }
+                        startPollOptionsLoad(story)
                     } catch (error: kotlinx.coroutines.CancellationException) {
                         throw error
                     } catch (error: Throwable) {
@@ -937,6 +953,8 @@ class CommentsPresenter(
                         }
                     }
                 }
+                pollOptionsLoadJob = lookup
+                lookup.start()
             }
         }
     }

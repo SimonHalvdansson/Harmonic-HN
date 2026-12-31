@@ -21,6 +21,18 @@ import kotlin.test.assertTrue
 
 class SettingsPresentersTest {
     @Test
+    fun newAccountBadgesDefaultOnAndPersistIndependentlyOfCommentMarkers() {
+        val store = InMemoryKeyValueStore()
+        fun presenter() = CommentsSettingsPresenter(AppSettingsRepository(store, store.changes))
+        assertTrue(presenter().state().showNewAccountBadges)
+        presenter().setBoolean(CommentsBooleanSetting.ShowNewAccountBadges, false)
+        assertFalse(presenter().state().showNewAccountBadges)
+        assertTrue(presenter().state().markNewComments)
+        presenter().setBoolean(CommentsBooleanSetting.ShowNewAccountBadges, true)
+        assertTrue(presenter().state().showNewAccountBadges)
+    }
+
+    @Test
     fun appearanceReflectsHostSurfaceDefaultAndStoredSelection() {
         val store = InMemoryKeyValueStore()
         val repository = AppSettingsRepository(
@@ -152,6 +164,9 @@ class SettingsPresentersTest {
         fixture.filtersTags.setTag("Zed", "friend")
         fixture.filtersTags.setTag("alice", "author", UserTagColor.Blue)
         fixture.filtersTags.setHideJobs(true)
+        assertFalse(fixture.filtersTags.state().hideDeadPosts)
+        fixture.filtersTags.setHideDeadPosts(true)
+        assertTrue(fixture.filtersTags.state().hideDeadPosts)
 
         assertEquals(
             listOf("example.com", "news.example"),

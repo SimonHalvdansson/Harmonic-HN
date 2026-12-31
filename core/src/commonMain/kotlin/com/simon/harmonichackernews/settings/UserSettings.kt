@@ -64,6 +64,7 @@ data class StoryPreferences(
     val categoryTagLocation: CategoryTagLocation = CategoryTagLocation.TITLE,
     val spacing: Int = RowSpacingPreferences.DEFAULT,
     val showDividers: Boolean = false,
+    val hideDeadPosts: Boolean = false,
 ) {
     val markScrolledPostsRead get() = readBehavior.scrolling != ScrollPastAction.DoNothing
     val cardStyle: Boolean
@@ -120,6 +121,7 @@ data class CommentPreferences(
     val userAvatarsEnabled: Boolean = true,
     val userAvatarOptions: UserAvatarOptions = UserAvatarOptions(),
     val markNewComments: Boolean = true,
+    val showNewAccountBadges: Boolean = true,
     val headerLayout: CommentsHeaderLayout = CommentsHeaderLayout.STANDARD,
     val headerEdge: CommentsHeaderEdge = CommentsHeaderEdge.FADE,
     val headerMetaInfo: CommentsHeaderMetaInfo = CommentsHeaderMetaInfo.ON_IMAGE,
