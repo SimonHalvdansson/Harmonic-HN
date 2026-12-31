@@ -15,12 +15,12 @@ class SummaryMarkdownTest {
     fun indentsWrappedChildItemsInStandaloneAndMixedReleaseLists() {
         val list = "* **general**\n  - child with [notes](/notes)\n  - sibling\n* **compiler**"
         for (markdown in listOf(list, "Introduction\n\n$list")) {
-            assertEquals(null, summaryMarkdownListItems(markdown))
+            val items = summaryMarkdownRows(markdown).filter { it.marker.isNotEmpty() }
+            assertEquals(listOf(0, 1, 1, 0), items.map { it.depth })
+            assertEquals(listOf("• ", "◦ ", "◦ ", "• "), items.map { it.marker })
             val rendered = summaryMarkdownAnnotatedString(markdown, baseUrl = "https://github.com/example/repo")
-            val child = rendered.paragraphStyles.single()
-            assertEquals("◦ child with notes\n◦ sibling", rendered.text.substring(child.start, child.end).trimEnd())
-            val indent = requireNotNull(child.item.textIndent)
-            assertTrue(indent.restLine.value > indent.firstLine.value && indent.firstLine.value > 0f)
+            assertTrue(rendered.text.endsWith("• general\n◦ child with notes\n◦ sibling\n• compiler"))
+            assertTrue(rendered.paragraphStyles.isEmpty())
             assertEquals("https://github.com/notes", (rendered.getLinkAnnotations(0, rendered.length).single().item as LinkAnnotation.Url).url)
         }
     }
@@ -30,7 +30,7 @@ class SummaryMarkdownTest {
         val list = "  - First\n\n  - **Second**\n  - Third"
         assertEquals(
             listOf("First", "**Second**", "Third"),
-            summaryMarkdownListItems(list)?.map { it.content },
+            summaryMarkdownRows(list).map { it.content },
         )
         for (markdown in listOf(list, "Summary\n\n$list\n\nDetails")) {
             val rendered = summaryMarkdownAnnotatedString(markdown)
@@ -39,8 +39,8 @@ class SummaryMarkdownTest {
         }
         val nested = summaryMarkdownAnnotatedString("  - Parent\n    - Child\n  - Peer")
         assertEquals("• Parent\n◦ Child\n• Peer", nested.text)
-        assertEquals(1, nested.paragraphStyles.size)
-        assertEquals(null, summaryMarkdownListItems("  - First\n- Parent\n  - Child"))
+        assertTrue(nested.paragraphStyles.isEmpty())
+        assertEquals(listOf(0, 0, 1), summaryMarkdownRows("  - First\n- Parent\n  - Child").map { it.depth })
     }
 
     @Test
@@ -77,8 +77,8 @@ class SummaryMarkdownTest {
             ).text,
         )
         assertEquals(
-            listOf(SummaryMarkdownListItem("• ", "First"), SummaryMarkdownListItem("• ", "Second")),
-            summaryMarkdownListItems("<!-- hidden -->- First\n- Second"),
+            listOf(SummaryMarkdownRow("• ", "First"), SummaryMarkdownRow("• ", "Second")),
+            summaryMarkdownRows("<!-- hidden -->- First\n- Second"),
         )
     }
 
@@ -161,10 +161,80 @@ class SummaryMarkdownTest {
     }
 
     @Test
-    fun preservesIncompleteMarkdownWhileAResultIsStreaming() {
+    fun preservesLiteralUnmatchedDelimitersWhenStreamingEnds() {
         val rendered = summaryMarkdownAnnotatedString("- **Partially generated")
 
         assertEquals("• **Partially generated", rendered.text)
+    }
+
+    @Test
+    fun nestedSummaryGrowsAtEveryCharacterBoundaryWithoutShowingSyntaxOrRepeatingText() {
+        val markdown = "- **Market:** Inefficiencies persist.\n- **Firm Level Issues:**\n\n" +
+            "    - Outsourcing _expertise_ often fails.\n\n    - A `data_sync` issue.\n" +
+            "    - See [details](https://example.org/a_(b)).\n\n- __Conclusion:__ Reliability matters."
+        val expected = "• Market: Inefficiencies persist.\n• Firm Level Issues:\n" +
+            "◦ Outsourcing expertise often fails.\n◦ A data_sync issue.\n" +
+            "◦ See details.\n• Conclusion: Reliability matters."
+        for (bold in listOf(true, false)) {
+            var previous = ""
+            for (end in 0..markdown.length) {
+                val prefix = markdown.take(end)
+                val rendered = summaryMarkdownAnnotatedString(prefix, enableBoldFormatting = bold, streaming = true)
+                assertTrue(rendered.text.startsWith(previous), "Replaced earlier text at $prefix")
+                assertTrue(expected.startsWith(rendered.text), "Unexpected text at $prefix")
+                assertEquals(
+                    if ("a_(b))" in prefix) 1 else 0,
+                    rendered.getLinkAnnotations(0, rendered.length).size,
+                )
+                previous = rendered.text
+            }
+            assertEquals(expected, previous)
+            assertEquals(expected, summaryMarkdownAnnotatedString(markdown, enableBoldFormatting = bold).text)
+        }
+    }
+
+    @Test
+    fun provisionalInlineStylesMatchTheClosedSpanWithoutChangingLiteralProse() {
+        for (delimiter in listOf("*", "**", "***", "_", "__", "`")) {
+            val open = "Before ${delimiter}text"
+            val closed = summaryMarkdownAnnotatedString(open + delimiter)
+            assertEquals("Before text", closed.text)
+            for (end in 0..delimiter.length) {
+                assertEquals(closed, summaryMarkdownAnnotatedString(open + delimiter.take(end), streaming = true))
+            }
+        }
+        for (source in listOf("#42", "snake_case_name", "2 * 3 * 4", "Escaped \\*star")) {
+            assertEquals(source.replace("\\", ""), summaryMarkdownAnnotatedString(source, streaming = true).text)
+        }
+    }
+
+    @Test
+    fun protectsCodeAndSuppressesPartialClosingFencesInAStream() {
+        val source = "- **Types:** `List<T>` or `<div>`\n```html\n<b>literal</b>\n"
+        for (fence in listOf("", "`", "``", "```")) {
+            assertEquals(
+                "• Types: List<T> or <div>\n<b>literal</b>",
+                summaryMarkdownAnnotatedString(source + fence, streaming = true).text,
+            )
+        }
+        assertEquals("• List<T>", summaryMarkdownAnnotatedString("- `List<T>", streaming = true).text)
+        assertEquals("☑ ", summaryMarkdownAnnotatedString("- [x]", streaming = true).text)
+    }
+
+    @Test
+    fun normalizesIndentationAndKeepsTaskAndOrderedMarkersOutOfFencedCode() {
+        for (indent in listOf("  ", "    ", "\t")) {
+            val markdown = "## Notes\n\n- First\n${indent}10) Child\n$indent$indent+ [x] Done\n" +
+                "${indent}* Peer\n- Last\n\n```text\n- literal\n\n- literal\n```"
+            val rows = summaryMarkdownRows(markdown)
+            assertEquals(listOf(0, 0, 1, 2, 1, 0), rows.take(6).map { it.depth })
+            assertEquals(listOf("", "• ", "10. ", "☑ ", "◦ ", "• "), rows.take(6).map { it.marker })
+            assertTrue(rows.takeLast(3).all { it.code && it.marker.isEmpty() })
+            assertEquals(
+                "Notes\n• First\n10. Child\n☑ Done\n◦ Peer\n• Last\n\n- literal\n\n- literal",
+                summaryMarkdownAnnotatedString(markdown).text,
+            )
+        }
     }
 
     @Test
@@ -208,7 +278,7 @@ class SummaryMarkdownTest {
         }
 
         assertEquals(expected, summaryMarkdownAnnotatedString(markdown).text)
-        assertEquals(null, summaryMarkdownListItems(markdown))
+        assertEquals(expected.lines().size, summaryMarkdownRows(markdown).size)
     }
 
     @Test
@@ -235,23 +305,26 @@ class SummaryMarkdownTest {
 
     @Test
     fun separatesListMarkersFromContentForWrappedLineLayout() {
-        val items = summaryMarkdownListItems(
+        val items = summaryMarkdownRows(
             "- A first item long enough to wrap\n\n10. A numbered item\n- [x] A task",
         )
 
         assertEquals(
             listOf(
-                SummaryMarkdownListItem("• ", "A first item long enough to wrap"),
-                SummaryMarkdownListItem("10. ", "A numbered item"),
-                SummaryMarkdownListItem("☑ ", "A task"),
+                SummaryMarkdownRow("• ", "A first item long enough to wrap"),
+                SummaryMarkdownRow("10. ", "A numbered item"),
+                SummaryMarkdownRow("☑ ", "A task"),
             ),
             items,
         )
     }
 
     @Test
-    fun listLayoutRejectsMixedParagraphs() {
-        assertEquals(null, summaryMarkdownListItems("- A list item\nFollowing paragraph"))
+    fun listLayoutPreservesMixedParagraphs() {
+        assertEquals(
+            listOf(SummaryMarkdownRow("• ", "A list item"), SummaryMarkdownRow("", "Following paragraph")),
+            summaryMarkdownRows("- A list item\nFollowing paragraph"),
+        )
     }
 
     @Test
@@ -260,11 +333,11 @@ class SummaryMarkdownTest {
 
         assertEquals(
             listOf(
-                SummaryMarkdownListItem("• ", "First"),
-                SummaryMarkdownListItem("2. ", "Second"),
-                SummaryMarkdownListItem("• ", ""),
+                SummaryMarkdownRow("• ", "First"),
+                SummaryMarkdownRow("2. ", "Second"),
+                SummaryMarkdownRow("• ", ""),
             ),
-            summaryMarkdownListItems("- First\n${blankRun}2. Second\n${blankRun}-"),
+            summaryMarkdownRows("- First\n${blankRun}2. Second\n${blankRun}-"),
         )
     }
 

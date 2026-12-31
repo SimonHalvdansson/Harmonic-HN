@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -28,7 +29,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
-import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextLayoutResult
@@ -38,14 +38,13 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.TextUnit
 import com.simon.harmonichackernews.network.toNetworkUrlOrNull
+import kotlin.math.roundToInt
 
 @Composable
 internal fun SummaryMarkdownText(
@@ -65,91 +64,63 @@ internal fun SummaryMarkdownText(
     animationContentKey: Any? = null,
     onOverflowChanged: ((Boolean) -> Unit)? = null,
 ) {
-    val listItems = remember(markdown) { summaryMarkdownListItems(markdown) }
-    if (listItems != null) {
-        SummaryMarkdownList(
-            items = listItems,
-            maxLines = maxLines,
-            overflow = overflow,
+    val rows = remember(markdown, animateStreamingText) { summaryMarkdownRows(markdown, animateStreamingText) }
+    // Keep a streamed introduction in the same layout when a later chunk starts a list.
+    // Bound the number of Text nodes for unusually long release notes or provider output.
+    if (rows.size > MAX_LAYOUT_ROWS ||
+        (!animateStreamingText && animationContentKey == null && rows.none { it.marker.isNotEmpty() })
+    ) {
+        val rendered = remember(rows, linkColor, enableBoldFormatting, baseUrl, onOpenLink, animateStreamingText) {
+            rows.annotated(linkColor, enableBoldFormatting, baseUrl, onOpenLink, animateStreamingText)
+        }
+        SummaryMarkdownRenderedText(
+            rendered = rendered,
             color = color,
-            linkColor = linkColor,
             fontFamily = fontFamily,
             fontSize = fontSize,
             lineHeight = lineHeight,
-            onOpenLink = onOpenLink,
-            baseUrl = baseUrl,
             modifier = modifier,
-            enableBoldFormatting = enableBoldFormatting,
+            maxLines = maxLines,
+            overflow = overflow,
             animateStreamingText = animateStreamingText,
             animationContentKey = animationContentKey,
             onOverflowChanged = onOverflowChanged,
         )
         return
     }
-    SummaryMarkdownSingleText(
-        markdown = markdown,
-        color = color,
-        linkColor = linkColor,
-        fontFamily = fontFamily,
-        fontSize = fontSize,
-        lineHeight = lineHeight,
-        onOpenLink = onOpenLink,
-        baseUrl = baseUrl,
-        modifier = modifier,
-        maxLines = maxLines,
-        overflow = overflow,
-        enableBoldFormatting = enableBoldFormatting,
-        animateStreamingText = animateStreamingText,
-        animationContentKey = animationContentKey,
-        onOverflowChanged = onOverflowChanged,
-    )
-}
-
-@Composable
-private fun SummaryMarkdownList(
-    items: List<SummaryMarkdownListItem>,
-    maxLines: Int,
-    overflow: TextOverflow,
-    color: Color,
-    linkColor: Color,
-    fontFamily: FontFamily,
-    fontSize: TextUnit,
-    lineHeight: TextUnit,
-    onOpenLink: (String) -> Unit,
-    baseUrl: String?,
-    modifier: Modifier,
-    enableBoldFormatting: Boolean,
-    animateStreamingText: Boolean,
-    animationContentKey: Any?,
-    onOverflowChanged: ((Boolean) -> Unit)?,
-) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val bodyStyle = LocalTextStyle.current.copy(fontFamily = fontFamily, fontSize = fontSize, lineHeight = lineHeight)
-    val markerWidth = remember(items, bodyStyle, textMeasurer, density) {
-        val width = items.maxOf { item ->
-            textMeasurer.measure(
-                text = item.marker,
-                style = bodyStyle,
-                maxLines = 1,
-            ).size.width
-        }
-        with(density) { width.toDp() }
-    }
+    val indentStep = with(density) { (fontSize.toPx() * 1.25f).roundToInt() }
     BoxWithConstraints(modifier) {
-        val textWidth = (constraints.maxWidth - with(density) { markerWidth.roundToPx() }).coerceAtLeast(0)
+        val availableWidth = constraints.maxWidth
         Column {
             var remainingLines = maxLines
             var truncated = false
-            items.forEachIndexed { index, item ->
+            rows.forEachIndexed { index, row ->
                 if (remainingLines <= 0) {
                     truncated = true
                     return@forEachIndexed
                 }
+                // Measure each distinct marker independently. A new numbered or task item
+                // must never shift or rewrap the already visible part of a stream.
+                val markerWidth = remember(row.marker, bodyStyle, textMeasurer) {
+                    fun width(text: String) = textMeasurer.measure(text, style = bodyStyle, maxLines = 1).size.width
+                    when (row.marker) {
+                        "" -> 0
+                        "☑ ", "☐ " -> maxOf(width("☑ "), width("☐ "))
+                        else -> width(row.marker)
+                    }
+                }
+                val indent = (row.depth * indentStep).coerceAtMost(availableWidth / 3)
+                val textWidth = (availableWidth - markerWidth - indent).coerceAtLeast(0)
                 val allowedLines = remainingLines
-                val prepared = rememberSummaryMarkdownText(
-                    item.content, linkColor, enableBoldFormatting, baseUrl, onOpenLink,
-                )
+                val streaming = animateStreamingText && index == rows.lastIndex
+                val prepared = remember(row, linkColor, enableBoldFormatting, baseUrl, onOpenLink, streaming) {
+                    buildAnnotatedString {
+                        appendMarkdownRow(row, linkColor, enableBoldFormatting, streaming)
+                    }.bindMarkdownLinks(baseUrl, onOpenLink)
+                }
                 val lineCount = if (maxLines == Int.MAX_VALUE) 0 else textMeasurer.measure(
                     text = prepared,
                     style = bodyStyle,
@@ -157,23 +128,21 @@ private fun SummaryMarkdownList(
                 ).lineCount
                 remainingLines -= lineCount
                 if (lineCount > allowedLines) truncated = true
-                val content = if (remainingLines <= 0 && lineCount <= allowedLines && index < items.lastIndex &&
-                    overflow == TextOverflow.Ellipsis) item.content + "…" else item.content
-                // Parse the ellipsis with the source to preserve unfinished Markdown semantics.
-                val rendered = if (content == item.content) prepared else rememberSummaryMarkdownText(
-                    content, linkColor, enableBoldFormatting, baseUrl, onOpenLink,
-                )
-                Row(Modifier.fillMaxWidth()) {
-                    Text(
-                        text = item.marker,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.width(markerWidth),
-                        color = color,
-                        fontFamily = fontFamily,
-                        fontSize = fontSize,
-                        lineHeight = lineHeight,
-                    )
+                val rendered = if (remainingLines == 0 && index < rows.lastIndex &&
+                    overflow == TextOverflow.Ellipsis) prepared + AnnotatedString("…") else prepared
+                Row(Modifier.fillMaxWidth().padding(start = with(density) { indent.toDp() })) {
+                    if (row.marker.isNotEmpty()) {
+                        Text(
+                            text = row.marker,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.width(with(density) { markerWidth.toDp() }),
+                            color = color,
+                            fontFamily = fontFamily,
+                            fontSize = fontSize,
+                            lineHeight = lineHeight,
+                        )
+                    }
                     SummaryMarkdownRenderedText(
                         rendered = rendered,
                         maxLines = allowedLines,
@@ -191,51 +160,6 @@ private fun SummaryMarkdownList(
             SideEffect { onOverflowChanged?.invoke(truncated) }
         }
     }
-}
-
-@Composable
-private fun SummaryMarkdownSingleText(
-    markdown: String,
-    color: Color,
-    linkColor: Color,
-    fontFamily: FontFamily,
-    fontSize: TextUnit,
-    lineHeight: TextUnit,
-    onOpenLink: (String) -> Unit,
-    baseUrl: String?,
-    modifier: Modifier = Modifier,
-    maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip,
-    enableBoldFormatting: Boolean = true,
-    animateStreamingText: Boolean = false,
-    animationContentKey: Any? = null,
-    onOverflowChanged: ((Boolean) -> Unit)? = null,
-) {
-    val rendered = rememberSummaryMarkdownText(markdown, linkColor, enableBoldFormatting, baseUrl, onOpenLink)
-    SummaryMarkdownRenderedText(
-        rendered = rendered,
-        color = color,
-        fontFamily = fontFamily,
-        fontSize = fontSize,
-        lineHeight = lineHeight,
-        modifier = modifier,
-        maxLines = maxLines,
-        overflow = overflow,
-        animateStreamingText = animateStreamingText,
-        animationContentKey = animationContentKey,
-        onOverflowChanged = onOverflowChanged,
-    )
-}
-
-@Composable
-private fun rememberSummaryMarkdownText(
-    markdown: String,
-    linkColor: Color,
-    enableBoldFormatting: Boolean,
-    baseUrl: String?,
-    onOpenLink: (String) -> Unit,
-): AnnotatedString = remember(markdown, linkColor, enableBoldFormatting, baseUrl, onOpenLink) {
-    summaryMarkdownAnnotatedString(markdown, linkColor, enableBoldFormatting, baseUrl, onOpenLink)
 }
 
 @Composable
@@ -311,43 +235,86 @@ private fun SummaryMarkdownRenderedText(
     )
 }
 
-internal data class SummaryMarkdownListItem(
+internal data class SummaryMarkdownRow(
     val marker: String,
     val content: String,
+    val depth: Int = 0,
+    val code: Boolean = false,
 )
 
-internal fun summaryMarkdownListItems(markdown: String): List<SummaryMarkdownListItem>? {
-    if (markdown.length > MAX_FORMATTED_MARKDOWN_CHARS) return null
-    val lines = markdown.stripMarkdownHtmlComments().lines().filter(String::isNotBlank)
-    if (lines.isEmpty()) return null
-    var margin = lines.first().markdownIndentColumns()
-    return lines.mapIndexed { index, sourceLine ->
-        // Providers sometimes indent the entire list. Only an increase can start a child.
-        val columns = sourceLine.markdownIndentColumns()
-        margin = minOf(margin, columns)
-        if (columns - margin >= 2) return null
-        val line = sourceLine.trim()
-        val bulletItem = line.markdownBulletItemContent()
-        val numberedItem = line.markdownNumberedItemContent()
-        val incompleteBullet = index == lines.lastIndex && line in INCOMPLETE_BULLET_MARKERS
-        when {
-            bulletItem != null -> {
-                val task = bulletItem.markdownTaskItemContent()
-                SummaryMarkdownListItem(
-                    marker = task?.first ?: "• ",
-                    content = task?.second ?: bulletItem,
-                )
-            }
-
-            numberedItem != null -> SummaryMarkdownListItem(
-                marker = "${numberedItem.first}. ",
-                content = numberedItem.second,
-            )
-
-            incompleteBullet -> SummaryMarkdownListItem(marker = "• ", content = "")
-            else -> return null
+/**
+ * A list item owns a row, including its wrapped lines. In a single Compose Text, changing
+ * ParagraphStyle at a newline inserts another visual line and the first-line indent only
+ * applies to the first sibling. Keep markers separate even in mixed summaries.
+ */
+internal fun summaryMarkdownRows(markdown: String, streaming: Boolean = false): List<SummaryMarkdownRow> {
+    if (markdown.length > MAX_FORMATTED_MARKDOWN_CHARS) return listOf(SummaryMarkdownRow("", markdown))
+    val lines = markdown.stripMarkdownHtmlComments().trimEnd().lines().dropWhile(String::isBlank)
+    val rows = mutableListOf<SummaryMarkdownRow>()
+    val margins = mutableListOf<Int>()
+    var inFence = false
+    var blank = false
+    for ((index, source) in lines.withIndex()) {
+        val line = source.trimEnd()
+        val trimmed = line.trimStart()
+        val partial = streaming && index == lines.lastIndex
+        if (trimmed.startsWith("```")) {
+            if (blank) rows.add(SummaryMarkdownRow("", ""))
+            blank = false
+            margins.clear()
+            inFence = !inFence
+            continue
         }
+        if (inFence) {
+            if (partial && (trimmed == "`" || trimmed == "``")) continue
+            rows.add(SummaryMarkdownRow("", line, code = true))
+            continue
+        }
+        if (trimmed.isEmpty()) {
+            blank = true
+            continue
+        }
+        val bullet = trimmed.markdownBulletItemContent()
+        val numbered = trimmed.markdownNumberedItemContent()
+        val incomplete = (streaming || index > 0) && index == lines.lastIndex && trimmed in INCOMPLETE_BULLET_MARKERS
+        val listItem = bullet != null || numbered != null || incomplete
+        if (blank) {
+            // Retain paragraph breaks but compact provider-inserted blank lines within lists.
+            val previous = rows.lastOrNull()
+            if (previous != null && !(listItem && margins.isNotEmpty()) &&
+                (previous.code || !previous.content.isMarkdownHeading())
+            ) {
+                rows.add(SummaryMarkdownRow("", ""))
+                margins.clear()
+            }
+            blank = false
+        }
+        val columns = line.markdownIndentColumns()
+        if (!listItem) {
+            // Indented continuation lines belong to the preceding item.
+            if (margins.isNotEmpty() && columns >= margins.last() + 2) {
+                rows.add(SummaryMarkdownRow("", trimmed, depth = margins.size))
+            } else {
+                margins.clear()
+                rows.add(SummaryMarkdownRow("", if (rows.isEmpty()) trimmed else line))
+            }
+            continue
+        }
+        // An equally indented list can have a leading margin. One level is one increase
+        // in indentation, whether the provider uses two spaces, four spaces or tabs.
+        while (margins.isNotEmpty() && columns < margins.last()) margins.removeAt(margins.lastIndex)
+        if (margins.isEmpty() || columns >= margins.last() + 2) margins.add(columns)
+        val depth = margins.lastIndex
+        val task = bullet?.markdownTaskItemContent(partial)
+        val marker = when {
+            task != null -> task.first
+            numbered != null -> "${numbered.first}. "
+            depth > 0 -> "◦ "
+            else -> "• "
+        }
+        rows.add(SummaryMarkdownRow(marker, task?.second ?: numbered?.second ?: bullet.orEmpty(), depth))
     }
+    return rows
 }
 
 internal fun streamingTextFadeRange(
@@ -383,113 +350,77 @@ internal fun summaryMarkdownAnnotatedString(
     enableBoldFormatting: Boolean = true,
     baseUrl: String? = null,
     onOpenLink: ((String) -> Unit)? = null,
-): AnnotatedString = if (markdown.length > MAX_FORMATTED_MARKDOWN_CHARS) {
-    // Preserve all text while bounding optional formatting of unexpectedly large provider output.
-    AnnotatedString(markdown)
-} else buildAnnotatedString {
-    val lines = compactSummaryMarkdownListSpacing(
-        markdown.stripMarkdownHtmlComments().trimEnd().lines().dropWhile(String::isBlank),
-    )
-    var listMargin: Int? = null
-    var activeIndent: TextIndent? = null
-    fun setListIndent(indent: TextIndent?) {
-        if (indent == activeIndent) return
-        if (activeIndent != null) pop()
-        if (indent != null) pushStyle(ParagraphStyle(textIndent = indent))
-        activeIndent = indent
+    streaming: Boolean = false,
+): AnnotatedString = summaryMarkdownRows(markdown, streaming).annotated(
+    linkColor, enableBoldFormatting, baseUrl, onOpenLink, streaming,
+)
+
+private fun List<SummaryMarkdownRow>.annotated(
+    linkColor: Color,
+    enableBoldFormatting: Boolean,
+    baseUrl: String?,
+    onOpenLink: ((String) -> Unit)?,
+    streaming: Boolean = false,
+): AnnotatedString = buildAnnotatedString {
+    this@annotated.forEachIndexed { index, row ->
+        if (index > 0) append('\n')
+        append(row.marker)
+        appendMarkdownRow(row, linkColor, enableBoldFormatting, streaming && index == this@annotated.lastIndex)
     }
-    var emittedLine = false
-    var inFencedCodeBlock = false
-    lines.forEach { sourceLine ->
-        val line = sourceLine.trimEnd()
-        val trimmedStart = line.trimStart()
-        if (trimmedStart.startsWith("```")) {
-            listMargin = null
-            inFencedCodeBlock = !inFencedCodeBlock
-            return@forEach
-        }
-        val firstLine = !emittedLine
-        if (emittedLine) append('\n')
-        emittedLine = true
-        if (inFencedCodeBlock) {
-            setListIndent(null)
-            withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(line) }
-            return@forEach
-        }
-        val bulletItem = trimmedStart.markdownBulletItemContent()
-        val numberedItem = trimmedStart.markdownNumberedItemContent()
-        // Adjacent items share a paragraph style. A separate Compose paragraph per bullet
-        // would introduce an extra visual line at every Markdown newline.
-        val columns = line.markdownIndentColumns()
-        listMargin = if (bulletItem != null || numberedItem != null) minOf(listMargin ?: columns, columns) else null
-        val relativeIndent = columns - (listMargin ?: columns)
-        val listIndent = if (relativeIndent >= 2) {
-            val indent = relativeIndent.coerceAtMost(12).toFloat() * .65f
-            val markerWidth = numberedItem?.first?.length?.times(.6f)?.plus(.6f) ?: 1f
-            TextIndent(indent.em, (indent + markerWidth).em)
-        } else null
-        setListIndent(listIndent)
-        when {
-            bulletItem != null -> {
-                val task = bulletItem.markdownTaskItemContent()
-                append(task?.first ?: if (listIndent != null) "◦ " else "• ")
-                appendSummaryMarkdownInline(
-                    task?.second ?: bulletItem,
-                    linkColor,
-                    enableBoldFormatting,
-                )
-            }
+}.bindMarkdownLinks(baseUrl, onOpenLink)
 
-            numberedItem != null -> {
-                val (number, content) = numberedItem
-                append(number)
-                append(". ")
-                appendSummaryMarkdownInline(content, linkColor, enableBoldFormatting)
+private fun AnnotatedString.Builder.appendMarkdownRow(
+    row: SummaryMarkdownRow,
+    linkColor: Color,
+    enableBoldFormatting: Boolean,
+    streaming: Boolean,
+) {
+    val line = row.content
+    if (line.length > MAX_FORMATTED_MARKDOWN_CHARS) {
+        append(line)
+        return
+    }
+    val trimmed = line.trimStart()
+    when {
+        row.code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(line) }
+        trimmed.isMarkdownHeading() -> {
+            val heading = trimmed.trimStart('#').trimStart()
+            if (enableBoldFormatting) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                    appendSummaryMarkdownInline(heading, linkColor, true, streaming)
+                }
+            } else {
+                appendSummaryMarkdownInline(heading, linkColor, false, streaming)
             }
-
-            trimmedStart.startsWith("#") -> {
-                val heading = trimmedStart.trimStart('#').trimStart()
+        }
+        trimmed.startsWith("> ") -> {
+            val quote = trimmed.drop(2)
+            val alert = quote.markdownAlertLabel()
+            if (alert != null) {
                 if (enableBoldFormatting) {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                        appendSummaryMarkdownInline(heading, linkColor, true)
-                    }
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(alert) }
                 } else {
-                    appendSummaryMarkdownInline(heading, linkColor, false)
+                    append(alert)
+                }
+            } else {
+                append("› ")
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                    appendSummaryMarkdownInline(quote, linkColor, enableBoldFormatting, streaming)
                 }
             }
-
-            trimmedStart.startsWith("> ") -> {
-                val quote = trimmedStart.drop(2)
-                val alert = quote.markdownAlertLabel()
-                if (alert != null) {
-                    if (enableBoldFormatting) {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(alert) }
-                    } else {
-                        append(alert)
-                    }
-                } else {
-                    append("› ")
-                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
-                        appendSummaryMarkdownInline(quote, linkColor, enableBoldFormatting)
-                    }
-                }
-            }
-
-            else -> appendSummaryMarkdownInline(
-                (if (firstLine) trimmedStart else line).stripMarkdownHtmlTags(),
-                linkColor,
-                enableBoldFormatting,
-            )
         }
+        else -> appendSummaryMarkdownInline(line, linkColor, enableBoldFormatting, streaming)
     }
-    setListIndent(null)
-}.let { parsed ->
-    val links = parsed.getLinkAnnotations(0, parsed.length)
-    if (links.isEmpty()) return@let parsed
+}
+
+private fun AnnotatedString.bindMarkdownLinks(baseUrl: String?, onOpenLink: ((String) -> Unit)?): AnnotatedString {
+    val parsed = this
+    val links = getLinkAnnotations(0, length)
+    if (links.isEmpty()) return this
     val parsedBaseUrl = baseUrl?.toNetworkUrlOrNull()
     // Rebind parsed links after rendering so nested emphasis, lists and headings all use
     // the same base URL and host routing, without retaining a platform URI handler.
-    buildAnnotatedString {
+    return buildAnnotatedString {
         append(AnnotatedString(parsed.text, parsed.spanStyles, parsed.paragraphStyles))
         links.forEach { range ->
             val link = range.item as? LinkAnnotation.Url ?: return@forEach
@@ -509,29 +440,6 @@ internal fun summaryMarkdownAnnotatedString(
     }
 }
 
-private fun compactSummaryMarkdownListSpacing(lines: List<String>): List<String> = buildList {
-    var index = 0
-    var previous: String? = null
-    while (index < lines.size) {
-        val line = lines[index]
-        if (line.isNotBlank()) {
-            add(line)
-            previous = line
-            index++
-            continue
-        }
-        // Inspect each blank run once and retain its first original line when spacing survives.
-        do {
-            index++
-        } while (index < lines.size && lines[index].isBlank())
-        val next = lines.getOrNull(index)
-        val compactListGap = previous?.isMarkdownListItem() == true &&
-            next?.isMarkdownListItem() == true
-        val compactHeadingGap = previous?.isMarkdownHeading() == true
-        if (!compactListGap && !compactHeadingGap) add(line)
-    }
-}
-
 private fun String.markdownIndentColumns(): Int {
     var columns = 0
     for (char in this) {
@@ -541,30 +449,22 @@ private fun String.markdownIndentColumns(): Int {
     return columns
 }
 
-private fun String.isMarkdownListItem(): Boolean {
-    val trimmed = trimStart()
-    return trimmed.markdownBulletItemContent() != null ||
-        trimmed.markdownNumberedItemContent() != null
-}
-
 private fun String.isMarkdownHeading(): Boolean = trimStart().let { trimmed ->
     trimmed.startsWith('#') && trimmed.dropWhile { it == '#' }.startsWith(' ')
 }
 
-private fun String.markdownBulletItemContent(): String? = when {
-    startsWith("- ") || startsWith("* ") || startsWith("+ ") || startsWith("• ") -> drop(2)
-    else -> null
-}
+private fun String.markdownBulletItemContent(): String? =
+    if (length > 1 && this[0] in "-*+•" && this[1].isWhitespace()) drop(2).trimStart() else null
 
 private fun String.markdownNumberedItemContent(): Pair<String, String>? {
-    val delimiter = indexOf(". ")
-    if (delimiter <= 0 || !substring(0, delimiter).all(Char::isDigit)) return null
-    return substring(0, delimiter) to substring(delimiter + 2)
+    val delimiter = indexOfFirst { !it.isDigit() }
+    if (delimiter !in 1..9 || this[delimiter] !in ".)" || getOrNull(delimiter + 1)?.isWhitespace() != true) return null
+    return substring(0, delimiter) to substring(delimiter + 2).trimStart()
 }
 
-private fun String.markdownTaskItemContent(): Pair<String, String>? = when {
-    startsWith("[x] ", ignoreCase = true) -> "☑ " to drop(4)
-    startsWith("[ ] ") -> "☐ " to drop(4)
+private fun String.markdownTaskItemContent(partial: Boolean): Pair<String, String>? = when {
+    startsWith("[x] ", ignoreCase = true) || (partial && equals("[x]", ignoreCase = true)) -> "☑ " to drop(4)
+    startsWith("[ ] ") || (partial && this == "[ ]") -> "☐ " to drop(4)
     else -> null
 }
 
@@ -593,44 +493,19 @@ internal fun String.stripMarkdownHtmlComments(): String {
     }
 }
 
-/** Each candidate ends at the next angle bracket; failed or unfinished tags are never rescanned. */
-private fun String.stripMarkdownHtmlTags(): String {
-    val first = indexOf('<')
-    if (first < 0) return this
-    val source = this
-    return buildString(length) {
-        var copiedThrough = 0
-        var index = first
-        while (index < source.length) {
-            if (source[index] != '<') {
-                index++
-                continue
-            }
-            var position = index + 1
-            if (position < source.length && source[position] == '/') position++
-            if (position == source.length || !source[position].isAsciiLetter()) {
-                index++
-                continue
-            }
-            position++
-            while (position < source.length &&
-                (source[position].isAsciiLetter() || source[position] in '0'..'9' || source[position] == '-')
-            ) position++
-            if (position < source.length && source[position].isWhitespace()) {
-                while (position < source.length && source[position] != '<' && source[position] != '>') position++
-            } else if (position < source.length && source[position] == '/') {
-                position++
-            }
-            if (position < source.length && source[position] == '>') {
-                append(source, copiedThrough, index)
-                copiedThrough = position + 1
-                index = copiedThrough
-            } else {
-                index = position
-            }
-        }
-        append(source, copiedThrough, source.length)
+/** Recognize tags only while parsing prose, so code such as `List<T>` stays intact. */
+private fun String.markdownHtmlTagEnd(start: Int): Int {
+    var index = start + 1
+    if (getOrNull(index) == '/') index++
+    if (getOrNull(index)?.isAsciiLetter() != true) return -1
+    index++
+    while (index < length && (this[index].isAsciiLetter() || this[index] in '0'..'9' || this[index] == '-')) index++
+    if (getOrNull(index)?.isWhitespace() == true) {
+        while (index < length && this[index] != '<' && this[index] != '>') index++
+    } else if (getOrNull(index) == '/') {
+        index++
     }
+    return if (getOrNull(index) == '>') index else -1
 }
 
 private fun Char.isAsciiLetter(): Boolean = this in 'a'..'z' || this in 'A'..'Z'
@@ -666,6 +541,7 @@ private fun AnnotatedString.Builder.appendSummaryMarkdownInline(
     source: String,
     linkColor: Color,
     enableBoldFormatting: Boolean,
+    streaming: Boolean = false,
 ) {
     var index = 0
     var nextLinkLabelEnd = -2
@@ -682,8 +558,13 @@ private fun AnnotatedString.Builder.appendSummaryMarkdownInline(
                     else -> null
                 }
                 if (url == null) {
-                    append('<')
-                    index++
+                    val tagEnd = source.markdownHtmlTagEnd(index)
+                    if (tagEnd >= 0) {
+                        index = tagEnd + 1
+                    } else {
+                        append('<')
+                        index++
+                    }
                 } else {
                     val style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)
                     withLink(LinkAnnotation.Url(url, TextLinkStyles(style))) { append(label) }
@@ -702,35 +583,52 @@ private fun AnnotatedString.Builder.appendSummaryMarkdownInline(
                 index += 2
             }
 
-            source.startsWith("**", index) || source.startsWith("__", index) -> {
-                val delimiter = source.substring(index, index + 2)
-                val end = source.indexOf(delimiter, index + 2)
-                if (end < 0) {
+            source[index] == '*' || source[index] == '_' -> {
+                val char = source[index]
+                var start = index + 1
+                while (start < source.length && source[start] == char && start - index < 3) start++
+                val delimiter = source.substring(index, start)
+                val previousIsWord = source.getOrNull(index - 1)?.isLetterOrDigit() == true
+                if (source.getOrNull(start)?.isWhitespace() == true || (char == '_' && previousIsWord)) {
                     append(delimiter)
-                    index += 2
-                } else {
-                    val content = source.substring(index + 2, end)
-                    if (enableBoldFormatting) {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                            appendSummaryMarkdownInline(content, linkColor, true)
-                        }
-                    } else {
-                        appendSummaryMarkdownInline(content, linkColor, false)
-                    }
-                    index = end + 2
+                    index = start
+                    continue
                 }
+                val end = source.indexOf(delimiter, start)
+                // Optimistically style an unfinished span in the active line. When the
+                // closing delimiter arrives the text stays put and only new letters fade.
+                if (end < 0 && (!streaming || previousIsWord)) {
+                    append(delimiter)
+                    index = start
+                    continue
+                }
+                val content = if (end < 0) source.substring(start).trimEnd(char) else source.substring(start, end)
+                val bold = delimiter.length >= 2 && enableBoldFormatting
+                val italic = delimiter.length != 2
+                if (bold || italic) {
+                    withStyle(SpanStyle(
+                        fontWeight = FontWeight.Bold.takeIf { bold },
+                        fontStyle = FontStyle.Italic.takeIf { italic },
+                    )) {
+                        appendSummaryMarkdownInline(content, linkColor, enableBoldFormatting, streaming && end < 0)
+                    }
+                } else {
+                    appendSummaryMarkdownInline(content, linkColor, false, streaming && end < 0)
+                }
+                index = if (end < 0) source.length else end + delimiter.length
             }
 
             source[index] == '`' -> {
                 val end = source.indexOf('`', index + 1)
-                if (end < 0) {
+                if (end < 0 && !streaming) {
                     append('`')
                     index++
                 } else {
+                    val contentEnd = if (end < 0) source.length else end
                     withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) {
-                        append(source.substring(index + 1, end))
+                        append(source, index + 1, contentEnd)
                     }
-                    index = end + 1
+                    index = contentEnd + 1
                 }
             }
 
@@ -743,7 +641,17 @@ private fun AnnotatedString.Builder.appendSummaryMarkdownInline(
                 }
                 val labelEnd = nextLinkLabelEnd
                 val urlEnd = nextLinkDestinationEnd
-                if (labelEnd < 0 || urlEnd < 0) {
+                if (streaming && urlEnd < 0) {
+                    // Never make a partial destination clickable or flash it as visible prose.
+                    val close = if (labelEnd >= 0) labelEnd else source.indexOf(']', index + 1)
+                    if (close == -1 || close == source.lastIndex || labelEnd >= 0) {
+                        val label = source.substring(index + 1, if (close < 0) source.length else close)
+                        appendSummaryMarkdownInline(label, linkColor, enableBoldFormatting)
+                        break
+                    }
+                    append(source, index, close + 1)
+                    index = close + 1
+                } else if (labelEnd < 0 || urlEnd < 0) {
                     append('[')
                     index++
                 } else {
@@ -757,24 +665,6 @@ private fun AnnotatedString.Builder.appendSummaryMarkdownInline(
                         appendSummaryMarkdownInline(label, linkColor, enableBoldFormatting)
                     }
                     index = urlEnd + 1
-                }
-            }
-
-            source[index] == '*' || source[index] == '_' -> {
-                val delimiter = source[index]
-                val end = source.indexOf(delimiter, index + 1)
-                if (end <= index + 1) {
-                    append(delimiter)
-                    index++
-                } else {
-                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
-                        appendSummaryMarkdownInline(
-                            source.substring(index + 1, end),
-                            linkColor,
-                            enableBoldFormatting,
-                        )
-                    }
-                    index = end + 1
                 }
             }
 
@@ -795,6 +685,7 @@ private fun AnnotatedString.Builder.appendSummaryMarkdownInline(
 }
 
 private val INCOMPLETE_BULLET_MARKERS = setOf("-", "*", "+", "•")
+private const val MAX_LAYOUT_ROWS = 256
 private const val MAX_FORMATTED_MARKDOWN_CHARS = 64 * 1024
 private const val STREAMING_TEXT_FADE_MILLIS = 180
 private const val MARKDOWN_ESCAPABLE_CHARACTERS = "\\`*{}[]()#+-.!_>"

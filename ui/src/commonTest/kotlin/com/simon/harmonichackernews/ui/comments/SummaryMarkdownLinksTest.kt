@@ -24,7 +24,7 @@ class SummaryMarkdownLinksTest {
     fun oversizedMarkdownKeepsTheCompleteUnformattedSource() {
         val input = "**" + "x".repeat(64 * 1024) + "**"
         assertEquals(input, summaryMarkdownAnnotatedString(input).text)
-        assertEquals(null, summaryMarkdownListItems(input))
+        assertEquals(listOf(SummaryMarkdownRow("", input)), summaryMarkdownRows(input))
     }
 
     @Test

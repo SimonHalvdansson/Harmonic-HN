@@ -26,6 +26,59 @@ import kotlin.test.assertTrue
 
 class SummaryMarkdownPreviewTest {
     @Test
+    fun streamingChildrenPreserveParentPixelsAndHaveNoExtraLineAtDepthChanges() = SwingUtilities.invokeAndWait {
+        val start = "- A parent long enough to wrap across several lines.\n- **Firm Level Issues:**"
+        val markdown = mutableStateOf(start)
+        val scene = ImageComposeScene(230, 480, Density(1f)) {
+            Box(Modifier.fillMaxSize().background(Color.White)) {
+                SummaryMarkdownText(
+                    markdown.value, Color.Black, Color.Blue, FontFamily.SansSerif, 16.sp, 22.sp, {},
+                    animateStreamingText = true, animationContentKey = "story",
+                )
+            }
+        }
+        var time = 0L
+        fun frame() = scene.render(time.also { time += 16_000_000 }).use { it.toComposeImageBitmap().toPixelMap() }
+        fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+        fun bounds(prefix: String) = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
+            .single { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.startsWith(prefix) } }
+            .boundsInRoot
+        try {
+            repeat(20) { frame() }
+            val original = frame()
+            val parent = bounds("A parent")
+            val heading = bounds("Firm Level")
+            assertTrue(parent.height > 22 && parent.left > 0)
+            assertEquals(parent.left, heading.left)
+            for (suffix in listOf(
+                "\n\n    -",
+                "\n\n    - Child long enough to wrap across lines.\n    - Sibling",
+                "\n\n    - Child long enough to wrap across lines.\n    - Sibling\n\n- Conclusion\n10. Other",
+            )) {
+                markdown.value = start + suffix
+                repeat(2) { frame() }
+                val early = frame()
+                assertEquals(parent, bounds("A parent"))
+                assertEquals(heading, bounds("Firm Level"))
+                for (y in 0 until heading.bottom.toInt()) for (x in 0 until 230) {
+                    assertEquals(original[x, y], early[x, y], "Parent moved or faded at $x,$y")
+                }
+            }
+            val child = bounds("Child")
+            val sibling = bounds("Sibling")
+            val conclusion = bounds("Conclusion")
+            assertTrue(child.left > parent.left && child.height > 22)
+            assertEquals(child.left, sibling.left)
+            assertEquals(parent.left, conclusion.left)
+            assertEquals(heading.bottom, child.top)
+            assertEquals(child.bottom, sibling.top)
+            assertEquals(sibling.bottom, conclusion.top)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun collapsedListRetainsEllipsisAndRefreshesLinkCallbacksAndFormatting() = SwingUtilities.invokeAndWait {
         val firstOpened = mutableListOf<String>()
         val nextOpened = mutableListOf<String>()
