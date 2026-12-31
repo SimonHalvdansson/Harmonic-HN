@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AlgoliaSubmissionsRepositoryTest {
@@ -87,6 +88,8 @@ class AlgoliaSubmissionsRepositoryTest {
         var exact = true
         val client = HttpClient(MockEngine { request ->
             assertEquals("0", request.url.parameters["hitsPerPage"])
+            assertNull(request.url.parameters["attributesToRetrieve"])
+            assertNull(request.url.parameters["attributesToHighlight"])
             assertEquals("0", request.url.parameters["page"])
             respond("""{"hits":[],"nbHits":9985,"nbPages":0,"exhaustiveNbHits":$exact}""")
         })

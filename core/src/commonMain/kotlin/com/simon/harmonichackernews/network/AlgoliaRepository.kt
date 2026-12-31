@@ -12,6 +12,16 @@ import io.ktor.http.URLBuilder
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
+/** Keep in sync with AlgoliaSearchHitDto. Lists don't use child IDs or highlighted copies of text. */
+internal fun URLBuilder.selectAlgoliaHitFields() {
+    parameters.append("attributesToHighlight", "[]")
+    parameters.append(
+        "attributesToRetrieve",
+        "objectID,_tags,title,story_title,points,author,num_comments,created_at_i,url,story_url," +
+            "story_text,comment_text,story_id,parent_id",
+    )
+}
+
 enum class AlgoliaSubmissionType { BOTH, STORIES, COMMENTS }
 
 data class AlgoliaSubmissionCount(val value: Int, val exact: Boolean)
@@ -99,6 +109,7 @@ class KtorAlgoliaRepository(
             parameters.append("tags", tags)
             parameters.append("hitsPerPage", pageSize.toString())
             parameters.append("page", cursor.page.toString())
+            if (pageSize > 0) selectAlgoliaHitFields()
             cursor.throughEpochSeconds?.let {
                 parameters.append("numericFilters", "created_at_i<=$it")
             }
