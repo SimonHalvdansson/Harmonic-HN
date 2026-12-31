@@ -476,6 +476,141 @@ class CommentsPresenterTest {
     }
 
     @Test
+    fun pollsWithoutATitleHintLoadOnceAcrossLiveCachedAndPreloadedThreads() = runTest {
+        val response = """{"id":42,"title":"Choose","type":"poll","options":[9,8],
+            "children":[{"id":7,"text":"Reply"}]}"""
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val parser = AlgoliaCommentsParser(parsingDispatcher = dispatcher)
+        for (source in listOf("live", "raw", "prepared", "empty", "header", "preload")) {
+            val network = CompletableDeferred<String>()
+            var requests = 0
+            val algolia = object : AlgoliaRepository by FakeAlgoliaRepository(response) {
+                override suspend fun getItemJson(id: Int): String {
+                    requests++
+                    return network.await()
+                }
+            }
+            val preloads = CommentsPreloadRepository(algolia, parser = parser, nowMillis = { 0L }, requestDispatcher = dispatcher)
+            if (source == "preload") {
+                network.complete(response)
+                preloads.preload(42, listOf(7))
+            }
+            val session = CommentsSessionState()
+            val options = RecordingPollOptions()
+            val presenter = CommentsPresenter(
+                backgroundScope, session,
+                CommentThreadRepository(algolia, RecordingHackerNewsRepository(), parser, preloads, dispatcher),
+                options, savedItemActions(), UnusedVotingService, threadPreparationDispatcher = dispatcher,
+            )
+            val runtime = CommentsFeatureRuntime(
+                backgroundScope, session, presenter,
+                loadCachedThread = {
+                    when (source) {
+                        "empty" -> """{"id":42,"title":"Choose","options":[9,8],"children":[]}"""
+                        "raw" -> response
+                        else -> null
+                    }
+                },
+                loadPreparedThread = { if (source == "prepared") parser.prepare(response, listOf(7)) else null },
+                loadCachedStoryHeader = {
+                    if (source == "header") JSONParser.prepareCachedStoryHeader(parser.prepare(response).summaryJson, 42)
+                    else null
+                },
+                nowMillis = { 0L },
+            )
+            val title = if (source == "preload" || source == "header") "Poll: Choose" else "Choose"
+            val story = Story(title, 42, true, false)
+            if (source != "header") story.kids = intArrayOf(7)
+            runtime.initialize(story, false, -1, "Default", false)
+            runtime.loadInitial(false)
+            runCurrent()
+            if (source == "live") assertTrue(options.loads.isEmpty())
+            else assertEquals(listOf(listOf(9, 8)), options.loads, source)
+            network.complete(response)
+            runCurrent()
+            assertEquals(1, requests, source)
+            assertEquals(0, options.lookups, source)
+            assertEquals(listOf(listOf(9, 8)), options.loads, source)
+            assertEquals(listOf(9, 8), story.pollOptions?.map { it.id }, source)
+            assertEquals(listOf(90, 80), story.pollOptions?.map { it.points }, source)
+            runtime.dispose()
+        }
+    }
+
+    @Test
+    fun firstPollIdsWinEvenWhenDiscoveryAndThreadCompleteInOppositeOrders() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        for (discoveryFirst in listOf(true, false)) {
+            val network = CompletableDeferred<String>()
+            val discovery = CompletableDeferred<IntArray>()
+            var lookupFinished = false
+            val options = RecordingPollOptions {
+                try {
+                    discovery.await()
+                } catch (_: kotlinx.coroutines.CancellationException) {
+                    // Model a transport completing even after the competing source won.
+                    intArrayOf(11)
+                } finally {
+                    lookupFinished = true
+                }
+            }
+            val algolia = object : AlgoliaRepository by FakeAlgoliaRepository("") {
+                override suspend fun getItemJson(id: Int) = network.await()
+            }
+            val session = CommentsSessionState()
+            val presenter = CommentsPresenter(
+                backgroundScope, session, CommentThreadRepository(algolia, RecordingHackerNewsRepository(),
+                    AlgoliaCommentsParser(parsingDispatcher = dispatcher), requestDispatcher = dispatcher),
+                options, savedItemActions(), UnusedVotingService, threadPreparationDispatcher = dispatcher,
+            )
+            val runtime = CommentsFeatureRuntime(backgroundScope, session, presenter) { 0L }
+            val story = Story("Poll: Choose", 42, true, false)
+            runtime.initialize(story, false, -1, "Default", false)
+            runtime.loadInitial(false)
+            runCurrent()
+            assertEquals(1, options.lookups)
+            if (discoveryFirst) {
+                discovery.complete(intArrayOf(9, 8))
+                runCurrent()
+                assertEquals(listOf(listOf(9, 8)), options.loads)
+            }
+            network.complete("""{"id":42,"title":"Choose","type":"poll","options":[8,9],"children":[{"id":7,"text":"Reply"}]}""")
+            runCurrent()
+            assertTrue(lookupFinished)
+            val expected = if (discoveryFirst) listOf(9, 8) else listOf(8, 9)
+            assertEquals(expected, story.pollOptionIds?.toList())
+            assertEquals(listOf(expected), options.loads)
+            runtime.retry()
+            runCurrent()
+            assertEquals(listOf(expected, expected), options.loads)
+            assertEquals(1, options.lookups)
+            runtime.dispose()
+        }
+    }
+
+    @Test
+    fun typedPollWithInvalidOptionsFallsBackButOrdinaryStoryDoesNotProbe() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        for (type in listOf("poll", "story")) {
+            val algolia = FakeAlgoliaRepository("""{"id":42,"title":"Choose","type":"$type","options":[8,0]}""")
+            val options = RecordingPollOptions { intArrayOf(9, 8) }
+            val session = CommentsSessionState()
+            val presenter = CommentsPresenter(
+                backgroundScope, session, CommentThreadRepository(algolia, UnusedHackerNewsRepository,
+                    AlgoliaCommentsParser(parsingDispatcher = dispatcher), requestDispatcher = dispatcher),
+                options, savedItemActions(), UnusedVotingService, threadPreparationDispatcher = dispatcher,
+            )
+            val runtime = CommentsFeatureRuntime(backgroundScope, session, presenter) { 0L }
+            runtime.initialize(Story("Choose", 42, true, false), false, -1, "Default", false)
+            runtime.loadInitial(false)
+            runCurrent()
+            assertEquals(if (type == "poll") 1 else 0, options.lookups)
+            assertEquals(if (type == "poll") listOf(listOf(9, 8)) else emptyList(), options.loads)
+            runtime.dispose()
+        }
+    }
+
+    @Test
     fun pollRefreshRetriesFailedOptionsAndUpdatesPreviouslyLoadedCounts() = runTest {
         var loads = 0
         val options = object : PollOptionsLoader {
@@ -941,11 +1076,11 @@ class CommentsPresenterTest {
         val preloads = CommentsPreloadRepository(algolia, parser = parser, nowMillis = { 0L }, requestDispatcher = dispatcher)
         var rankingRequests = 0
         val official = object : HackerNewsRepository by UnusedHackerNewsRepository {
-            override suspend fun getStory(id: Int): Story {
+            override suspend fun getTopLevelCommentIds(id: Int): List<Int> {
                 assertEquals(42, id)
                 rankingRequests++
                 if (rankingRequests > 1) error("Ranking unavailable")
-                return Story().apply { kids = intArrayOf(2, 1) }
+                return listOf(2, 1)
             }
         }
         val session = CommentsSessionState()
@@ -2138,6 +2273,26 @@ class CommentsPresenterTest {
         override suspend fun vote(itemId: String, direction: String): HackerNewsActionResult {
             requests += itemId to direction
             return result.await()
+        }
+    }
+
+    private class RecordingPollOptions(
+        private val discover: suspend () -> IntArray = { intArrayOf() },
+    ) : PollOptionsLoader by FakePollOptions {
+        var lookups = 0
+        val loads = mutableListOf<List<Int>>()
+        override suspend fun findOptionIds(storyId: Int): IntArray {
+            lookups++
+            return discover()
+        }
+
+        override fun loadOptions(optionIds: IntArray) = flow {
+            loads += optionIds.toList()
+            for (id in optionIds.reversed()) emit(PollOption().also {
+                it.id = id
+                it.points = id * 10
+                it.loaded = true
+            })
         }
     }
 

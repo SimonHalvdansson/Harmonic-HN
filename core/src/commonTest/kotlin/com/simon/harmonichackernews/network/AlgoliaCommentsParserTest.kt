@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.network
 
+import com.simon.harmonichackernews.data.PreparedCommentCodec
+import com.simon.harmonichackernews.data.Story
 import com.simon.harmonichackernews.data.toSnapshot
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -10,6 +12,43 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
 class AlgoliaCommentsParserTest {
+    @Test
+    fun rootOptionsSurviveDirectParsingPreparedStorageAndBothHeaderPaths() = runTest {
+        val response = """{"id":42,"title":"Choose","type":"poll","options":[9,7],
+            "children":[{"id":5,"text":"Reply","options":[12]}]}"""
+        val parser = AlgoliaCommentsParser()
+        val prepared = parser.prepare(response, listOf(5))
+        val restored = assertNotNull(PreparedCommentCodec.decode(PreparedCommentCodec.encode(prepared))).restore()
+        for (parsed in listOf(parser.parse(response), parser.parseForDisplay(response), restored)) {
+            val story = Story()
+            parsed.updateStoryInformation(story, 0)
+            assertEquals(listOf(9, 7), story.pollOptionIds?.toList())
+            story.pollOptionIds = intArrayOf(10, 8)
+            parsed.updateStoryInformation(story, 0)
+            assertEquals(listOf(10, 8), story.pollOptionIds?.toList())
+        }
+        for (header in listOf(JSONParser.compactAlgoliaStoryResponse(response, 42), restored.cacheSummary?.encode(42))) {
+            val story = Story()
+            assertNotNull(JSONParser.prepareCachedStoryHeader(header, 42)).applyTo(story)
+            assertEquals(listOf(9, 7), story.pollOptionIds?.toList())
+        }
+    }
+
+    @Test
+    fun invalidOptionsDoNotBreakCommentsOrCreatePartialBallots() = runTest {
+        val parser = AlgoliaCommentsParser()
+        for (options in listOf("null", "[]", "{}", "[7,null]", "[7,0]", "[7,-1]", "[7,7]", "[7,1.5]")) {
+            val response = """{"id":42,"type":"poll","title":"Choose","options":$options,
+                "children":[{"id":5,"text":"Reply","options":[12]}]}"""
+            val story = Story()
+            val parsed = parser.parseForDisplay(response)
+            parsed.updateStoryInformation(story, 0)
+            assertEquals(5, parsed.comments.single().id)
+            assertEquals(null, story.pollOptionIds, options)
+            assertEquals(true, story.isPoll)
+        }
+    }
+
     @Test
     fun preparedAndDirectParsingPreserveSortedSiblingsAndStableTies() = runTest {
         val parser = AlgoliaCommentsParser()

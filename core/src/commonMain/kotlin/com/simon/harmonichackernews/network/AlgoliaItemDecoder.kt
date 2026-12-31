@@ -8,7 +8,9 @@ import kotlinx.serialization.encoding.CompositeDecoder
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.decodeStructure
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 
@@ -19,8 +21,17 @@ class AlgoliaStorySummary internal constructor(
     val topLevelCommentIds: List<Int> = emptyList(),
     val preparedThread: PreparedCommentThread? = null,
 ) {
+    internal val pollOptionIds: List<Int>? = metadata.pollOptionIds()
+
     fun encode(fallbackId: Int): String =
         JSONParser.compactAlgoliaStoryFields(metadata, fallbackId, descendants, topLevelCommentIds)
+}
+
+// A malformed optional field must not discard the thread or produce a partial ballot.
+internal fun JsonObject.pollOptionIds(): List<Int>? {
+    if (!has("options")) return null
+    val options = toJsonElement()["options"] as? JsonArray ?: return null
+    return options.map { (it as? JsonPrimitive)?.content?.toIntOrNull() ?: return null }.validPollOptionIds()
 }
 
 internal class AlgoliaItem<T>(val metadata: JsonObject, val children: T)
