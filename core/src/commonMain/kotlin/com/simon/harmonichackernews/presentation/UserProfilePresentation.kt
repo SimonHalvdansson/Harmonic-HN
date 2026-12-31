@@ -8,7 +8,6 @@ data class UserProfilePresentation(
     val id: String,
     val meta: String,
     val about: String,
-    val hasSubmissions: Boolean,
 )
 
 /** Converts the network DTO to locale-independent profile content for every UI host. */
@@ -26,7 +25,6 @@ object UserProfilePresenter {
                 "${monthNames[date.month - 1]} ${date.day}, ${date.year.toInt()}",
             // Keep the API's HTML so shared UI hosts can render links and formatting.
             about = user.about.trim(),
-            hasSubmissions = user.hasSubmissions,
         )
     }
 

@@ -39,7 +39,7 @@ class NewAccountCreationTimeLoader(
     override fun cached(username: String): UserProfileData? {
         val key = username.trim()
         return profiles.cached(key)?.takeIf { it.id == key }?.let {
-            UserProfileData(id = it.id, created = it.created, karma = 0, about = "", hasSubmissions = false)
+            UserProfileData(id = it.id, created = it.created, karma = 0, about = "")
         }
     }
 
@@ -47,7 +47,7 @@ class NewAccountCreationTimeLoader(
         val key = username.trim()
         if (key.isEmpty()) return null
         val created = api.getUserCreated(key) ?: return null
-        return UserProfileData(id = key, created = created, karma = 0, about = "", hasSubmissions = false)
+        return UserProfileData(id = key, created = created, karma = 0, about = "")
     }
 }
 

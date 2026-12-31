@@ -1442,7 +1442,7 @@ class CommentsPresenterTest {
             loader = { name ->
                 requests += name
                 gate.await()
-                UserProfileData(name, 1_000L, 0, "", false)
+                UserProfileData(name, 1_000L, 0, "")
             },
             nowMillis = { 2_000_000L },
         )

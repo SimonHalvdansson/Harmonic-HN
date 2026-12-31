@@ -216,6 +216,7 @@ class UserProfileDialogsTest {
             compose.waitUntil(5_000) {
                 compose.onAllNodesWithText(label, useUnmergedTree = true).fetchSemanticsNodes().size == 1
             }
+            compose.onNodeWithText("Submissions").assertIsDisplayed()
             fun renderedLabelColor(): Color {
                 val layouts = mutableListOf<TextLayoutResult>()
                 compose.onNodeWithText(label, useUnmergedTree = true)
@@ -305,7 +306,7 @@ class UserProfileDialogsTest {
             GMTDate(),
             headersOf(HttpHeaders.ContentType, "application/json"),
             HttpProtocolVersion.HTTP_1_1,
-            ByteReadChannel("""{"id":"TagColorFixture","created":1577836800,"karma":42,"about":"Hello there","submitted":[1]}"""),
+            ByteReadChannel("""{"id":"TagColorFixture","created":1577836800,"karma":42,"about":"Hello there"}"""),
             callContext(),
         )
     }
@@ -513,7 +514,7 @@ class UserProfileDialogsTest {
     }
 
     private fun profile(about: String) = UserDialogUiState.Loaded(
-        UserInfoUi("Alice", "42 karma · joined January 2020", about, true),
+        UserInfoUi("Alice", "42 karma · joined January 2020", about),
     )
 
     /** PixelCopy excludes the foreground tag window; the brightest profile pixels are its surface. */

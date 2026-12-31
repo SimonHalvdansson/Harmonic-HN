@@ -228,7 +228,7 @@ internal fun SurfaceSample(
                                 UserProfileDialogContent(
                                     userName = "willow",
                                     state = UserDialogUiState.Loaded(UserInfoUi("willow", "1,284 karma · Joined 4 years ago",
-                                        "I collect old photos of New York.", hasSubmissions = false)),
+                                        "I collect old photos of New York.")),
                                     tag = "", ownProfile = true, userAvatarsEnabled = preview.comments.userAvatarsEnabled,
                                     userAvatarOptions = preview.comments.userAvatarOptions,
                                 )

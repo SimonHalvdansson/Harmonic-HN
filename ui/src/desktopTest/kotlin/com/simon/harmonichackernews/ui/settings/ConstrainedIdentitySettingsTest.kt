@@ -137,7 +137,7 @@ class ConstrainedIdentitySettingsTest {
                     UserProfileDialogContent(
                         userName = username,
                         state = UserDialogUiState.Loaded(UserInfoUi(username,
-                            "123,456 karma since January 2000", "Writes at https://example.com", true)),
+                            "123,456 karma since January 2000", "Writes at https://example.com")),
                         tag = tag,
                         userAvatarsEnabled = true,
                         userAvatarOptions = UserAvatarOptions(setOf(UserAvatarStyle.LETTERS)),

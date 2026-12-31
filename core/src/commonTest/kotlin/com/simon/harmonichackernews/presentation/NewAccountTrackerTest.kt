@@ -305,6 +305,5 @@ class NewAccountTrackerTest {
         created = created,
         karma = 1,
         about = "",
-        hasSubmissions = false,
     )
 }

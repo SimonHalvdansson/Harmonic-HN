@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.network
 
+import com.simon.harmonichackernews.presentation.UserProfileData
+import com.simon.harmonichackernews.presentation.UserProfileRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -24,6 +26,37 @@ import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HackerNewsProfileRecoveryTest {
+    @Test
+    fun profileLoadsAndRefreshesUseOneFilteredRequestAndKeepFullReadsSeparate() = runTest {
+        val requests = mutableListOf<String>()
+        val full = "https://hacker-news.firebaseio.com/v0/user/Alice_42.json"
+        val filtered = "$full?orderBy=%22%24key%22&endAt=%22karma%22"
+        val client = HttpClient(MockEngine { request ->
+            assertEquals(HttpMethod.Get, request.method)
+            requests += request.url.toString()
+            respond(when (requests.size) {
+                1 -> """{"id":"Alice_42","created":1000,"karma":42,"about":" <b>Hello</b> "}"""
+                2 -> """{"id":"Alice_42","created":1000,"karma":43}"""
+                3 -> """{"id":"Alice_42","submitted":[7,6]}"""
+                else -> error("Unexpected request")
+            })
+        })
+        try {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val api = KtorHackerNewsApi(client, requestDispatcher = dispatcher)
+            val profiles = UserProfileRepository(api, backgroundScope, dispatcher = dispatcher)
+            val profile = profiles.load(" Alice_42 ")
+            assertEquals(UserProfileData("Alice_42", 1000, 42, "<b>Hello</b>"), profile)
+            assertEquals(profile, profiles.load("Alice_42"))
+            assertEquals(listOf(filtered), requests)
+            assertEquals(UserProfileData("Alice_42", 1000, 43, ""), profiles.refresh("Alice_42"))
+            assertEquals(listOf(7, 6), api.getUser("Alice_42")?.submitted)
+            assertEquals(listOf(filtered, filtered, full), requests)
+        } finally {
+            client.close()
+        }
+    }
+
     @Test
     fun creationTimeReadsOnlyTheFirebaseFieldAndHandlesUnknownValues() = runTest {
         val responses = listOf(" 1160418092\n", "null", "", "invalid", """{"created":1160418092}""")
@@ -141,9 +174,9 @@ class HackerNewsProfileRecoveryTest {
         })
         try {
             val api = KtorHackerNewsApi(client, requestDispatcher = StandardTestDispatcher(testScheduler))
-            assertNull(api.getUser("Missing"))
+            assertNull(api.getUserProfile("Missing"))
             assertEquals(1, attempts)
-            assertFailsWith<ApiDecodingException> { api.getUser("Invalid") }
+            assertFailsWith<ApiDecodingException> { api.getUserProfile("Invalid") }
             assertEquals(2, attempts)
             assertFailsWith<HttpStatusException> { api.getUser("Unavailable") }
             assertEquals(5, attempts)

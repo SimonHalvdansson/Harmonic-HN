@@ -22,6 +22,8 @@ interface HackerNewsApi {
     suspend fun getItemKids(id: Int): List<Int> = getItem(id)?.kids.orEmpty()
     suspend fun getItemParts(id: Int): List<Int> = getItem(id)?.parts.orEmpty()
     suspend fun getUser(username: String): HackerNewsUserDto?
+    /** Public profile fields only. Submission history is not requested. */
+    suspend fun getUserProfile(username: String): HackerNewsUserDto? = getUser(username)
     suspend fun getUserId(username: String): String? = getUser(username)?.id
     /** Newest first. Null means the exact username was not found. */
     suspend fun getSubmittedIds(username: String, limit: Int): List<Int>? =
@@ -58,16 +60,24 @@ class KtorHackerNewsApi(
         decode<List<Int>?>(client().getTextOrThrow("$API_BASE/item/$id/$field.json")).orEmpty()
     }
 
-    override suspend fun getUser(username: String): HackerNewsUserDto? = withContext(requestDispatcher) {
-        val normalized = username.trim()
-        require(normalized.isNotEmpty()) { "A Hacker News username is required" }
-        val url = URLBuilder(API_BASE)
-            .appendPathSegments("user", "$normalized.json")
-            .buildString()
-        val body = client().getTextOrThrow(url)
-        if (body.isBlank() || body.trim() == "null") return@withContext null
-        return@withContext decode(body)
-    }
+    override suspend fun getUser(username: String): HackerNewsUserDto? = requestUser(username, profileOnly = false)
+
+    override suspend fun getUserProfile(username: String): HackerNewsUserDto? = requestUser(username, profileOnly = true)
+
+    private suspend fun requestUser(username: String, profileOnly: Boolean): HackerNewsUserDto? =
+        withContext(requestDispatcher) {
+            val normalized = username.trim()
+            require(normalized.isNotEmpty()) { "A Hacker News username is required" }
+            val url = URLBuilder(API_BASE).appendPathSegments("user", "$normalized.json", encodeSlash = true)
+            if (profileOnly) {
+                // The inclusive key range covers about, created, id and karma, excluding submitted.
+                url.parameters.append("orderBy", "\"\$key\"")
+                url.parameters.append("endAt", "\"karma\"")
+            }
+            val body = client().getTextOrThrow(url.buildString())
+            if (body.isBlank() || body.trim() == "null") return@withContext null
+            decode<HackerNewsUserDto>(body)
+        }
 
     private fun userField(username: String, field: String): URLBuilder {
         val normalized = username.trim()
