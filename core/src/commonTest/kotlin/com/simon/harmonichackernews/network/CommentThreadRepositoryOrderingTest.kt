@@ -263,7 +263,12 @@ class CommentThreadRepositoryOrderingTest {
         assertEquals(listOf(3, 1, 2), result.parsed.comments.map(Comment::id))
         assertNull(result.isDead)
         val moderated = assertIs<CommentThreadLoadResult.Algolia>(
-            repository.load(storyId = 49554643, useAlgolia = true, resolveModerationStatus = true),
+            repository.load(
+                storyId = 49554643,
+                useAlgolia = true,
+                topLevelCommentIds = listOf(1, 2, 3),
+                resolveModerationStatus = true,
+            ),
         )
         assertEquals(true, moderated.isDead)
         assertEquals(listOf(3, 1, 2), moderated.parsed.comments.map(Comment::id))

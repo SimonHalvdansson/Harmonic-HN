@@ -114,7 +114,7 @@ class CommentThreadRepository(
                 }
                 // Algolia omits the dead bit. When moderation is enabled, get it with
                 // the ranking in one official item request instead of fetching only kids.
-                val ranking = if (refreshTopLevelOrder || topLevelCommentIds.isEmpty()) {
+                val ranking = if (resolveModerationStatus || refreshTopLevelOrder || topLevelCommentIds.isEmpty()) {
                     fetchRanking(storyId, resolveModerationStatus)
                 } else null
                 val orderedIds = ranking?.ids?.ifEmpty { topLevelCommentIds } ?: topLevelCommentIds

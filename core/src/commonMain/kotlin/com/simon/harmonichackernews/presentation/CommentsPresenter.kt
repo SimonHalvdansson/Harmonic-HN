@@ -569,6 +569,8 @@ class CommentsPresenter(
         // Only HTTP starts here. Cache reads, parsing and publication stay in their existing
         // scheduled load job; a navigation lease may already have started the same transfer.
         val useAlgoliaPreloads = action.useAlgolia && !action.userInitiated
+        // Reuse the response bytes, but only skip the official lookup for a known header.
+        val usePreparedPreloads = useAlgoliaPreloads && !action.resolveModerationStatus
         val request = if (useAlgoliaPreloads) {
             action.openingRequest ?: commentThreadRepository.acquireAlgoliaRequest(storyId)
         } else {
@@ -580,7 +582,7 @@ class CommentsPresenter(
             // not turn the rest of the same initial load into a refresh.
             var extendInitialBaseline = !thread.hasLoadedComments
             var topLevelCommentIds = knownTopLevelCommentIds
-            val preloadedAlgolia = if (useAlgoliaPreloads && topLevelCommentIds.isNotEmpty()) {
+            val preloadedAlgolia = if (usePreparedPreloads && topLevelCommentIds.isNotEmpty()) {
                 commentThreadRepository.takePreloadedAlgolia(
                     storyId,
                     topLevelCommentIds,
@@ -710,7 +712,7 @@ class CommentsPresenter(
             }
             // Display disk-cached comments before joining an unfinished network preload. Large
             // discussions can take seconds to download even when their cached thread is ready.
-            val pendingPreload = if (useAlgoliaPreloads && topLevelCommentIds.isNotEmpty()) {
+            val pendingPreload = if (usePreparedPreloads && topLevelCommentIds.isNotEmpty()) {
                 commentThreadRepository.takePreloadedAlgolia(
                     storyId, topLevelCommentIds, action.filteredUsers,
                 )

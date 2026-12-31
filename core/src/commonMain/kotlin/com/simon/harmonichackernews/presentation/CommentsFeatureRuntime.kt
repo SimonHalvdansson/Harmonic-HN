@@ -137,6 +137,7 @@ class CommentsFeatureRuntime(
     private var headerLoadJob: Job? = null
     private var initialLoadJob: Job? = null
     private var headerGeneration = 0
+    private var openedWithoutStoryHeader = false
 
     private var useAlgolia = true
     private var filteredUsers: Set<String> = emptySet()
@@ -231,6 +232,7 @@ class CommentsFeatureRuntime(
     ) {
         cancelPendingHeader()
         initialThreadCached = !sessionState.commentsLoaded && isThreadCached(initialStory.id)
+        openedWithoutStoryHeader = !initialStory.loaded
         if (!restoring) {
             automaticSummaryDeferred = false
             discussionRuntime?.reset()
@@ -446,7 +448,9 @@ class CommentsFeatureRuntime(
                 loadPreparedThread = loadPreparedResponse,
                 openingRequest = initialRequest,
                 userInitiated = refreshing,
-                resolveModerationStatus = settingsState.value?.displaySettings?.canModerate == true,
+                // Cached Algolia headers can restore a title and ranking but have no dead bit.
+                resolveModerationStatus = settingsState.value?.displaySettings?.canModerate == true &&
+                    (openedWithoutStoryHeader || refreshing || story.kids == null),
                 cachedCommentsPreviouslyViewed = hasViewedComments(story.id),
             ),
         )
