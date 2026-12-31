@@ -1,7 +1,7 @@
 package com.simon.harmonichackernews.presentation
 
+import com.simon.harmonichackernews.data.AccountCreationCache
 import com.simon.harmonichackernews.network.HackerNewsApi
-
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -25,7 +25,7 @@ object NewAccountPolicy {
     private const val MILLIS_PER_SECOND = 1_000L
 
     fun isNewAccount(createdSeconds: Long, nowMillis: Long): Boolean {
-        if (createdSeconds <= 0L || nowMillis <= 0L) return false
+        if (createdSeconds <= 0L || createdSeconds > nowMillis / MILLIS_PER_SECOND) return false
         val ageMillis = nowMillis - createdSeconds * MILLIS_PER_SECOND
         return ageMillis in 0 until WINDOW_SECONDS * MILLIS_PER_SECOND
     }
@@ -68,6 +68,8 @@ class NewAccountTracker(
     private val maxLookups: Int = 512,
     private val maxConcurrentLookups: Int = 3,
     private val failureRetryMillis: Long = 5 * 60 * 1000L,
+    private val creationCache: AccountCreationCache? = null,
+    private val isOnline: () -> Boolean = { true },
 ) {
     /** A retained creation timestamp, or a remembered failure that may be retried once it expires. */
     private class Entry(val created: Long?, val checkedAt: Long)
@@ -97,14 +99,18 @@ class NewAccountTracker(
         if (key.isEmpty()) return null
         val now = nowMillis()
         lookup(key, now)?.let { if (!it.retryable) return it.verdict }
-        // Profiles already fetched elsewhere answer the question without spending a lookup.
-        if (state.value[key] == null) {
-            loader.cached(key)?.let { profile ->
-                record(key, Entry(profile.created, now))
-                return NewAccountPolicy.isNewAccount(profile.created, now)
-            }
+        // Local hits work offline and never consume the thread's network budget.
+        val stored = creationCache?.read(key)
+        val local = stored ?: loader.cached(key)?.created
+        if (local != null && local in 1..(now / 1_000L)) {
+            if (stored == null) creationCache?.store(key, local)
+            record(key, Entry(local, now))
+            return NewAccountPolicy.isNewAccount(local, now)
         }
+        if (!isOnline()) return null
         val claim = mutex.withLock {
+            // A concurrent row may have finished while this one was reading the cache.
+            lookup(key, nowMillis())?.let { if (!it.retryable) return it.verdict }
             val waiting = pending[key]
             when {
                 waiting != null -> Claim(waiting, owner = false)
@@ -127,9 +133,10 @@ class NewAccountTracker(
                     null
                 }
                 val checkedAt = nowMillis()
-                val isNew = profile?.let { NewAccountPolicy.isNewAccount(it.created, checkedAt) }
-                record(key, Entry(profile?.created, checkedAt))
-                isNew
+                val created = profile?.created?.takeIf { it in 1..(checkedAt / 1_000L) }
+                if (created != null) creationCache?.store(key, created)
+                record(key, Entry(created, checkedAt))
+                created?.let { NewAccountPolicy.isNewAccount(it, checkedAt) }
             }
             claim.waiter.complete(value)
             return value

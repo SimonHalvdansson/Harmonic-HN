@@ -140,7 +140,11 @@ class HarmonicAppComposition(
     val contentFilters = ContentFilterRepository(host.settingsStore)
     // User tags share the persistent content store with bookmarks, including Android 3.1 data.
     val userTags = UserTagsRepository(host.appDataStore)
-    val newAccounts = NewAccountTracker(network.newAccountCreationTimes, nowMillis)
+    val newAccounts = NewAccountTracker(
+        network.newAccountCreationTimes, nowMillis,
+        creationCache = host.storyCacheRepository.accountCreationCache,
+        isOnline = platform.connectivity::isOnline,
+    )
     val savedItems = (host.savedItemsRepository ?: SavedItemsRepository(host.appDataStore)).also {
         // Account-state identity also changes for A -> B -> A when a flow collector skips B.
         it.bindAccountScope(accountSession = { platform.accounts.accountState.value }) {

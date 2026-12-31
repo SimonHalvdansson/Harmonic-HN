@@ -190,6 +190,7 @@ class StoryCacheRepository(
     private val crc32: Crc32 = KotlinCrc32,
 ) {
     internal val savedStorySearchCache = SavedStorySearchCache(files)
+    internal val accountCreationCache = AccountCreationCache(files)
 
     @Volatile
     private var recentStoryAvailability: RecentStoryAvailability? = null

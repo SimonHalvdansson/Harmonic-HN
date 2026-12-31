@@ -1,6 +1,8 @@
 package com.simon.harmonichackernews.presentation
 
 import com.simon.harmonichackernews.StoryType
+import com.simon.harmonichackernews.data.AccountCreationCache
+import com.simon.harmonichackernews.data.InMemoryStoryCacheFileStore
 import com.simon.harmonichackernews.network.HackerNewsApi
 import com.simon.harmonichackernews.network.dto.HackerNewsItemDto
 import com.simon.harmonichackernews.network.dto.HackerNewsUserDto
@@ -27,6 +29,7 @@ class NewAccountTrackerTest {
         assertFalse(NewAccountPolicy.isNewAccount((now - window - 1_000L) / 1_000L, now))
         assertFalse(NewAccountPolicy.isNewAccount(0L, now), "missing timestamps never badge")
         assertFalse(NewAccountPolicy.isNewAccount(-5L, now))
+        assertFalse(NewAccountPolicy.isNewAccount(Long.MAX_VALUE, now))
         assertFalse(NewAccountPolicy.isNewAccount((now + 60_000L) / 1_000L, now), "future timestamps never badge")
         assertFalse(NewAccountPolicy.isNewAccount(now / 1_000L, 0L))
     }
@@ -56,6 +59,71 @@ class NewAccountTrackerTest {
         // The retained creation time ages out of the window without another request.
         assertTrue(tracker.resolve("alice") == false)
         assertEquals(listOf("alice", "Alice"), requests)
+    }
+
+    @Test
+    fun restartOfflineRestoresCreationTimesAndRechecksAgeWithoutNetworkOrBudget() = runTest {
+        val files = InMemoryStoryCacheFileStore()
+        var now = 1_800_000_000_000L
+        val created = now / 1_000L
+        val online = NewAccountTracker(
+            loader = object : UserProfileLoader {
+                override fun cached(username: String) =
+                    if (username == "Alice") profile(username, created) else null
+
+                override suspend fun load(username: String) =
+                    profile(username, if (username == "alice") 1L else created)
+            },
+            nowMillis = { now },
+            creationCache = AccountCreationCache(files),
+        )
+        assertEquals(true, online.resolve("Alice"))
+        assertEquals(false, online.resolve("alice"))
+        assertEquals(true, online.resolve("new_user"))
+
+        var attempts = 0
+        fun restart() = NewAccountTracker(
+            loader = { attempts++; null },
+            nowMillis = { now },
+            creationCache = AccountCreationCache(files),
+            isOnline = { false },
+        )
+        val offline = restart()
+        assertEquals(true, offline.resolve(" Alice "))
+        assertEquals(false, offline.resolve("alice"))
+        assertEquals(true, offline.resolve("new_user"))
+        assertNull(offline.resolve("unknown"))
+        assertEquals(0, attempts)
+        now += NewAccountPolicy.WINDOW_SECONDS * 1_000L
+        assertEquals(false, restart().resolve("new_user"))
+    }
+
+    @Test
+    fun failedAndInvalidLookupsDoNotSurviveRestartOrConsumeBudgetOnCacheHits() = runTest {
+        val files = InMemoryStoryCacheFileStore()
+        val tracker = NewAccountTracker(
+            loader = { name ->
+                when (name) {
+                    "failed" -> null
+                    "future" -> profile(name, 2_001L)
+                    "missing" -> profile(name, 0L)
+                    else -> profile(name, 1_999L)
+                }
+            },
+            nowMillis = { 2_000_000L },
+            creationCache = AccountCreationCache(files),
+        )
+        for (name in listOf("failed", "future", "missing")) assertNull(tracker.resolve(name))
+        assertEquals(true, tracker.resolve("known"))
+        val requests = mutableListOf<String>()
+        val restarted = NewAccountTracker(
+            loader = { requests += it; profile(it, 1_999L) },
+            nowMillis = { 2_000_000L },
+            creationCache = AccountCreationCache(files),
+            maxLookups = 3,
+        )
+        for (name in listOf("known", "failed", "future", "missing")) assertEquals(true, restarted.resolve(name))
+        assertEquals(listOf("failed", "future", "missing"), requests)
     }
 
     @Test
