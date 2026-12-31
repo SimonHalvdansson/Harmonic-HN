@@ -1,7 +1,6 @@
 package com.simon.harmonichackernews.ui.content
 
 import com.simon.harmonichackernews.settings.UserTagColor
-import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.settings.UserAvatarOptions
@@ -151,18 +150,27 @@ internal fun CommentMeta(
             ) {
                 Text(
                     author,
-                    modifier = if (newAccount) {
-                        Modifier.semantics { contentDescription = "$author, new account" }
-                    } else {
-                        Modifier
-                    },
-                    color = if (newAccount) newAccountAuthorColor() else metaColor,
+                    color = metaColor,
                     fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                 )
                 if (byOp) CommentAuthorBadge("OP", metaColor, fontFamily)
-                if (byUser) CommentAuthorBadge("YOU", metaColor, fontFamily)
+                if (byUser) {
+                    CommentAuthorBadge("YOU", metaColor, fontFamily)
+                } else {
+                    AnimatedVisibility(
+                        visible = newAccount,
+                        enter = fadeIn(if (animateChanges) tween(120) else snap()) +
+                            expandHorizontally(if (animateChanges) contentTween() else snap(), expandFrom = Alignment.Start),
+                        exit = fadeOut(snap()),
+                    ) {
+                        CommentAuthorBadge(
+                            "NEW", metaColor, fontFamily,
+                            Modifier.clearAndSetSemantics { contentDescription = "New account" },
+                        )
+                    }
+                }
                 Text(age, modifier = Modifier.padding(start = 4.dp), color = metaColor, fontFamily = fontFamily, fontSize = 13.sp)
                 if (!userTag.isNullOrBlank()) {
                     Text(
@@ -259,9 +267,10 @@ internal fun CommentAuthorBadge(
     label: String,
     color: Color,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier.padding(start = 3.dp)
+        modifier = modifier.padding(start = 3.dp)
             .clip(RoundedCornerShape(3.dp))
             .background(color.copy(alpha = 0.14f))
             .padding(horizontal = 3.dp, vertical = 2.dp),
@@ -278,11 +287,3 @@ internal fun CommentAuthorBadge(
         )
     }
 }
-
-/**
- * Hacker News marks accounts created within the last two weeks with a green username. The two
- * variants keep that green legible against both light and dark comment surfaces.
- */
-@Composable
-internal fun newAccountAuthorColor(): Color =
-    if (HarmonicTheme.isDark) Color(0xFF9BD69B) else Color(0xFF28632B)
