@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -42,11 +44,20 @@ import com.simon.harmonichackernews.resources.ic_arrow_drop_up
 import com.simon.harmonichackernews.resources.ic_comment
 import com.simon.harmonichackernews.resources.ic_comment_filled
 import com.simon.harmonichackernews.ui.common.onSecondaryClick
-import dev.chrisbanes.haze.hazeSource
 import com.simon.harmonichackernews.ui.navigation.storyOpeningLayer
+import com.simon.harmonichackernews.ui.theme.HarmonicRipple
+import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
 internal val MediumPreviewImageMinimumHeight = 104.dp
+
+// Photos need more contrast than the solid surface under the other comment buttons.
+private val MediumImageRippleAlpha = RippleAlpha(
+    draggedAlpha = 0.16f,
+    focusedAlpha = 0.10f,
+    hoveredAlpha = 0.08f,
+    pressedAlpha = 0.16f,
+)
 
 @Composable
 private fun Modifier.sharedStoryPreviewImage(
@@ -221,6 +232,8 @@ internal fun StoryMediumPreviewRail(
                         ),
                     ) else Modifier)
                     .combinedClickable(
+                        interactionSource = null,
+                        indication = HarmonicRipple(LocalContentColor.current, MediumImageRippleAlpha),
                         enabled = onClick != null,
                         onClickLabel = "Open comments",
                         onLongClick = onLongClick,
