@@ -99,6 +99,7 @@ class StoryFeedRepositoryTest {
 
                 override suspend fun getListDirectory(): List<Story> = error("Unexpected directory request")
                 override suspend fun getUserItems(path: String, username: String) = error("Unexpected user request")
+                override suspend fun getLatestComments(storyId: Int, page: Int) = error("Unexpected latest replies request")
             },
             unslopRepository = UnslopRepository { error("Unexpected RSS request") },
             requestDispatcher = StandardTestDispatcher(testScheduler),

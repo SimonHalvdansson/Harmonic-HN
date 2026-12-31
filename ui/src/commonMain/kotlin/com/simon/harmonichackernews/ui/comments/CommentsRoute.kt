@@ -8,6 +8,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.toArgb
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.cardBackground
@@ -31,8 +33,9 @@ fun CommentsRoute(
     showNavigationControls: Boolean = true,
     headerTintProgress: (() -> Float?)? = null,
     headerContent: @Composable (CommentDisplaySettings, CommentsHeaderPresentation) -> Unit,
-    searchDialog: @Composable (CommentDisplaySettings) -> Unit,
+    dialogLinkPreview: @Composable () -> Unit,
     actionOverlay: @Composable (CommentDisplaySettings) -> Unit,
+    maxResultsDialogHeight: Dp = 720.dp,
     listState: LazyListState = rememberCommentsListState(),
 ) {
     val dependencies = LocalHarmonicUiDependencies.current
@@ -102,7 +105,11 @@ fun CommentsRoute(
                 LocalCommentsHeaderColors provides headerColors,
             ) { headerContent(settings, presentation) }
         },
-        searchDialog = { settings?.let { searchDialog(it) } },
+        searchDialog = {
+            if (settings != null) {
+                CommentResultsDialog(controller, settings, maxResultsDialogHeight, openLink, dialogLinkPreview)
+            }
+        },
         actionOverlay = { settings?.let { actionOverlay(it) } },
     )
 }
