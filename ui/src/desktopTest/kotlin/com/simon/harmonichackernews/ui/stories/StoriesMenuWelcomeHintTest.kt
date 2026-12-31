@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -30,8 +31,12 @@ import com.simon.harmonichackernews.presentation.StoriesState
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
 import com.simon.harmonichackernews.presentation.StoryListItemSnapshot
 import com.simon.harmonichackernews.settings.AppLaunchStateStore
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.settings.WelcomePreset
 import com.simon.harmonichackernews.ui.HarmonicUiDependencies
 import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
+import com.simon.harmonichackernews.ui.common.HazeHost
+import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import com.simon.harmonichackernews.ui.common.harmonicFilterButtonColors
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.HarmonicThemeCatalog
@@ -41,7 +46,9 @@ import java.lang.reflect.Proxy
 import javax.swing.SwingUtilities
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class StoriesMenuWelcomeHintTest {
@@ -53,6 +60,7 @@ class StoriesMenuWelcomeHintTest {
         )) for (dark in listOf(false, true)) {
             val bootstrap = DesktopHarmonicAppBootstrap.inMemory("StoriesMenuWelcomeHintTest")
             val app = bootstrap.app
+            val effects = mutableStateOf(app.settings.snapshot().surfaceEffects)
             val navigation = bootstrap.scene.navigation
             val listener = Proxy.newProxyInstance(
                 StoriesScreenController.Listener::class.java.classLoader,
@@ -83,11 +91,14 @@ class StoriesMenuWelcomeHintTest {
                     CompositionLocalProvider(
                         LocalLifecycleOwner provides lifecycleOwner,
                         LocalHarmonicUiDependencies provides HarmonicUiDependencies(app, bootstrap.scene),
+                        LocalHazePreferences provides effects.value,
                     ) {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.pageBackground)) {
                             Box(Modifier.width(paneWidth.dp)) {
-                                StoriesRoute(controller, tintStore = app.storyResourceTints,
-                                    filterColors = harmonicFilterButtonColors(), pullToRefreshEnabled = false)
+                                HazeHost {
+                                    StoriesRoute(controller, tintStore = app.storyResourceTints,
+                                        filterColors = harmonicFilterButtonColors(), pullToRefreshEnabled = false)
+                                }
                             }
                         }
                     }
@@ -138,6 +149,25 @@ class StoriesMenuWelcomeHintTest {
                         File(directory).mkdirs()
                         File(directory, "stories-hint-${width}x$height-$fontScale-$dark.png").writeBytes(data.bytes)
                     } }
+                }
+                if (width == 400) {
+                    // Sample the top padding so neither text nor the button can mask a missing backdrop.
+                    fun hintBackground() = scene.render(time).use { image ->
+                        val pixels = image.toComposeImageBitmap().toPixelMap()
+                        (hint.left.toInt() + 20 until hint.right.toInt() - 20 step 8).map { x ->
+                            pixels[x, hint.top.toInt() + 6]
+                        }
+                    }
+                    val solid = hintBackground()
+                    app.settings.applyWelcomePreset(WelcomePreset.Glass)
+                    effects.value = app.settings.snapshot().surfaceEffects
+                    settle()
+                    assertEquals(hint, hints().single().boundsInWindow)
+                    assertNotEquals(solid, hintBackground(), "The Glass welcome preset must style the hint")
+                    app.settings.setGlassEnabled(GlassSurface.Menus, false)
+                    effects.value = app.settings.snapshot().surfaceEffects
+                    settle()
+                    assertEquals(solid, hintBackground(), "Disabling glass for menus must restore the solid hint")
                 }
                 val dismissPoint = if (dark) Offset(width - 12f, height - 12f) else allNodes().single {
                     it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Got it" } == true

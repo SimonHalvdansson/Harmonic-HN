@@ -3,6 +3,7 @@
 package com.simon.harmonichackernews.ui.stories
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -52,11 +54,16 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.PopupPositionProvider
-import com.simon.harmonichackernews.ui.common.TextButton
+import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.ui.common.GlassPopupBackground
 import com.simon.harmonichackernews.ui.common.HarmonicTooltip
+import com.simon.harmonichackernews.ui.common.TextButton
+import com.simon.harmonichackernews.ui.common.currentSharedHazeState
 import com.simon.harmonichackernews.ui.navigation.ActivityNavigationTransitionDurationMillis
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import kotlinx.coroutines.delay
+
+private val HintCornerRadius = 12.dp
 
 @Composable
 internal fun StoriesMenuWelcomeHint(
@@ -100,6 +107,7 @@ internal fun StoriesMenuWelcomeHint(
         (containerSize.height - insets.top - insets.bottom - 2 * margin).coerceAtLeast(1).toDp()
     }
     val colors = TooltipDefaults.richTooltipColors()
+    val backdrop = currentSharedHazeState()
     TooltipBox(
         positionProvider = position,
         state = state,
@@ -115,23 +123,27 @@ internal fun StoriesMenuWelcomeHint(
                 contentColor = colors.contentColor,
                 shadowElevation = 3.dp,
             ) {
-                Column(Modifier.width(maxWidth).heightIn(max = maxHeight)
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                        Text("Make it yours", fontFamily = AppUiFontFamily,
-                            fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium,
-                            color = colors.titleContentColor, modifier = Modifier.semantics { heading() })
-                        Spacer(Modifier.height(4.dp))
-                    Text("Login and extensive customization options are available from here when you feel like it",
-                            fontFamily = AppUiFontFamily, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(
-                            onClick = dismiss,
-                            colors = ButtonDefaults.textButtonColors(contentColor = colors.actionContentColor),
-                        ) {
-                            Text("Got it", fontFamily = AppUiFontFamily)
+                Box {
+                    // Keep the pointing caret on the outer surface and the text above the glass.
+                    GlassPopupBackground(GlassSurface.Menus, RoundedCornerShape(HintCornerRadius), colors.containerColor, backdrop)
+                    Column(Modifier.width(maxWidth).heightIn(max = maxHeight)
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                            Text("Make it yours", fontFamily = AppUiFontFamily,
+                                fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium,
+                                color = colors.titleContentColor, modifier = Modifier.semantics { heading() })
+                            Spacer(Modifier.height(4.dp))
+                            Text("Login and extensive customization options are available from here when you feel like it",
+                                fontFamily = AppUiFontFamily, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(
+                                onClick = dismiss,
+                                colors = ButtonDefaults.textButtonColors(contentColor = colors.actionContentColor),
+                            ) {
+                                Text("Got it", fontFamily = AppUiFontFamily)
+                            }
                         }
                     }
                 }
@@ -211,7 +223,7 @@ private class StoriesMenuHintShape(private val position: StoriesMenuHintPosition
         val horizontal = position.placement == StoriesMenuHintPlacement.Left ||
             position.placement == StoriesMenuHintPlacement.Right
         val edgeLength = if (horizontal) size.height else size.width
-        val radius = minOf(with(density) { 12.dp.toPx() }, size.minDimension / 2f)
+        val radius = minOf(with(density) { HintCornerRadius.toPx() }, size.minDimension / 2f)
         val halfCaret = minOf(with(density) { 8.dp.toPx() }, (edgeLength / 2f - radius).coerceAtLeast(0f))
         val offset = position.caretOffset.coerceIn(radius + halfCaret, edgeLength - radius - halfCaret)
         val body = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius))) }
