@@ -71,6 +71,10 @@ class ScreenOrchestratorsTest {
         item.isComment = true
         assertEquals(listOf(CommentsAction.VoteComment(item.id, "down", false)),
             CommentsUiOrchestrator.header(CommentsHeaderAction.DOWNVOTE, context).actions)
+        val reply = context.copy(canDownvote = false)
+        assertTrue(CommentsUiOrchestrator.header(CommentsHeaderAction.DOWNVOTE, reply).actions.isEmpty())
+        assertEquals(listOf(CommentsAction.VoteComment(item.id, "up", false)),
+            CommentsUiOrchestrator.header(CommentsHeaderAction.UPVOTE, reply).actions)
         assertEquals(listOf(CommentsAction.VoteComment(item.id, "un", true)),
             CommentsUiOrchestrator.header(CommentsHeaderAction.UNVOTE, context.copy(downvoted = true)).actions)
     }
@@ -170,6 +174,13 @@ class ScreenOrchestratorsTest {
         )
         assertEquals(VoteDirection.UP.wireValue, vote.direction)
         assertTrue(vote.previousDownvoted)
+
+        val reply = context.copy(canDownvote = false, downvoted = false)
+        assertTrue(CommentsUiOrchestrator.comment(CommentMenuAction.DOWNVOTE, reply).actions.isEmpty())
+        assertEquals(listOf(CommentsAction.VoteComment(comment.id, "up", false)),
+            CommentsUiOrchestrator.comment(CommentMenuAction.UPVOTE, reply).actions)
+        assertEquals(listOf(CommentsAction.VoteComment(comment.id, "un", false)),
+            CommentsUiOrchestrator.comment(CommentMenuAction.UNVOTE, reply.copy(upvoted = true)).actions)
 
         val copy = assertIs<CommentsPlatformEffect.CopyText>(
             CommentsUiOrchestrator.comment(CommentMenuAction.COPY, context).effects.single(),

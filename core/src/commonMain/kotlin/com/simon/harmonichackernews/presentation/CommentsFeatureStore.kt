@@ -36,6 +36,7 @@ data class CommentsState(
     val headerPreviewResource: StoryPreviewResourceState? = null,
     /** The signed-in user has commented on the opened story. */
     val commented: Boolean = false,
+    val canDownvoteHeader: Boolean = false,
     /** Story-scoped debug presentation; never changes the stored read baseline. */
     val debugMarkAllCommentsNew: Boolean = false,
 ) {
@@ -267,6 +268,7 @@ class CommentsFeatureStore internal constructor(
         discussionRequestBlocked = runtime.discussionRequestBlocked,
         headerPreviewResource = runtime.headerPreviewResource,
         commented = runtime.story?.let { !it.isComment && it.id in commentedStoryIds?.value.orEmpty() } == true,
+        canDownvoteHeader = runtime.canDownvoteHeader,
         debugMarkAllCommentsNew = debugMarkAllCommentsNew,
     )
 }

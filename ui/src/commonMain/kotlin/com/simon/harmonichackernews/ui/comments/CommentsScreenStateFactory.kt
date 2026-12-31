@@ -76,6 +76,7 @@ object CommentsScreenStateFactory {
             contentInsetRightPx = platform.contentInsetRightPx,
             storyVoteLoading = state.storyVoteLoading,
             storyCommented = feature.commented,
+            canDownvoteHeader = feature.canDownvoteHeader,
             storyFavoriteLoading = state.storyFavoriteLoading,
             pollVoteInFlightOptionId = state.pollVoteInFlightOptionId,
             storySummaryLoading = feature.summaryLoading,

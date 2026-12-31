@@ -25,6 +25,8 @@ import com.simon.harmonichackernews.network.HttpStatusException
 import com.simon.harmonichackernews.network.JSONParser
 import com.simon.harmonichackernews.network.OfficialCommentThreadLoader
 import com.simon.harmonichackernews.network.PollOptionsLoader
+import com.simon.harmonichackernews.platform.CredentialBackedHackerNewsAccountRepository
+import com.simon.harmonichackernews.platform.HackerNewsAccount
 import com.simon.harmonichackernews.settings.KeyValueStore
 import com.simon.harmonichackernews.settings.AiSummaryMode
 import com.simon.harmonichackernews.settings.AiSummaryPreferenceKeys
@@ -2153,6 +2155,92 @@ class CommentsPresenterTest {
         assertIs<CommentsPresenterEffect.SavedItemActionCompleted>(emitted[3])
         assertTrue(actions.isUpvoted(42, false))
         assertFalse(presenter.state.value.storyVoteLoading)
+    }
+
+    @Test
+    fun directReplyVotesCheckTheParentForHeadersAndThreadRows() = runTest {
+        val accounts = CredentialBackedHackerNewsAccountRepository(TestCredentialStore(), UnconfinedTestDispatcher(testScheduler))
+        val session = CommentsSessionState()
+        val votes = mutableListOf<Pair<Int, String>>()
+        val actions = SavedItemActionUseCase(
+            repository = SavedItemsRepository(MemoryKeyValueStore()),
+            nowMillis = { 0L },
+            voteRequest = { id, direction ->
+                votes += id to direction
+                HackerNewsActionResult.Success()
+            },
+            favoriteRequest = { _, _ -> error("unexpected favorite") },
+        )
+        val presenter = CommentsPresenter(backgroundScope, session,
+            CommentThreadRepository(FakeAlgoliaRepository("{}"), UnusedHackerNewsRepository),
+            UnusedPollOptions, actions, UnusedVotingService)
+        val requests = mutableListOf<Int>()
+        val parentResponse = CompletableDeferred<Story>()
+        val runtime = CommentsFeatureRuntime(backgroundScope, session, presenter, accounts = accounts,
+            loadCachedStoryHeader = { id ->
+                if (id == 99) JSONParser.prepareCachedStoryHeader(
+                    """{"id":99,"type":"comment","author":"other"}""", id,
+                ) else null
+            },
+            loadCommentParent = {
+                requests += it
+                if (it == 98) error("Offline")
+                parentResponse.await()
+            }, nowMillis = { 0L })
+        val reply = Story("Comment", 102, true, false).apply {
+            isComment = true
+            by = "alex"
+            parentId = 101
+            rootStoryId = 42
+        }
+        runtime.initialize(reply, false, 0, "Default", false)
+        runCurrent()
+        assertTrue(requests.isEmpty())
+        accounts.saveAccount(HackerNewsAccount("reader", "test"))
+        runtime.configure(true, true, emptySet(), false)
+        runCurrent()
+        assertFalse(runtime.canDownvoteHeader)
+        runtime.handleHeaderAction(CommentsHeaderAction.DOWNVOTE)
+        parentResponse.complete(Story("Parent", 101, true, false).apply {
+            by = "reader"
+            isComment = true
+        })
+        runCurrent()
+        assertFalse(runtime.canDownvoteHeader)
+        runtime.handleHeaderAction(CommentsHeaderAction.DOWNVOTE)
+        runtime.handleHeaderAction(CommentsHeaderAction.UPVOTE)
+        runCurrent()
+        assertEquals(listOf(102 to "up"), votes)
+        accounts.saveAccount(HackerNewsAccount("other", "test"))
+        runCurrent()
+        assertTrue(runtime.canDownvoteHeader)
+
+        reply.parentId = 99
+        runtime.reconcileSettings()
+        runCurrent()
+        assertFalse(runtime.canDownvoteHeader)
+        assertEquals(listOf(101), requests)
+        reply.parentId = 98
+        runtime.reconcileSettings()
+        runCurrent()
+        assertFalse(runtime.canDownvoteHeader)
+
+        reply.parentId = reply.rootStoryId
+        runtime.reconcileSettings()
+        assertTrue(runtime.canDownvoteHeader)
+        runtime.thread.replaceParsedComments(reply, listOf(
+            Comment().apply { id = 103; by = "other"; parent = 102 },
+            Comment().apply { id = 104; by = "alex"; parent = 103; depth = 1 },
+            Comment().apply { id = 105; by = "pat"; parent = 104; depth = 2 },
+        ), "Default", false)
+        for (id in listOf(104, 105)) {
+            runtime.commentAction(CommentMenuAction.DOWNVOTE, checkNotNull(runtime.comment(id)), false, false)
+        }
+        runCurrent()
+        assertEquals(listOf(102 to "up", 105 to "down"), votes)
+        assertEquals(listOf(101, 98), requests)
+        runtime.dispose()
+        accounts.close()
     }
 
     @Test

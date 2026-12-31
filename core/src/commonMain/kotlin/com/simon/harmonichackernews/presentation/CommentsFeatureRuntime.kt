@@ -102,6 +102,7 @@ class CommentsFeatureRuntime(
     private val discussionRuntime: DiscussionSummaryRuntime? = null,
     private val canLoadArticleTextOnDemand: Boolean = false,
     private val loadCachedStoryHeader: suspend (Int) -> CachedStoryHeader? = { null },
+    private val loadCommentParent: suspend (Int) -> Story? = { null },
     private val hasViewedComments: (Int) -> Boolean = { false },
     private val markCommentsViewed: suspend (Int) -> Unit = {},
     private val isThreadCached: (Int) -> Boolean = { false },
@@ -135,6 +136,9 @@ class CommentsFeatureRuntime(
         get() = story?.id?.let { previewResourceRuntime?.stateFor(it) }
 
     private var headerLoadJob: Job? = null
+    private var parentLoadJob: Job? = null
+    private var requestedParentId: Int? = null
+    private var headerParent: Story? = null
     private var initialLoadJob: Job? = null
     private var headerGeneration = 0
     private var openedWithoutStoryHeader = false
@@ -154,6 +158,15 @@ class CommentsFeatureRuntime(
 
     val accountUser: String?
         get() = accounts?.currentAccount?.username
+
+    /** The parent of a standalone comment is outside the loaded thread. Hide downvote until known. */
+    val canDownvoteHeader: Boolean
+        get() {
+            val item = story?.takeIf { it.isComment && it.parentId > 0 } ?: return false
+            if (item.parentId == item.rootStoryId) return true
+            val parent = headerParent?.takeIf { it.id == item.parentId } ?: return false
+            return !parent.isComment || parent.by != accountUser
+        }
 
     val summaryLoading: Boolean
         get() = summaryPageTextRetryPending ||
@@ -302,6 +315,7 @@ class CommentsFeatureRuntime(
 
     /** Reconciles settings, account state, filters, summary availability and shared UI settings. */
     fun reconcileSettings() {
+        resolveCommentHeaderParent()
         val settings = userSettings ?: return
         val capabilities = presentationCapabilities ?: return
         configure(
@@ -353,6 +367,34 @@ class CommentsFeatureRuntime(
         mutableSettingsState.value = next
         requestHeaderPreview()
         changed(refreshNavigation = true)
+    }
+
+    private fun resolveCommentHeaderParent() {
+        val parentId = story?.takeIf {
+            it.isComment && it.parentId > 0 && it.parentId != it.rootStoryId && accountUser != null
+        }?.parentId
+        if (requestedParentId == parentId) return
+        parentLoadJob?.cancel()
+        requestedParentId = parentId
+        if (parentId == null || parentId == headerParent?.id) return
+        parentLoadJob = scope.launch {
+            val parent = try {
+                loadCachedStoryHeader(parentId)?.let { cached ->
+                    Story().takeIf { cached.applyTo(it) && it.id == parentId && !it.by.isNullOrBlank() }
+                } ?: loadCommentParent(parentId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            if (requestedParentId != parentId) return@launch
+            if (parent?.id != parentId) {
+                requestedParentId = null // Allow another attempt on refresh.
+                return@launch
+            }
+            headerParent = parent
+            changed()
+        }
     }
 
     fun requestHeaderPreview() {
@@ -636,6 +678,7 @@ class CommentsFeatureRuntime(
         }
         execute(CommentsUiOrchestrator.header(action, CommentsHeaderContext(
             story, hasAccount, savedItems.isUpvoted(story.id, story.isComment), story.id in state.downvotedCommentIds,
+            canDownvote = canDownvoteHeader,
         )))
     }
 
@@ -732,6 +775,7 @@ class CommentsFeatureRuntime(
                     upvoted = savedItems.isUpvoted(comment.id, true),
                     downvoted = downvoted,
                     nowMillis = nowMillis(),
+                    canDownvote = !comment.isDirectReplyTo(accountUser),
                 ),
             ),
         )
@@ -739,6 +783,7 @@ class CommentsFeatureRuntime(
 
     fun dispose() {
         cancelPendingHeader()
+        parentLoadJob?.cancel()
         openingRequest?.close()
         openingRequest = null
         presenter.dispatch(CommentsAction.CancelThreadLoad)

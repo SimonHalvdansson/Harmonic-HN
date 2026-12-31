@@ -31,12 +31,14 @@ class CommentVoteButtonsTest {
 
     @Test fun tappingEitherDirectionCanCastSwitchAndRemoveTheVote() = SwingUtilities.invokeAndWait {
         val vote = mutableStateOf<CommentMenuAction?>(null)
+        val showDownvote = mutableStateOf(true)
         val scene = ImageComposeScene(160, 64, Density(1f)) {
             Row {
                 CommentDialogVoteButtons(
                     upvoted = vote.value == CommentMenuAction.UPVOTE,
                     downvoted = vote.value == CommentMenuAction.DOWNVOTE,
                     loadingAction = null,
+                    showDownvote = showDownvote.value,
                 ) { vote.value = it }
             }
         }
@@ -45,7 +47,7 @@ class CommentVoteButtonsTest {
             repeat(20) { scene.render(time.also { time += 16_666_667L }).close() }
             val buttons = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
                 .filter { it.config.contains(SemanticsActions.OnClick) }
-            assertEquals(2, buttons.size)
+            assertEquals(if (showDownvote.value) 2 else 1, buttons.size)
             val button = buttons.single { label in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
             assertTrue(button.config[SemanticsActions.OnClick].action!!.invoke())
             assertEquals(expected, vote.value)
@@ -57,6 +59,9 @@ class CommentVoteButtonsTest {
             tap("Upvote", CommentMenuAction.UPVOTE)
             tap("Downvote", CommentMenuAction.DOWNVOTE)
             tap("Remove downvote", CommentMenuAction.UNVOTE)
+            showDownvote.value = false
+            tap("Upvote", CommentMenuAction.UPVOTE)
+            tap("Remove upvote", CommentMenuAction.UNVOTE)
         } finally {
             scene.close()
         }
@@ -80,12 +85,13 @@ class CommentVoteButtonsTest {
             false, false, true, false)
         for (details in listOf(CommentsHeaderMetaInfo.SMALL, CommentsHeaderMetaInfo.BUTTONS)) {
             val settings = defaults.copy(headerMetaInfo = details)
-            controller.updateContent(controller.screenState.copy(downvotedCommentIds = emptySet()))
+            controller.updateContent(controller.screenState.copy(downvotedCommentIds = emptySet(), canDownvoteHeader = true))
             val scene = ImageComposeScene(640, 600, Density(1f)) {
                 if (settings.combineHeaderActions) {
                     CommentsHeaderMetadata(story, settings, textStyle = TextStyle.Default,
                         upvoted = controller.isUpvoted(story.id, true),
-                        downvoted = controller.headerDownvoted, onVoteChoice = listener::onHeaderAction)
+                        downvoted = controller.headerDownvoted, showDownvote = controller.showHeaderDownvote,
+                        onVoteChoice = listener::onHeaderAction)
                 } else {
                     CommentsHeaderActions(controller, settings, controller.contentVersion, bookmarksEnabled = true)
                 }
@@ -115,6 +121,12 @@ class CommentVoteButtonsTest {
                 tap("Downvote", CommentsHeaderAction.DOWNVOTE)
                 controller.updateContent(controller.screenState.copy(downvotedCommentIds = setOf(story.id)))
                 tap("Remove downvote", CommentsHeaderAction.UNVOTE)
+                controller.updateContent(controller.screenState.copy(downvotedCommentIds = emptySet(), canDownvoteHeader = false))
+                tap("Upvote", CommentsHeaderAction.UPVOTE)
+                tap("Remove upvote", CommentsHeaderAction.UNVOTE)
+                assertFalse(nodes().any {
+                    "Downvote" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                })
             } finally {
                 scene.close()
             }

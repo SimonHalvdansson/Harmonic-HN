@@ -47,6 +47,7 @@ data class CommentsHeaderContext(
     val hasAccount: Boolean,
     val upvoted: Boolean = false,
     val downvoted: Boolean = false,
+    val canDownvote: Boolean = true,
 )
 
 data class CommentActionContext(
@@ -60,6 +61,7 @@ data class CommentActionContext(
     val nowMillis: Long,
     /** API comments carry the dead bit; scraped rows still expose it only as a marker. */
     val isDead: Boolean = ItemModerationPolicy.isDead(comment.isDead, comment.text),
+    val canDownvote: Boolean = true,
 )
 
 /**
@@ -100,7 +102,7 @@ object CommentsUiOrchestrator {
                     else -> if (context.upvoted || context.downvoted) VoteDirection.REMOVE else VoteDirection.UP
                 }
                 when {
-                    direction == VoteDirection.DOWN && !story.isComment -> FeatureDecision()
+                    direction == VoteDirection.DOWN && (!story.isComment || !context.canDownvote) -> FeatureDecision()
                     story.isComment -> accountAction(context.hasAccount) {
                         CommentsAction.VoteComment(story.id, direction.wireValue, context.downvoted)
                     }
@@ -276,6 +278,7 @@ object CommentsUiOrchestrator {
             CommentMenuAction.DOWNVOTE -> when {
                 !context.hasAccount -> effect(CommentsPlatformEffect.RequestLogin)
                 context.voteLoading -> FeatureDecision()
+                action == CommentMenuAction.DOWNVOTE && !context.canDownvote -> FeatureDecision()
                 else -> action(
                     CommentsAction.VoteComment(
                         commentId = comment.id,

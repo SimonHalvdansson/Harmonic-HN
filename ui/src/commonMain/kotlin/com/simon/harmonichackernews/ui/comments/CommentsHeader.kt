@@ -668,6 +668,7 @@ fun CommentsHeader(
                                             textStyle = textStyle,
                                             onAuthorClick = { controller.listener.onHeaderAction(CommentsHeaderAction.USER) },
                                             downvoted = controller.headerDownvoted,
+                                            showDownvote = controller.showHeaderDownvote,
                                             onVoteChoice = controller.listener::onHeaderAction,
                                             onVoteClick = { controller.listener.onHeaderAction(CommentsHeaderAction.VOTE) },
                                             onReplyClick = { controller.listener.onHeaderAction(CommentsHeaderAction.REPLY) },

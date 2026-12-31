@@ -43,5 +43,7 @@ internal enum class CommentVoteButton(
     companion object {
         fun up(upvoted: Boolean) = if (upvoted) RemoveUpvote else Upvote
         fun down(downvoted: Boolean) = if (downvoted) RemoveDownvote else Downvote
+        fun choices(upvoted: Boolean, downvoted: Boolean, showDownvote: Boolean) =
+            if (showDownvote) listOf(up(upvoted), down(downvoted)) else listOf(up(upvoted))
     }
 }

@@ -670,7 +670,7 @@ private fun CommentActionCardContent(
                                 val body = remember(html, linkColor, linkListener) {
                                     htmlAnnotatedString(html, linkColor, linkListener, highlightQuotes = false)
                                 }
-                                MonoBlockContent(body, settings.scrollMonoBlocks) { part, modifier ->
+                                MonoBlockContent(body, settings.scrollMonoBlocks, settings.tintMonoBlocks) { part, modifier ->
                                     Text(
                                         text = part,
                                         modifier = modifier,
@@ -722,6 +722,7 @@ private fun CommentActionCardContent(
                     if (hasAccount) {
                         CommentDialogVoteButtons(
                             upvoted, downvoted,
+                            showDownvote = downvoted || !comment.isDirectReplyTo(controller.accountUser),
                             loadingAction = controller.commentActionVoteLoadingAction.takeIf { voteLoading },
                         ) { action -> controller.listener.onCommentAction(comment, action) }
                     }
@@ -871,9 +872,10 @@ internal fun CommentDialogVoteButtons(
     upvoted: Boolean,
     downvoted: Boolean,
     loadingAction: CommentMenuAction?,
+    showDownvote: Boolean = true,
     onAction: (CommentMenuAction) -> Unit,
 ) {
-    for (button in listOf(CommentVoteButton.up(upvoted), CommentVoteButton.down(downvoted))) {
+    for (button in CommentVoteButton.choices(upvoted, downvoted, showDownvote)) {
         CommentActionIcon(
             icon = button.icon,
             description = button.label,

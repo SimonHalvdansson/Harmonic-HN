@@ -21,6 +21,7 @@ data class PortableCommentItem(
     val comment: CommentSnapshot,
     val presentation: CommentPresentationSnapshot,
     val isNew: Boolean = false,
+    val parentCommentAuthor: String? = null,
 ) {
     val id: Int get() = comment.id
     val by: String? get() = comment.author
@@ -35,6 +36,9 @@ data class PortableCommentItem(
     val children: Int get() = presentation.childCount
     val totalReplies: Int get() = presentation.totalReplies
     val sortOrder: Int get() = presentation.sortOrder
+
+    fun isDirectReplyTo(username: String?): Boolean =
+        !username.isNullOrEmpty() && username == parentCommentAuthor
 }
 
 data class PortableVisibleComment(
@@ -444,6 +448,13 @@ class CommentThreadStore {
 
     fun findComment(commentId: Int): Comment? = commentsById[commentId]
 
+    /** A standalone comment is the thread header, outside the normal comment index. */
+    private fun parentCommentAuthor(parentId: Int): String? = when {
+        parentId <= 0 -> null
+        parentId == currentStory?.id -> currentStory?.takeIf { it.isComment }?.by
+        else -> commentsById[parentId]?.by
+    }
+
     fun enableOpThreadFilter(): Boolean {
         val story = currentStory
         if (!CommentThreadFilter.hasCommentsByOp(story, allComments)) return false
@@ -729,6 +740,7 @@ class CommentThreadStore {
             val item = PortableCommentItem(
                 comment = comment.toSnapshot(),
                 presentation = comment.presentationSnapshot(),
+                parentCommentAuthor = parentCommentAuthor(comment.parent),
                 isNew = comment !== allComments.firstOrNull() &&
                     initialCommentIds?.let { comment.id !in it } == true,
             )

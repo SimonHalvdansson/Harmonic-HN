@@ -53,6 +53,7 @@ data class CommentsScreenState(
     val contentInsetRightPx: Int = 0,
     val storyVoteLoading: Boolean = false,
     val storyCommented: Boolean = false,
+    val canDownvoteHeader: Boolean = false,
     val storyFavoriteLoading: Boolean = false,
     val pollVoteInFlightOptionId: Int? = null,
     val storySummaryLoading: Boolean = false,
@@ -134,6 +135,7 @@ class CommentsScreenController private constructor(
     val currentSorting: String get() = screenState.currentSorting
     val storyVoteLoading: Boolean get() = screenState.storyVoteLoading || (story.isComment && story.id > 0 && story.id == commentActionVoteLoadingId)
     val headerDownvoted: Boolean get() = story.isComment && story.id in commentActionDownvotedIds
+    val showHeaderDownvote: Boolean get() = story.isComment && (screenState.canDownvoteHeader || headerDownvoted)
     val storyCommented: Boolean get() = screenState.storyCommented
     val storyFavoriteLoading: Boolean get() = screenState.storyFavoriteLoading
     val pollVoteInFlightOptionId: Int? get() = screenState.pollVoteInFlightOptionId

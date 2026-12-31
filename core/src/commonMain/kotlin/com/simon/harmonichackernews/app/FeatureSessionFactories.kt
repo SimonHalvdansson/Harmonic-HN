@@ -211,6 +211,7 @@ fun HarmonicAppComposition.createCommentsFeatureStore(
         canLoadArticleTextOnDemand = host.canLoadArticleTextOnDemand,
         restoreRichPreview = { richLinkPreviews.restore(it, host.userSettings.reading) },
         loadCachedStoryHeader = { storyCache.loadStoryHeader(it) },
+        loadCommentParent = network.hackerNewsRepository::getStory,
         isThreadCached = storyCache::hasStoryPayload,
         hasViewedComments = storyCache::hasViewedComments,
         markCommentsViewed = storyCache::markCommentsViewed,

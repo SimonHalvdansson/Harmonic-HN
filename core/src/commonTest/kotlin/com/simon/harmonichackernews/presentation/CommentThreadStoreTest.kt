@@ -18,6 +18,35 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class CommentThreadStoreTest {
     @Test
+    fun onlyTheImmediateParentCommentDeterminesReplyOwnership() {
+        val story = story().apply { by = "reader" }
+        val store = CommentThreadStore().apply { reset(story) }
+        val comments = listOf(
+            comment(1, story.id, 0, "[dead]").apply { by = "reader" },
+            comment(2, 1, 1, "direct reply").apply { by = "alex" },
+            comment(3, 2, 2, "nested reply").apply { by = "pat" },
+            comment(4, story.id, 0, "another top level comment").apply { by = "pat" },
+        )
+        store.replaceParsedComments(story, comments, "Default", false)
+        val rows = store.state.value.filteredComments.associateBy { it.id }
+        assertFalse(1 in rows)
+        assertTrue(rows.getValue(2).isDirectReplyTo("reader"))
+        assertFalse(rows.getValue(2).isDirectReplyTo(null))
+        assertFalse(rows.getValue(2).isDirectReplyTo("Reader"))
+        assertFalse(rows.getValue(3).isDirectReplyTo("reader"))
+        assertTrue(rows.getValue(3).isDirectReplyTo("alex"))
+        assertFalse(rows.getValue(4).isDirectReplyTo("reader"))
+
+        // Opening a comment instead of a story moves the parent into the header.
+        story.isComment = true
+        val prepared = CommentThreadStore.prepareUpdate(
+            store.capturePreparationInput(), story.toSnapshot(), comments, false, true,
+        )
+        store.commitPreparedInitialComments(story, prepared)
+        assertTrue(store.state.value.allComments.single { it.id == 4 }.isDirectReplyTo("reader"))
+    }
+
+    @Test
     fun invalidAndDuplicateCommentSubtreesNeverReachPresentation() {
         for (parsed in listOf(false, true)) {
             val story = story()

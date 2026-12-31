@@ -91,6 +91,7 @@ fun CommentsHeaderMetadata(
     actionsExpanded: Boolean = false,
     onToggleActions: () -> Unit = {},
     commentVoteLoadingAction: CommentMenuAction? = null,
+    showDownvote: Boolean = story.isComment,
 ) {
     val commentIcon = if (commented) Res.drawable.ic_comment_filled else Res.drawable.ic_comment
     if (!story.loaded || settings.headerMetaInfo == com.simon.harmonichackernews.settings.CommentsHeaderMetaInfo.ON_IMAGE) return
@@ -122,8 +123,7 @@ fun CommentsHeaderMetadata(
                     shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp),
                     onClick = onAuthorClick,
                 )
-                val upvote = CommentVoteButton.up(upvoted)
-                val voteButtons = if (story.isComment) listOf(upvote, CommentVoteButton.down(downvoted)) else listOf(upvote)
+                val voteButtons = CommentVoteButton.choices(upvoted, downvoted, showDownvote)
                 var voteMenu by remember(story.id) { mutableStateOf(false) }
                 for (button in voteButtons) {
                     Box(Modifier.weight(1f)) {

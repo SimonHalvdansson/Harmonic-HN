@@ -144,7 +144,7 @@ fun CommentsHeaderActions(
             CommentsHeaderButton.USER -> !combineActions
             CommentsHeaderButton.COMMENT -> canReply && !combineActions
             CommentsHeaderButton.VOTE -> hasAccount && !combineActions
-            CommentsHeaderButton.DOWNVOTE -> story.isComment && hasAccount && !combineActions
+            CommentsHeaderButton.DOWNVOTE -> controller.showHeaderDownvote && hasAccount && !combineActions
             CommentsHeaderButton.FAVORITE -> hasAccount
             CommentsHeaderButton.BOOKMARK -> bookmarksEnabled
             CommentsHeaderButton.SUMMARIZE -> articleSummaryAvailable || discussionSummaryAvailable
