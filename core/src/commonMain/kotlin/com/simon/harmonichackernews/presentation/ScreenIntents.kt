@@ -79,6 +79,8 @@ enum class CommentsMoreAction {
     ARCHIVE_IS,
     ARCHIVE_TODAY,
     ARCHIVE_PH,
+    ARCHIVE_WALLHOP,
+    ARCHIVE_UNWALL,
     FLAG,
     VOUCH,
 }

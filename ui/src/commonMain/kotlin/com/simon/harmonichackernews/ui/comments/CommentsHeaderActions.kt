@@ -583,6 +583,9 @@ private fun MoreMenu(
                         archive("archive.is", CommentsMoreAction.ARCHIVE_IS)
                         archive("archive.today", CommentsMoreAction.ARCHIVE_TODAY)
                         archive("archive.ph", CommentsMoreAction.ARCHIVE_PH)
+                        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                        archive("wallhop.io", CommentsMoreAction.ARCHIVE_WALLHOP)
+                        archive("unwall.app", CommentsMoreAction.ARCHIVE_UNWALL)
                     }
 
                     MoreMenuPage.Root -> {

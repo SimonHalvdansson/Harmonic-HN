@@ -17,6 +17,10 @@ class ArchiveUrlResolver(
                 articleUrl.encodeURLParameter(spaceToPlus = false)
             ArchiveProvider.PH -> "https://archive.ph/newest/" +
                 articleUrl.encodeURLParameter(spaceToPlus = false)
+            // These readers use a URL prefix and expect the original path and query delimiters.
+            ArchiveProvider.WALLHOP -> "https://wallhop.io/" + articleUrl.replace(" ", "%20")
+            ArchiveProvider.UNWALL -> "https://unwall.app/" +
+                articleUrl.substringAfter("://").replace(" ", "%20")
         }
     }
 }

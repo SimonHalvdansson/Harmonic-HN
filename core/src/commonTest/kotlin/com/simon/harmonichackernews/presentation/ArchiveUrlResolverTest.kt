@@ -27,6 +27,20 @@ class ArchiveUrlResolverTest {
     }
 
     @Test
+    fun readerActionsPreserveArticlePathsQueriesAndFragments() = runTest {
+        val resolver = ArchiveUrlResolver(Repository())
+        val wallHop = requireNotNull(CommentsUiOrchestrator.archiveProvider(CommentsMoreAction.ARCHIVE_WALLHOP))
+        val unWall = requireNotNull(CommentsUiOrchestrator.archiveProvider(CommentsMoreAction.ARCHIVE_UNWALL))
+        val article = "www.example.com/a b?q=x%2Fy&next=https://example.org/#section"
+        val expected = "www.example.com/a%20b?q=x%2Fy&next=https://example.org/#section"
+
+        for (scheme in listOf("https://", "http://")) {
+            assertEquals("https://wallhop.io/$scheme$expected", resolver.resolve(wallHop, scheme + article))
+            assertEquals("https://unwall.app/$expected", resolver.resolve(unWall, scheme + article))
+        }
+    }
+
+    @Test
     fun archiveOrgUsesTheRepositoryLookup() = runTest {
         assertEquals(
             "https://web.archive.org/example",

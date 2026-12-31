@@ -17,7 +17,7 @@ data class FeatureDecision<Action, Effect>(
     val refreshNavigation: Boolean = false,
 )
 
-enum class ArchiveProvider { ORG, IS, TODAY, PH }
+enum class ArchiveProvider { ORG, IS, TODAY, PH, WALLHOP, UNWALL }
 
 sealed interface CommentsPlatformEffect {
     data class OpenUser(val userName: String) : CommentsPlatformEffect
@@ -195,7 +195,9 @@ object CommentsUiOrchestrator {
         CommentsMoreAction.ARCHIVE_ORG,
         CommentsMoreAction.ARCHIVE_IS,
         CommentsMoreAction.ARCHIVE_TODAY,
-        CommentsMoreAction.ARCHIVE_PH -> FeatureDecision()
+        CommentsMoreAction.ARCHIVE_PH,
+        CommentsMoreAction.ARCHIVE_WALLHOP,
+        CommentsMoreAction.ARCHIVE_UNWALL -> FeatureDecision()
     }
 
     fun archiveProvider(action: CommentsMoreAction): ArchiveProvider? = when (action) {
@@ -203,6 +205,8 @@ object CommentsUiOrchestrator {
         CommentsMoreAction.ARCHIVE_IS -> ArchiveProvider.IS
         CommentsMoreAction.ARCHIVE_TODAY -> ArchiveProvider.TODAY
         CommentsMoreAction.ARCHIVE_PH -> ArchiveProvider.PH
+        CommentsMoreAction.ARCHIVE_WALLHOP -> ArchiveProvider.WALLHOP
+        CommentsMoreAction.ARCHIVE_UNWALL -> ArchiveProvider.UNWALL
         else -> null
     }
 
