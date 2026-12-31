@@ -336,7 +336,7 @@ internal fun settingsSearchCatalog(
         page(SettingsSection.DebugLinkPreviews, "debug examples video youtube wikipedia twitter previews")
         group(SettingsSection.Debug, "Debug tools",
             "Fail story loads" to "network error testing",
-            "Always show tap to refresh" to "debug stories refresh",
+            "Always show Refresh button" to "debug stories tap to update",
             "Show widget debug info" to "home screen errors refresh",
             "Mock AI answers" to "sample llm replies summaries fixture",
             "Open without cache" to "debug story fresh network")

@@ -159,7 +159,7 @@ fun DebugSettingsScreen(
                 )
                 SettingsDivider()
                 SwitchSettingRow(
-                    title = "Always show tap to refresh",
+                    title = "Always show Refresh button",
                     icon = Res.drawable.ic_refresh,
                     checked = alwaysShowTapToRefresh,
                     onCheckedChange = onAlwaysShowTapToRefreshChanged,

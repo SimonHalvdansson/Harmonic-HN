@@ -247,8 +247,8 @@ final class HarmonicIosUITests: XCTestCase {
         ).firstMatch
     }
 
-    private var tapToUpdate: XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tap to update")).firstMatch
+    private var refreshStories: XCUIElement {
+        app.labeledButton("Refresh")
     }
 
     private func completeFirstRunIfNeeded() {
@@ -747,16 +747,16 @@ final class HarmonicIosUITests: XCTestCase {
 
     func testForegroundResumePreservesTapToUpdateAndNavigation() throws {
         openDebugSettings()
-        let always = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Always show tap to refresh")).firstMatch
+        let always = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Always show Refresh button")).firstMatch
         always.tapCenter()
-        keepScreenshot("Tap-to-refresh debug preference enabled")
+        keepScreenshot("Refresh button debug preference enabled")
         closeSettings()
-        XCTAssertTrue(tapToUpdate.waitForExistence(timeout: 10))
+        XCTAssertTrue(refreshStories.waitForExistence(timeout: 10))
         XCUIDevice.shared.press(.home)
         app.activate()
         XCTAssertTrue(storyListHeader.waitForExistence(timeout: 10))
-        XCTAssertTrue(tapToUpdate.waitForExistence(timeout: 10))
-        tapToUpdate.tapCenter()
+        XCTAssertTrue(refreshStories.waitForExistence(timeout: 10))
+        refreshStories.tapCenter()
         XCTAssertTrue(firstCommentsButton.waitForExistence(timeout: 15))
         keepScreenshot("Resumed stories")
     }

@@ -210,6 +210,10 @@ class StoryPreviewDismissInputTest {
             if (withSource) assertTrue(closingAuthorFrames > 2, "Author must participate in shared closing frames")
             assertFalse(controller.isStoryPreviewShowing(), "The exit animation must finish dismissal")
             if (tapUpdate) {
+                val refresh = scene.semanticsOwners.flatMap { walk(it.rootSemanticsNode) }.single {
+                    "Refresh" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                }
+                assertTrue(refresh.config.contains(SemanticsActions.OnClick))
                 tap(updateBounds.center)
                 assertEquals(1, refreshes, "After dismissal the update button must refresh normally")
             }

@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -315,6 +314,7 @@ fun BoxScope.StoryTapToUpdateButton(
     modalScrimActive: Boolean = modalScrimAlpha > 0f,
     hazeState: HazeState? = currentSharedHazeState(),
 ) {
+    val label = "Refresh"
     val shape = RoundedCornerShape(16.dp)
     AnimatedVisibility(
         visible = controller.presentation.showRefreshPrompt && !controller.searching &&
@@ -339,7 +339,7 @@ fun BoxScope.StoryTapToUpdateButton(
                         controller.beginTapToUpdateExit()
                     }
                 },
-                modifier = Modifier.widthIn(min = 189.dp)
+                modifier = Modifier
                     .shadow(if (usesGlass(GlassSurface.FloatingButtons)) 2.dp else 6.dp, shape, clip = false)
                     .sharedHazeBackground(
                         glassAppearance = HazeGlassAppearance.FloatingButton,
@@ -347,7 +347,7 @@ fun BoxScope.StoryTapToUpdateButton(
                         surfaceColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
                         shape = shape,
                     )
-                    .semantics { contentDescription = "Tap to update" },
+                    .semantics { contentDescription = label },
                 shape = shape,
                 containerColor = Color.Transparent,
                 elevation = FloatingActionButtonDefaults.elevation(
@@ -362,7 +362,7 @@ fun BoxScope.StoryTapToUpdateButton(
                 },
                 text = {
                     Text(
-                        "Tap to update",
+                        label,
                         fontFamily = AppUiFontFamily,
                         fontWeight = FontWeight.Bold,
                     )
