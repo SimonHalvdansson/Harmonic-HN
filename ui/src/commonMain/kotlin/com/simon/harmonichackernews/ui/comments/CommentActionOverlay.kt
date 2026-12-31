@@ -32,7 +32,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -537,7 +539,7 @@ private fun CommentActionCardContent(
     val downvoted = !upvoted && comment.id in controller.commentActionDownvotedIds
     val voteLoading = controller.commentActionVoteLoadingId == comment.id
     val favoriteLoading = controller.commentActionFavoriteLoadingId == comment.id
-    var pendingModeration by remember(comment.id) {
+    var pendingModeration by remember(comment.id, settings.canModerate) {
         mutableStateOf<HackerNewsModerationAction?>(null)
     }
     val canReply = hasAccount && !AgePolicy.isOlderThanTwoWeeks(comment.time)
@@ -716,12 +718,7 @@ private fun CommentActionCardContent(
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
+                CommentActionRow {
                     if (hasAccount) {
                         CommentDialogVoteButtons(
                             upvoted, downvoted,
@@ -756,17 +753,6 @@ private fun CommentActionCardContent(
                             )
                         }
                     }
-                    ItemModerationPolicy.availableActions(
-                        hasAccount = hasAccount,
-                        isDead = ItemModerationPolicy.isDead(comment.comment.isDead, comment.text),
-                    ).forEach { moderationAction ->
-                        CommentActionIcon(
-                            icon = moderationAction.drawable,
-                            description = moderationAction.label,
-                        ) {
-                            pendingModeration = moderationAction
-                        }
-                    }
                     CommentActionIcon(Res.drawable.ic_content_copy, "Copy text") {
                         controller.listener.onCommentAction(
                             comment,
@@ -778,6 +764,17 @@ private fun CommentActionCardContent(
                             comment,
                             CommentMenuAction.SHARE,
                         )
+                    }
+                    ItemModerationPolicy.availableActions(
+                        hasAccount = settings.canModerate,
+                        isDead = ItemModerationPolicy.isDead(comment.comment.isDead, comment.text),
+                    ).forEach { moderationAction ->
+                        CommentActionIcon(
+                            icon = moderationAction.drawable,
+                            description = moderationAction.label,
+                        ) {
+                            pendingModeration = moderationAction
+                        }
                     }
                 }
 
@@ -845,6 +842,29 @@ private val HackerNewsModerationAction.confirmBody: String
         HackerNewsModerationAction.FLAG -> "HN does not let you undo a flag."
         HackerNewsModerationAction.VOUCH -> "This restores the comment for other readers."
     }
+
+/** Keep vote, translation and account actions together, even when all are enabled. */
+@Composable
+internal fun CommentActionRow(content: @Composable () -> Unit) {
+    Layout(
+        content = content,
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp).horizontalScroll(rememberScrollState()),
+    ) { actions, constraints ->
+        // Horizontal scrolling preserves the viewport as minWidth. Only scroll when even
+        // compact buttons would no longer fit, e.g. in a narrow split-screen window.
+        val count = actions.size
+        val height = 48.dp.roundToPx()
+        val buttonWidth = (constraints.minWidth / count.coerceAtLeast(1)).coerceIn(40.dp.roundToPx(), height)
+        val width = maxOf(constraints.minWidth, count * buttonWidth)
+        val buttons = actions.map { it.measure(Constraints.fixed(buttonWidth, height)) }
+        layout(width, height) {
+            val space = width - count * buttonWidth
+            buttons.forEachIndexed { index, button ->
+                button.placeRelative(index * buttonWidth + space * (index + 1) / (count + 1), 0)
+            }
+        }
+    }
+}
 
 @Composable
 internal fun CommentDialogVoteButtons(

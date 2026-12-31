@@ -446,6 +446,7 @@ class CommentsFeatureRuntime(
                 loadPreparedThread = loadPreparedResponse,
                 openingRequest = initialRequest,
                 userInitiated = refreshing,
+                resolveModerationStatus = settingsState.value?.displaySettings?.canModerate == true,
                 cachedCommentsPreviouslyViewed = hasViewedComments(story.id),
             ),
         )
@@ -745,7 +746,12 @@ class CommentsFeatureRuntime(
     }
 
     private fun execute(decision: FeatureDecision<CommentsAction, CommentsPlatformEffect>) {
-        decision.actions.forEach(presenter::dispatch)
+        decision.actions.forEach { action ->
+            // Recheck at dispatch in case a preference changed while a confirmation was open.
+            if (action !is CommentsAction.ModerateItem || settingsState.value?.displaySettings?.canModerate == true) {
+                presenter.dispatch(action)
+            }
+        }
         if (decision.refreshState || decision.refreshNavigation) {
             changed(decision.refreshNavigation)
         }

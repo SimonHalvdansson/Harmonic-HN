@@ -135,6 +135,7 @@ data class CommentPreferences(
     val headerButtons: CommentsHeaderButtons = CommentsHeaderButtons(),
     val swipeBack: Boolean = false,
     val peekStoryHeader: Boolean = true,
+    val flagAndVouchEnabled: Boolean = false,
     val spacing: Int = RowSpacingPreferences.DEFAULT,
 ) {
     val displaysHeaderPreviewImage: Boolean get() = showHeaderPreviewImage && !minimalisticHeader

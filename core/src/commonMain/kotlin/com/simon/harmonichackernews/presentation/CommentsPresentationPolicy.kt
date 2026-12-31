@@ -57,6 +57,7 @@ object CommentsPresentationPolicy {
         target.url = source.url
         target.isLink = source.isLink
         target.isComment = source.isComment
+        target.isDead = source.isDead
         target.text = source.text
         target.kids = source.kids
         target.isPoll = source.isPoll

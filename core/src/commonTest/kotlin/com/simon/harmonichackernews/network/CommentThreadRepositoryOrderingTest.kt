@@ -248,6 +248,7 @@ class CommentThreadRepositoryOrderingTest {
             override suspend fun getStory(id: Int): Story = Story().also {
                 it.id = id
                 it.kids = intArrayOf(3, 1, 2)
+                it.isDead = true
             }
 
             override suspend fun getComment(id: Int): Comment? = error("Not used")
@@ -260,5 +261,11 @@ class CommentThreadRepositoryOrderingTest {
         )
 
         assertEquals(listOf(3, 1, 2), result.parsed.comments.map(Comment::id))
+        assertNull(result.isDead)
+        val moderated = assertIs<CommentThreadLoadResult.Algolia>(
+            repository.load(storyId = 49554643, useAlgolia = true, resolveModerationStatus = true),
+        )
+        assertEquals(true, moderated.isDead)
+        assertEquals(listOf(3, 1, 2), moderated.parsed.comments.map(Comment::id))
     }
 }

@@ -49,6 +49,7 @@ import com.simon.harmonichackernews.presentation.accountLastCheckedLabel
 import com.simon.harmonichackernews.resources.*
 import com.simon.harmonichackernews.settings.ReplyNotificationFrequency
 import com.simon.harmonichackernews.settings.AppSettingsRepository
+import com.simon.harmonichackernews.settings.CommentBooleanPreference
 import com.simon.harmonichackernews.settings.UserAvatarOptions
 import com.simon.harmonichackernews.ui.common.Button
 import com.simon.harmonichackernews.ui.common.OutlinedButton
@@ -152,6 +153,8 @@ fun AccountSettingsRoute(
                 accountActionBusy = loggingOut,
                 debugAccount = debugAccount.username != null,
                 avatarOptions = preferences?.comments?.userAvatarOptions ?: UserAvatarOptions(),
+                flagAndVouchEnabled = preferences?.comments?.flagAndVouchEnabled == true,
+                onFlagAndVouchChanged = { settings?.setCommentBoolean(CommentBooleanPreference.FLAG_AND_VOUCH, it) },
                 onBack = onBack,
                 onLogin = onLogin,
                 onLogout = {
@@ -215,6 +218,8 @@ fun AccountSettingsScreen(
     accountActionBusy: Boolean = false,
     debugAccount: Boolean = false,
     avatarOptions: UserAvatarOptions = UserAvatarOptions(),
+    flagAndVouchEnabled: Boolean = false,
+    onFlagAndVouchChanged: (Boolean) -> Unit = {},
 ) {
     var dialog by rememberSaveable(username) { mutableStateOf<String?>(null) }
     var unreadOnly by rememberSaveable(username) { mutableStateOf(false) }
@@ -227,7 +232,7 @@ fun AccountSettingsScreen(
         title = stringResource(Res.string.settings_section_account),
         showNavigation = showNavigation,
         onBack = onBack,
-        contentVersion = listOf(state, deliveryAllowed, busy, unreadOnly, showAll).hashCode(),
+        contentVersion = listOf(state, deliveryAllowed, busy, unreadOnly, showAll, flagAndVouchEnabled).hashCode(),
     ) {
         item(key = "account") {
             SettingsCard(Modifier.padding(top = 8.dp)) {
@@ -295,6 +300,17 @@ fun AccountSettingsScreen(
                         }
                     }
                 }
+            }
+        }
+        item(key = "account-moderation") {
+            SettingsCategory("Moderation") {
+                SwitchSettingRow(
+                    "Flag and vouch",
+                    summary = "Show actions on posts and comments when signed in. Flags can’t be undone.",
+                    icon = Res.drawable.ic_flag,
+                    checked = flagAndVouchEnabled,
+                    onCheckedChange = onFlagAndVouchChanged,
+                )
             }
         }
         if (username != null) {

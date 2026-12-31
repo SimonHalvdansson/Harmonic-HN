@@ -129,6 +129,7 @@ sealed interface CommentsAction {
         val userInitiated: Boolean = false,
         /** Background downloads are not evidence that the cached comments were read. */
         val cachedCommentsPreviouslyViewed: Boolean = false,
+        val resolveModerationStatus: Boolean = false,
     ) : CommentsAction
     data class LoadPollOptions(val story: Story, val forceRefresh: Boolean = false) : CommentsAction
     data class VotePollOption(val optionId: Int) : CommentsAction
@@ -743,6 +744,7 @@ class CommentsPresenter(
                 },
                 algoliaRequest = request,
                 refreshTopLevelOrder = action.userInitiated,
+                resolveModerationStatus = action.resolveModerationStatus,
                 onOfficialProgress = onOfficialProgress,
                 onAlgoliaFallback = {
                     if (threadLoadSession.isCurrent(requestId, storyId)) {
@@ -753,6 +755,8 @@ class CommentsPresenter(
             if (!threadLoadSession.isCurrent(requestId, storyId)) return@launch
             when (result) {
                 is CommentThreadLoadResult.Algolia -> {
+                    val statusChanged = result.isDead != null && result.isDead != action.story.isDead
+                    result.isDead?.let { action.story.isDead = it }
                     val reconciled = reconcileAlgoliaThread(action, requestId, result, extendInitialBaseline)
                     // A joined preload may publish before its cache hash is ready. Only a screen
                     // with an existing prepared cache needs to complete that comparison now.
@@ -767,7 +771,7 @@ class CommentsPresenter(
                         cachedPrepared.sourceDigest == parsed.cacheSummary?.preparedThread?.sourceDigest
                     } else previousResponse == reconciled.response
                     val orderChanged = topLevelCommentIds != parsed.cacheSummary?.topLevelCommentIds.orEmpty()
-                    if (!thread.hasLoadedComments || cachedParsed == null || !sameResponse || orderChanged) {
+                    if (!thread.hasLoadedComments || cachedParsed == null || !sameResponse || orderChanged || statusChanged) {
                         applyAlgoliaThread(
                             action = action,
                             requestId = requestId,

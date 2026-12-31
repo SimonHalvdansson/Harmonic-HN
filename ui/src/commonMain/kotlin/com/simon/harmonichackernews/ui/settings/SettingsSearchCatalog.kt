@@ -294,6 +294,7 @@ internal fun settingsSearchCatalog(
     if (!hasAccount) group(SettingsSection.Account, "", "Log in" to "account sign in hacker news")
     if (availability.accountPreview) group(SettingsSection.Account, "", "Use real account" to "debug preview account clear")
     else if (availability.loggedIn) group(SettingsSection.Account, "", "Log out" to "account sign out hacker news")
+    group(SettingsSection.Account, "Moderation", "Flag and vouch" to "flagging vouching posts comments dead")
     if (hasAccount) group(SettingsSection.Account, "Recent activity",
         "Check now" to "refresh replies sync notifications",
         "Recent activity" to "inbox unread history replies")

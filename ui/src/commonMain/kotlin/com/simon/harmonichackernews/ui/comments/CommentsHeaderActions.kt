@@ -309,7 +309,7 @@ fun CommentsHeaderActions(
                 sortExpanded = sortExpanded,
                 archiveExpanded = archiveExpanded,
                 controller = controller,
-                hasAccount = hasAccount,
+                canModerate = settings.canModerate && story.loaded,
                 overflowActions = overflow.filterNot {
                     it.action == CommentsHeaderButton.SUMMARIZE && !articleSummaryAvailable
                 },
@@ -462,7 +462,7 @@ private fun MoreMenu(
     controller: CommentsScreenController,
     overflowActions: List<HeaderAction>,
     showDiscussionSummary: Boolean,
-    hasAccount: Boolean = false,
+    canModerate: Boolean,
     onAction: (CommentsHeaderButton) -> Unit,
     onDismiss: () -> Unit,
     onSubmenuBack: () -> Unit,
@@ -578,21 +578,6 @@ private fun MoreMenu(
                                 },
                             )
                         }
-                        if (hasAccount) {
-                            ItemModerationPolicy.availableActions(
-                                hasAccount = hasAccount,
-                                isDead = story.isDead,
-                            ).forEach { moderationAction ->
-                                DropdownMenuItem(
-                                    text = { CommentsMenuText(moderationAction.label) },
-                                    leadingIcon = { Icon(painterResource(moderationAction.drawable), null) },
-                                    onClick = {
-                                        onDismiss()
-                                        controller.listener.onMoreAction(moderationAction.moreAction)
-                                    },
-                                )
-                            }
-                        }
                         overflowActions.forEach { item ->
                             DropdownMenuItem(
                                 text = { CommentsMenuText(
@@ -610,6 +595,19 @@ private fun MoreMenu(
                                 } else null,
                                 enabled = item.enabled && !item.loading,
                                 onClick = { onAction(item.action) },
+                            )
+                        }
+                        ItemModerationPolicy.availableActions(
+                            hasAccount = canModerate,
+                            isDead = story.isDead,
+                        ).forEach { moderationAction ->
+                            DropdownMenuItem(
+                                text = { CommentsMenuText(moderationAction.label) },
+                                leadingIcon = { Icon(painterResource(moderationAction.drawable), null) },
+                                onClick = {
+                                    onDismiss()
+                                    controller.listener.onMoreAction(moderationAction.moreAction)
+                                },
                             )
                         }
                     }

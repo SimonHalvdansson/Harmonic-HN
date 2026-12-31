@@ -72,6 +72,7 @@ data class CommentDisplaySettings(
     val headerButtons: CommentsHeaderButtons = CommentsHeaderButtons(),
     val canAsk: Boolean = canProvideSummary,
     val peekStoryHeader: Boolean = true,
+    val canModerate: Boolean = false,
     val spacing: Int = com.simon.harmonichackernews.settings.RowSpacingPreferences.DEFAULT,
 ) {
     val effectiveHeaderEdge: CommentsHeaderEdge?
@@ -150,6 +151,7 @@ data class CommentDisplaySettings(
             collectReferenceLinks = preferences.collectReferenceLinks,
             expandedReferenceLinks = preferences.expandedReferenceLinks,
             hasAccountDetails = hasAccountDetails,
+            canModerate = hasAccountDetails && preferences.flagAndVouchEnabled,
             canProvideSummary = canProvideSummary,
             canAsk = canAsk,
             showAdditionalSummaryInfo = showAdditionalSummaryInfo,
