@@ -78,7 +78,7 @@ internal fun settingsSearchCatalog(
         "Button" to "buttons points comments pills category tags filter chips",
         "Posts" to "glass story cards",
         "Post header" to "glass rounded header",
-        "Comments" to "glass replies",
+        "Comments" to "glass replies translucent presets for comments tint cards",
         "Menus" to "dropdown filter overflow glass")
     for (section in listOf(SettingsSection.SurfaceEffect, SettingsSection.PaletteTint)) {
         group(section, "Backgrounds",
@@ -178,7 +178,6 @@ internal fun settingsSearchCatalog(
         "Grayed-out appearance" to "grey dim fade opacity background")
 
     group(SettingsSection.Comments, "Comments display",
-        "Glass comments" to "surface effect translucent presets replies",
         "Display style" to "flat filled raised outlined cards border",
         "Text size" to "font bigger smaller accessibility zoom",
         "Link formatting" to "reference links collect references urls expand collapse original compact detailed",

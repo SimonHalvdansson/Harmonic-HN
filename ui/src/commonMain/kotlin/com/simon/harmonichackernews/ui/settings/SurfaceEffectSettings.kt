@@ -20,8 +20,10 @@ fun SurfaceEffectSettingsRoute(
 ) {
     val settings by repository.updates.collectAsStateWithLifecycle(initialValue = repository.snapshot())
     val effects = settings.surfaceEffects
-    val initialSurface = when (LocalSettingsParentSection.current) {
-        SettingsSection.Comments -> GlassSurface.Comments
+    val parent = LocalSettingsParentSection.current
+    val focus = LocalSettingsFocusSetting.current
+        ?: GlassSurface.Comments.label.takeIf { parent == SettingsSection.Comments }
+    val initialSurface = GlassSurface.entries.firstOrNull { it.label == focus } ?: when (parent) {
         SettingsSection.HeaderDisplay -> GlassSurface.Header
         else -> GlassSurface.Posts
     }
@@ -38,6 +40,7 @@ fun SurfaceEffectSettingsRoute(
             showNavigation = true,
             onBack = onBack,
             contentVersion = settings.hashCode(),
+            focusSetting = focus,
             backdrop = backdrop,
             extraBottomPadding = resetButtonHeight + 16.dp,
             pinnedContent = {
@@ -52,9 +55,16 @@ fun SurfaceEffectSettingsRoute(
             settingsCategory("Glass presets") {
                 GlassSurface.entries.forEach { surface ->
                     row {
+                        val enabled = effects.modeFor(surface) == SurfaceEffectMode.Glass
+                        val preset = effects.glass.preset(surface).name
                         NavigationSwitchSettingRow(
                             title = surface.label,
-                            summary = if (effects.forcedFlat(surface)) "Off in pure black mode" else effects.glass.preset(surface).name,
+                            summary = when {
+                                effects.forcedFlat(surface) -> "Off in pure black mode"
+                                surface != GlassSurface.Comments -> preset
+                                enabled -> "$preset · Subtle tint on comment cards"
+                                else -> "Add a subtle tint to comment cards"
+                            },
                             enabled = !effects.forcedFlat(surface),
                             icon = when (surface) {
                                 GlassSurface.Dialogs -> Res.drawable.ic_web_asset
@@ -65,7 +75,7 @@ fun SurfaceEffectSettingsRoute(
                                 GlassSurface.Comments -> Res.drawable.ic_forum
                                 GlassSurface.Menus -> Res.drawable.ic_more_vert
                             },
-                            checked = effects.modeFor(surface) == SurfaceEffectMode.Glass,
+                            checked = enabled,
                             onClick = {
                                 previewSurface = surface
                                 editing = surface

@@ -587,7 +587,6 @@ fun CommentsSettingsRoute(
         onBack = onBack,
         onSpacingRequested = onSpacingRequested,
         onSurfaceEffectRequested = onSurfaceEffectRequested,
-        onGlassChanged = { repository.setGlassEnabled(GlassSurface.Comments, it) },
         onDisplayStyleChanged = presenter::setDisplayStyle,
         onSortingChanged = { presenter.setSorting(it.storedValue) },
         onCollectedLinksModeChanged = presenter::setCollectedLinksMode,

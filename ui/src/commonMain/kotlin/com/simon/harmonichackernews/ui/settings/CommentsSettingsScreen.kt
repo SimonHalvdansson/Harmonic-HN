@@ -1,8 +1,6 @@
 package com.simon.harmonichackernews.ui.settings
 
 import com.simon.harmonichackernews.settings.CommentTranslationPreferences
-import com.simon.harmonichackernews.settings.GlassSurface
-import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
 import com.simon.harmonichackernews.settings.QuoteSpacing
 import com.simon.harmonichackernews.settings.QuoteHighlightColor
@@ -19,7 +17,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import com.simon.harmonichackernews.ui.common.TextButton
+import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import com.simon.harmonichackernews.ui.theme.pageBackground
 import com.simon.harmonichackernews.settings.CollectedLinksMode
 import com.simon.harmonichackernews.settings.UserAvatarOptions
@@ -28,6 +30,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.Modifier
 import com.simon.harmonichackernews.settings.DisplayStyle
 import com.simon.harmonichackernews.settings.CommentIndicatorThickness
@@ -133,7 +139,6 @@ fun CommentsSettingsScreen(
     onBack: () -> Unit,
     onSpacingRequested: () -> Unit,
     onSurfaceEffectRequested: () -> Unit,
-    onGlassChanged: (Boolean) -> Unit,
     onDisplayStyleChanged: (DisplayStyle) -> Unit,
     onTextSizeOffsetChanged: (Int) -> Unit,
     onBooleanChanged: (CommentsBooleanSetting, Boolean) -> Unit,
@@ -206,16 +211,6 @@ fun CommentsSettingsScreen(
                     ),
                     selected = state.displayStyle.storedValue,
                     onSelected = { onDisplayStyleChanged(DisplayStyle.fromStored(it)) },
-                )
-            }
-            row {
-                NavigationSwitchSettingRow(
-                    title = "Glass comments",
-                    icon = Res.drawable.ic_layers,
-                    checked = state.surfaceEffects.modeFor(GlassSurface.Comments) == SurfaceEffectMode.Glass,
-                    switchEnabled = !state.surfaceEffects.forcedFlat(GlassSurface.Comments),
-                    onClick = onSurfaceEffectRequested,
-                    onCheckedChange = onGlassChanged,
                 )
             }
             row {
@@ -306,6 +301,15 @@ fun CommentsSettingsScreen(
                     },
                     summary = "Show NEW for the first 14 days",
                 )
+            }
+        }
+        item(key = "comments-glass-presets") {
+            TextButton(
+                onClick = onSurfaceEffectRequested,
+                modifier = Modifier.padding(horizontal = HarmonicDimens.settings_list_segment_horizontal_margin),
+            ) {
+                Text("Glass presets for comments", fontFamily = AppUiFontFamily)
+                Icon(painterResource(Res.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.size(18.dp))
             }
         }
         settingsCategory("Interactions") {

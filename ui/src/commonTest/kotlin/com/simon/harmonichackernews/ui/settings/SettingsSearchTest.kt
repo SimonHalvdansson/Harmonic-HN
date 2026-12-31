@@ -57,6 +57,16 @@ class SettingsSearchTest {
         assertEquals(section, SettingsSection.fromRoute("glass"))
     }
 
+    @Test fun glassCommentsOpensThePresetDirectlyAndOldRefreshTermsStillWork() {
+        val index = SettingsSearchIndex(entries(SettingsSearchAvailability(debug = true)))
+        for (query in listOf("glass comments", "glass presets for comments", "comment tint")) {
+            val result = index.search(query).first()
+            assertEquals(SettingsSection.SurfaceEffect.route, result.screenRoute, query)
+            assertEquals("Comments", result.settingTitle, query)
+        }
+        assertEquals("Always show Refresh button", index.search("tap to update").first().title)
+    }
+
     @Test fun spacingAndDividersNavigateToTheirOwnPages() {
         val entries = entries()
         val dividerTargets = entries.filter { it.title == "Dividers" }
