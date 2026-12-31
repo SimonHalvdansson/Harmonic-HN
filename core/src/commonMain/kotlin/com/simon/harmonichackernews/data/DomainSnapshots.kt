@@ -21,6 +21,7 @@ data class StorySnapshot(
     val isJob: Boolean = false,
     val isComment: Boolean = false,
     val parentId: Int = 0,
+    val isPoll: Boolean = false,
 )
 
 /** Immutable UI enrichment state kept separate from the Hacker News item itself. */
@@ -132,6 +133,7 @@ fun Story.toSnapshot(): StorySnapshot = StorySnapshot(
     createdAtEpochSeconds = createdAtEpochSeconds,
     childIds = kids.immutableIds(),
     pollOptionIds = pollOptionIds.immutableIds(),
+    isPoll = isPoll,
     isJob = isJob,
     isComment = isComment,
     parentId = parentId,
@@ -234,6 +236,7 @@ fun Story.applySnapshot(snapshot: StorySnapshot): Story = apply {
     descendants = snapshot.descendantCount
     createdAtEpochSeconds = snapshot.createdAtEpochSeconds
     kids = snapshot.childIds.takeIf(List<Int>::isNotEmpty)?.toIntArray()
+    isPoll = snapshot.isPoll
     pollOptionIds = snapshot.pollOptionIds.takeIf(List<Int>::isNotEmpty)?.toIntArray()
     isJob = snapshot.isJob
     isComment = snapshot.isComment

@@ -64,7 +64,6 @@ data class UserInfoUi(
     val id: String,
     val meta: String,
     val about: String,
-    val hasSubmissions: Boolean,
 )
 
 sealed interface UserDialogUiState {
@@ -349,14 +348,12 @@ private fun UserLoadedContent(
                 fontSize = 14.sp,
             )
             UserProfileBio(user.id, user.about, onOpenLink)
-            if (user.hasSubmissions) {
-                UserOutlinedAction(
-                    label = "Submissions",
-                    icon = Res.drawable.ic_forum,
-                    onClick = { onOpenSubmissions(user.id) },
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
+            UserOutlinedAction(
+                label = "Submissions",
+                icon = Res.drawable.ic_forum,
+                onClick = { onOpenSubmissions(user.id) },
+                modifier = Modifier.padding(top = 8.dp),
+            )
 
             if (identityResolved && !ownProfile) {
                 BoxWithConstraints(

@@ -120,6 +120,7 @@ data class CommentPreferences(
     val userAvatarsEnabled: Boolean = true,
     val userAvatarOptions: UserAvatarOptions = UserAvatarOptions(),
     val markNewComments: Boolean = true,
+    val showNewAccountBadges: Boolean = true,
     val headerLayout: CommentsHeaderLayout = CommentsHeaderLayout.STANDARD,
     val headerEdge: CommentsHeaderEdge = CommentsHeaderEdge.FADE,
     val headerMetaInfo: CommentsHeaderMetaInfo = CommentsHeaderMetaInfo.ON_IMAGE,

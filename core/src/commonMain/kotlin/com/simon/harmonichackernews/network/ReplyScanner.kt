@@ -59,11 +59,10 @@ class DefaultReplyScanner(
     override suspend fun initialize(username: String): ReplySubscriptionBaseline? {
         val normalized = normalizeUsername(username)
         if (normalized.isEmpty()) return null
-        val user = api.getUser(normalized) ?: return null
-        if (user.id != normalized) return null
+        if (api.getUserId(normalized) != normalized) return null
         val maxItemId = api.getMaxItemId()
         if (maxItemId <= 0) return null
-        return ReplySubscriptionBaseline(user.id, maxItemId)
+        return ReplySubscriptionBaseline(normalized, maxItemId)
     }
 
     override suspend fun scan(
@@ -76,12 +75,11 @@ class DefaultReplyScanner(
         if (previousLastSeenItemId <= 0) {
             return ReplyScanResult(emptyList(), currentMaxItemId)
         }
-        val user = api.getUser(normalized)
+        val submitted = api.getSubmittedIds(normalized, maxSubmissionsPerCheck)
             ?: return ReplyScanResult(emptyList(), previousLastSeenItemId, userFound = false)
-        if (user.id != normalized) return ReplyScanResult(emptyList(), previousLastSeenItemId, userFound = false)
-        if (user.submitted.isEmpty()) return ReplyScanResult(emptyList(), currentMaxItemId)
+        if (submitted.isEmpty()) return ReplyScanResult(emptyList(), currentMaxItemId)
 
-        val scanned = loadRecentReplies(normalized, user.submitted, previousLastSeenItemId)
+        val scanned = loadRecentReplies(normalized, submitted, previousLastSeenItemId)
         return ReplyScanResult(
             replies = scanned.replies,
             lastSeenItemId = max(currentMaxItemId, scanned.highestProcessedId),
@@ -90,20 +88,18 @@ class DefaultReplyScanner(
 
     override suspend fun findLatestReply(username: String): LatestReplyResult {
         val normalized = normalizeUsername(username)
-        val user = api.getUser(normalized) ?: return LatestReplyResult(null, false)
-        if (user.id != normalized) return LatestReplyResult(null, false)
-        val scanned = loadRecentReplies(normalized, user.submitted, minimumId = 0)
+        val submitted = api.getSubmittedIds(normalized, maxSubmissionsPerCheck) ?: return LatestReplyResult(null, false)
+        val scanned = loadRecentReplies(normalized, submitted, minimumId = 0)
         return LatestReplyResult(scanned.replies.maxByOrNull { it.id }, true)
     }
 
     override suspend fun recentReplies(username: String): ReplyScanResult {
         val normalized = normalizeUsername(username)
-        val user = api.getUser(normalized)
+        val submitted = api.getSubmittedIds(normalized, maxSubmissionsPerCheck)
             ?: return ReplyScanResult(emptyList(), 0, userFound = false)
-        if (user.id != normalized) return ReplyScanResult(emptyList(), 0, userFound = false)
         val checkpoint = api.getMaxItemId()
         check(checkpoint > 0) { "HN returned no current item ID" }
-        val scanned = loadRecentReplies(normalized, user.submitted, minimumId = 0)
+        val scanned = loadRecentReplies(normalized, submitted, minimumId = 0)
         return ReplyScanResult(scanned.replies, max(checkpoint, scanned.highestProcessedId))
     }
 

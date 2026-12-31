@@ -43,8 +43,14 @@ class CommentsSettingsCapabilityTest {
                 try {
                     repeat(10) { scene.render(it * 16_666_667L).close() }
                     fun walk(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::walk)
-                    val text = scene.semanticsOwners.flatMap { walk(it.unmergedRootSemanticsNode) }
-                        .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
+                    val nodes = scene.semanticsOwners.flatMap { walk(it.unmergedRootSemanticsNode) }
+                    val text = nodes.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
+                    val badgeIndex = text.indexOf("New account badges")
+                    assertTrue(text.indexOf("Mark new comments") in 0 until badgeIndex)
+                    assertTrue(badgeIndex < text.indexOf("Interactions"))
+                    assertTrue(nodes.none {
+                        "New account" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                    }, "Opening settings with badges enabled should leave the sample badge hidden")
                     assertTrue("Navigation" in text, "The navigation settings must be rendered")
                     assertEquals(peekSupported, "Peek story header" in text)
                     assertEquals(!portable, "Volume buttons for navigation" in text)

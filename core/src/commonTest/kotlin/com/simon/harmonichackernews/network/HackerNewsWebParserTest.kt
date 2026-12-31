@@ -7,6 +7,25 @@ import kotlin.test.assertTrue
 
 class HackerNewsWebParserTest {
     @Test
+    fun commentStoryLinksRequireAFullTitleAndADifferentHnItemInTheSameHeader() {
+        fun header(id: Int, link: String) = """
+            <span class="comhead"><span class="age"><a href="item?id=$id">now</a></span>
+              <span class="onstory">$link</span></span>
+        """
+        val html = header(1, """<a href="item?id=10" title="Full title">Full...</a>""") +
+            header(2, """<a href="item?id=2" title="Self">Self</a>""") +
+            header(3, """<a href="https://other.example/item?id=30" title="External">External</a>""") +
+            header(4, """<a href="item?id=40">Truncated...</a>""") +
+            header(5, """<a href="item?id=50" title=" ">Empty</a>""")
+        val page = HackerNewsWebParser.parseStoryListPage(html, commentsPage = true)
+        assertEquals(listOf(1, 2, 3, 4, 5), page.commentIds)
+        assertEquals(mapOf(1 to CommentStoryLink(10, "Full title")), page.commentStories)
+        val idsOnly = HackerNewsWebParser.parseStoryListPage(html, commentsPage = true, includeHeaders = false)
+        assertEquals(page.itemIds, idsOnly.itemIds)
+        assertEquals(emptyMap(), idsOnly.commentStories)
+    }
+
+    @Test
     fun headerUsesFirstMatchingScoreSpanAndRequiresAuthor() {
         val html = """
             <table>

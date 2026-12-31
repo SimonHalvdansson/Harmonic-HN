@@ -165,6 +165,7 @@ class StoryCacheService(
 
     suspend fun clear(): Int {
         repository.savedStorySearchCache.clear()
+        repository.accountCreationCache.clear()
         return removeWithArticles(null) { repository.clear() }
     }
 

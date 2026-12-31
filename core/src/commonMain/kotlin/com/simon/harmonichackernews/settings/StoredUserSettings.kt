@@ -108,6 +108,7 @@ object UserPreferenceKeys {
     const val COMMENTS_DISABLE_SWIPE_BACK = "pref_comments_disable_swipeback"
     const val COMMENT_DIVIDERS = "pref_comment_dividers"
     const val MARK_NEW_COMMENTS = "pref_mark_new_comments"
+    const val SHOW_NEW_ACCOUNT_BADGES = "pref_show_new_account_badges"
     const val HIGHLIGHT_COMMENT_META = "pref_highlight_comment_meta"
     const val EXPAND_COLLECTED_LINKS = "pref_expand_collected_links"
     const val COLLECT_LINKS_IN_COMMENTS = "pref_collect_links_in_comments"
@@ -337,6 +338,7 @@ class StoredUserSettings(
                 spacing = RowSpacingPreferences.sanitize(integer(UserPreferenceKeys.COMMENT_SPACING, RowSpacingPreferences.DEFAULT)),
                 showDividers = boolean(UserPreferenceKeys.COMMENT_DIVIDERS, false),
                 markNewComments = boolean(UserPreferenceKeys.MARK_NEW_COMMENTS, true),
+                showNewAccountBadges = boolean(UserPreferenceKeys.SHOW_NEW_ACCOUNT_BADGES, true),
                 highlightMetadata = boolean(UserPreferenceKeys.HIGHLIGHT_COMMENT_META, false),
                 expandedReferenceLinks = boolean(UserPreferenceKeys.EXPAND_COLLECTED_LINKS, true),
                 collectReferenceLinks =

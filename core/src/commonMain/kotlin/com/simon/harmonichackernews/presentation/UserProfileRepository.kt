@@ -24,11 +24,10 @@ data class UserProfileData(
     val created: Long,
     val karma: Int,
     val about: String,
-    val hasSubmissions: Boolean,
 ) {
     companion object {
         fun from(user: HackerNewsUserDto) = UserProfileData(
-            user.id, user.created, user.karma, user.about.orEmpty().trim(), user.submitted.isNotEmpty(),
+            user.id, user.created, user.karma, user.about.orEmpty().trim(),
         )
     }
 }
@@ -82,7 +81,7 @@ class UserProfileRepository(
             val request = pending[key]?.takeUnless { it.result.isCompleted } ?: Request().also { created ->
                 created.result = scope.async(dispatcher, start = CoroutineStart.LAZY) {
                     try {
-                        val user = api.getUser(key) ?: error("Hacker News user not found")
+                        val user = api.getUserProfile(key) ?: error("Hacker News user not found")
                         check(user.id == key) { "Hacker News returned a different user identity" }
                         val data = UserProfileData.from(user)
                         currentCoroutineContext().ensureActive()

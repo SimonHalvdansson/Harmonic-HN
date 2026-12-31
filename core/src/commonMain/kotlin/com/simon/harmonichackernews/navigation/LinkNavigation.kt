@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.navigation
 
+import com.simon.harmonichackernews.data.StorySnapshot
 import com.simon.harmonichackernews.platform.ExternalLinkOpener
 import com.simon.harmonichackernews.platform.ExternalLinkRequest
 import com.simon.harmonichackernews.presentation.UserMessageStore
@@ -54,6 +55,7 @@ class AppLinkNavigator(
     private val navigation: MainNavigationStore,
     private val externalLinks: ExternalLinkOpener,
     private val userMessages: UserMessageStore? = null,
+    private val cachedComment: (String) -> StorySnapshot? = { null },
 ) {
     fun open(
         url: String?,
@@ -63,7 +65,14 @@ class AppLinkNavigator(
         val destination = LinkNavigationPolicy.resolve(url, preferInApp, shareable)
     ) {
         is LinkDestination.Story -> {
-            navigation.openLinkedStory(destination.destination)
+            val route = destination.destination
+            // A #comment preview belongs to the fragment, while navigation opens its parent story.
+            val comment = cachedComment(url.orEmpty())?.takeIf {
+                it.id == route.storyId && it.isComment && !it.text.isNullOrBlank()
+            }
+            navigation.openLinkedStory(
+                if (comment == null) route else route.copy(seed = StoryNavigationSeed(comment)),
+            )
             LinkNavigationResult.Opened
         }
         is LinkDestination.External -> openExternal(destination.request)

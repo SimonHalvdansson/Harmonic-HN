@@ -151,6 +151,7 @@ class CommentsSettingsPresenter(
                 .modeLabel(comments.depthIndicatorMode),
             showDividers = comments.showDividers,
             markNewComments = comments.markNewComments,
+            showNewAccountBadges = comments.showNewAccountBadges,
             preferredFont = comments.font,
             topLevelIndicators = comments.showTopLevelDepthIndicator,
             showScrollbar = comments.showScrollbar,

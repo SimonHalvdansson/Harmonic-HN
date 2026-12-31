@@ -20,7 +20,10 @@ data class HackerNewsListPage(
     val commentIds: List<Int>,
     val nextPageUrl: String?,
     val storyHeaders: Map<Int, StoryListingHeader> = emptyMap(),
+    val commentStories: Map<Int, CommentStoryLink> = emptyMap(),
 )
+
+data class CommentStoryLink(val id: Int, val title: String)
 
 data class StoryListingHeader(
     val title: String,
@@ -77,6 +80,14 @@ interface HackerNewsWebRepository {
     ): HackerNewsListPage
 
     suspend fun getStoryListPage(url: String, commentsPage: Boolean): HackerNewsListPage
+
+    suspend fun getOverPointsList(points: Int): HackerNewsListPage = getStoryListPage(
+        URLBuilder(HackerNewsLinks.BASE_URL).apply {
+            appendPathSegments("over")
+            parameters.append("points", points.toString())
+        }.buildString(),
+        commentsPage = false,
+    )
     suspend fun getListDirectory(): List<Story>
     suspend fun getUserItems(path: String, username: String): HackerNewsUserItems
     suspend fun getLatestComments(storyId: Int, page: Int = 1): LatestCommentsPage
@@ -191,6 +202,7 @@ object HackerNewsWebParser {
     private object ListingSelectors {
         val rows = Selector.evaluatorOf("tr.athing[id]")
         val commentAgeLinks = Selector.evaluatorOf("span.comhead span.age a[href]")
+        val commentStory = Selector.evaluatorOf("span.onstory a[href][title]")
         val moreLink = Selector.evaluatorOf("a.morelink[href]")
         val titleLink = Selector.evaluatorOf(".titleline > a[href]")
         val subtext = Selector.evaluatorOf("td.subtext")
@@ -223,6 +235,7 @@ object HackerNewsWebParser {
         val itemIds = linkedSetOf<Int>()
         val commentIds = linkedSetOf<Int>()
         val headers = mutableMapOf<Int, StoryListingHeader>()
+        val commentStories = mutableMapOf<Int, CommentStoryLink>()
         for (item in document.select(ListingSelectors.rows)) {
             val id = item.attr("id").toIntOrNull()?.takeIf { it > 0 } ?: continue
             itemIds += id
@@ -231,9 +244,15 @@ object HackerNewsWebParser {
         }
         if (commentsPage) {
             for (ageLink in document.select(ListingSelectors.commentAgeLinks)) {
-                hackerNewsItemId(ageLink)?.let {
-                    itemIds += it
-                    commentIds += it
+                val id = hackerNewsItemId(ageLink) ?: continue
+                itemIds += id
+                commentIds += id
+                if (includeHeaders) {
+                    // Only the "on" link identifies the root of a nested reply. Its visible text can be truncated.
+                    val link = ageLink.closest("span.comhead")?.selectFirst(ListingSelectors.commentStory) ?: continue
+                    val storyId = hackerNewsItemId(link) ?: continue
+                    val title = link.attr("title").trim()
+                    if (storyId != id && title.isNotEmpty()) commentStories[id] = CommentStoryLink(storyId, title)
                 }
             }
         }
@@ -244,6 +263,7 @@ object HackerNewsWebParser {
                 ?.absUrl("href")
                 ?.takeIf(String::isNotEmpty),
             storyHeaders = headers,
+            commentStories = commentStories,
         )
     }
 

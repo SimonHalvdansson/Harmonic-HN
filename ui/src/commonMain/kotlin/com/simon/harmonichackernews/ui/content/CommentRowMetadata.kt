@@ -60,6 +60,7 @@ internal fun CommentMeta(
     age: String,
     byOp: Boolean,
     byUser: Boolean,
+    newAccount: Boolean = false,
     userTag: String?,
     hiddenPreview: String?,
     subtreeReplyCount: Int?,
@@ -147,9 +148,30 @@ internal fun CommentMeta(
                     .padding(horizontal = metaHorizontalPadding, vertical = metaVerticalPadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(author, color = metaColor, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(
+                    author,
+                    color = metaColor,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                )
                 if (byOp) CommentAuthorBadge("OP", metaColor, fontFamily)
-                if (byUser) CommentAuthorBadge("YOU", metaColor, fontFamily)
+                if (byUser) {
+                    CommentAuthorBadge("YOU", metaColor, fontFamily)
+                } else {
+                    AnimatedVisibility(
+                        visible = newAccount,
+                        enter = fadeIn(if (animateChanges) tween(120) else snap()) +
+                            expandHorizontally(if (animateChanges) contentTween() else snap(), expandFrom = Alignment.Start),
+                        exit = fadeOut(if (animateChanges) tween(120) else snap()) +
+                            shrinkHorizontally(if (animateChanges) contentTween() else snap(), shrinkTowards = Alignment.Start),
+                    ) {
+                        CommentAuthorBadge(
+                            "NEW", metaColor, fontFamily,
+                            Modifier.clearAndSetSemantics { contentDescription = "New account" },
+                        )
+                    }
+                }
                 Text(age, modifier = Modifier.padding(start = 4.dp), color = metaColor, fontFamily = fontFamily, fontSize = 13.sp)
                 if (!userTag.isNullOrBlank()) {
                     Text(
@@ -246,9 +268,10 @@ internal fun CommentAuthorBadge(
     label: String,
     color: Color,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier.padding(start = 3.dp)
+        modifier = modifier.padding(start = 3.dp)
             .clip(RoundedCornerShape(3.dp))
             .background(color.copy(alpha = 0.14f))
             .padding(horizontal = 3.dp, vertical = 2.dp),

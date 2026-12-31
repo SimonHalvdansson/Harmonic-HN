@@ -142,7 +142,7 @@ class CommentThreadRepository(
 
     private suspend fun fetchTopLevelCommentIds(storyId: Int): List<Int> {
         return try {
-            hackerNewsRepository.getStory(storyId)?.kids?.toList().orEmpty()
+            hackerNewsRepository.getTopLevelCommentIds(storyId)
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
