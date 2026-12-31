@@ -13,6 +13,11 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.simon.harmonichackernews.ui.common.LocalHazePreferences
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.ui.theme.pageBackground
@@ -35,6 +40,7 @@ import com.simon.harmonichackernews.settings.CommentVolumeNavigationMode
 import com.simon.harmonichackernews.settings.CommentsProvider
 import com.simon.harmonichackernews.ui.content.CommentRow
 import com.simon.harmonichackernews.ui.content.SettingsCommentPreviewModel
+import kotlinx.coroutines.delay
 
 data class CommentsSettingsUiState(
     val displayStyle: DisplayStyle,
@@ -81,6 +87,7 @@ data class CommentsSettingsUiState(
     val userAvatarsEnabled: Boolean = false,
     val userAvatarOptions: UserAvatarOptions = UserAvatarOptions(),
     val markNewComments: Boolean = true,
+    val showNewAccountBadges: Boolean = true,
     val swipeBack: Boolean = false,
     val peekStoryHeader: Boolean = true,
     val spacing: Int = com.simon.harmonichackernews.settings.RowSpacingPreferences.DEFAULT,
@@ -97,6 +104,7 @@ enum class CommentsBooleanSetting(internal val preference: CommentBooleanPrefere
     EmphasizeMetadata(CommentBooleanPreference.HIGHLIGHT_METADATA),
     Dividers(CommentBooleanPreference.SHOW_DIVIDERS),
     MarkNewComments(CommentBooleanPreference.MARK_NEW_COMMENTS),
+    ShowNewAccountBadges(CommentBooleanPreference.SHOW_NEW_ACCOUNT_BADGES),
     TopLevelIndicators(CommentBooleanPreference.TOP_LEVEL_DEPTH_INDICATOR),
     Scrollbar(CommentBooleanPreference.SHOW_SCROLLBAR),
     AnimateChanges(CommentBooleanPreference.ANIMATE_CHANGES),
@@ -148,6 +156,13 @@ fun CommentsSettingsScreen(
     focusHideComments: Boolean = LocalSettingsFocusHideComments.current,
 ) {
     val listState = rememberSettingsListState()
+    var previewNewAccount by remember { mutableStateOf(false) }
+    LaunchedEffect(previewNewAccount) {
+        if (previewNewAccount) {
+            delay(5_000)
+            previewNewAccount = false
+        }
+    }
     SettingsPage(
         title = stringResource(Res.string.settings_section_comments),
         showNavigation = showNavigation,
@@ -164,7 +179,13 @@ fun CommentsSettingsScreen(
             ) { effects ->
                 CompositionLocalProvider(LocalHazePreferences provides effects) {
                     Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.pageBackground)) {
-                        CommentRow(model = SettingsCommentPreviewModel, style = state.toPreviewCommentRowStyle())
+                        CommentRow(
+                            model = SettingsCommentPreviewModel.copy(
+                                author = "willow",
+                                newAccount = previewNewAccount && state.showNewAccountBadges,
+                            ),
+                            style = state.toPreviewCommentRowStyle(),
+                        )
                     }
                 }
             }
@@ -270,6 +291,19 @@ fun CommentsSettingsScreen(
                     CommentsBooleanSetting.MarkNewComments,
                     onBooleanChanged,
                     summary = "Highlights newly added comments",
+                )
+            }
+            row {
+                BooleanRow(
+                    "New account badges",
+                    Res.drawable.ic_label,
+                    state.showNewAccountBadges,
+                    CommentsBooleanSetting.ShowNewAccountBadges,
+                    onChanged = { setting, enabled ->
+                        previewNewAccount = enabled
+                        onBooleanChanged(setting, enabled)
+                    },
+                    summary = "Show NEW for the first 14 days",
                 )
             }
         }

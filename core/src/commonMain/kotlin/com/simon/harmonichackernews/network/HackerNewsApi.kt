@@ -20,6 +20,8 @@ import kotlinx.serialization.json.Json
 interface HackerNewsApi {
     suspend fun getItem(id: Int): HackerNewsItemDto?
     suspend fun getUser(username: String): HackerNewsUserDto?
+    /** Account creation time only; avoids downloading the user's full submission history. */
+    suspend fun getUserCreated(username: String): Long? = getUser(username)?.created
     suspend fun getMaxItemId(): Int
     suspend fun getStoryIds(type: StoryType): List<Int>
 }
@@ -50,6 +52,15 @@ class KtorHackerNewsApi(
         val body = client().getTextOrThrow(url)
         if (body.isBlank() || body.trim() == "null") return@withContext null
         return@withContext decode(body)
+    }
+
+    override suspend fun getUserCreated(username: String): Long? = withContext(requestDispatcher) {
+        val normalized = username.trim()
+        require(normalized.isNotEmpty()) { "A Hacker News username is required" }
+        val url = URLBuilder(API_BASE)
+            .appendPathSegments("user", normalized, "created.json", encodeSlash = true)
+            .buildString()
+        client().getTextOrThrow(url).trim().toLongOrNull()
     }
 
     override suspend fun getMaxItemId(): Int = withContext(requestDispatcher) {

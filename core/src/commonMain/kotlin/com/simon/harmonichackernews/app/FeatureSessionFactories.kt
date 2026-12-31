@@ -225,6 +225,7 @@ fun HarmonicAppComposition.createCommentsFeatureStore(
         runtime,
         createReferenceLinkPreviewRuntime(featureScope),
         commentedStoryIds = commentedStories.ids,
+        newAccounts = newAccounts,
     )
 }
 

@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 
@@ -68,6 +70,7 @@ class CommentsFeatureStore internal constructor(
     private val runtime: CommentsFeatureRuntime,
     val referencePreview: ReferenceLinkPreviewRuntime? = null,
     private val commentedStoryIds: StateFlow<Set<Int>>? = null,
+    private val newAccounts: NewAccountTracker? = null,
 ) : FeatureStore<CommentsIntent, CommentsState, CommentsFeatureEffect> {
     private var debugMarkAllCommentsNew = false
     private val mutableState = MutableStateFlow(snapshot())
@@ -75,6 +78,7 @@ class CommentsFeatureStore internal constructor(
     private val mutableEffects = MutableSharedFlow<CommentsFeatureEffect>(extraBufferCapacity = 64)
     override val effects: SharedFlow<CommentsFeatureEffect> = mutableEffects.asSharedFlow()
     private val jobs = mutableListOf<Job>()
+    private var openingAuthors: Job? = null
     private var observing = false
     private var closed = false
 
@@ -98,6 +102,25 @@ class CommentsFeatureStore internal constructor(
             restoring = restoring,
             restoredSorting = restoredSorting,
         )
+        openingAuthors?.cancel()
+        openingAuthors = newAccounts?.let { tracker ->
+            scope.launch {
+                tracker.startSession()
+                if (showWebsite) return@launch
+                // Start before row composition. Only warm the opening rows, once per thread.
+                val rows = runtime.thread.state.first { it.visibleComments.isNotEmpty() }.visibleComments
+                val settings = runtime.settingsState.filterNotNull().first().displaySettings
+                if (!settings.showNewAccountBadges) return@launch
+                val target = scrollToCommentId.takeIf { it > 0 } ?: runtime.sessionState.scrollProgress.topCommentId
+                val start = if (target > 0) rows.indexOfFirst { it.comment.id == target }.coerceAtLeast(0) else 0
+                val opening = rows.subList(start, minOf(start + 5, rows.size))
+                opening.mapNotNull {
+                    tracker.authorForBadge(it.comment, runtime.accountUser, settings.showNewAccountBadges)
+                }.distinct().forEach { author ->
+                    launch { tracker.resolve(author) }
+                }
+            }
+        }
         publish()
     }
 
@@ -213,7 +236,12 @@ class CommentsFeatureStore internal constructor(
         }
         jobs += scope.launch { runtime.presenter.state.collect { publish() } }
         jobs += scope.launch { runtime.thread.state.collect { publish() } }
-        jobs += scope.launch { runtime.settingsState.collect { publish() } }
+        jobs += scope.launch {
+            runtime.settingsState.collect {
+                if (it?.displaySettings?.showNewAccountBadges == false) openingAuthors?.cancel()
+                publish()
+            }
+        }
         commentedStoryIds?.let { ids -> jobs += scope.launch { ids.collect { publish() } } }
     }
 

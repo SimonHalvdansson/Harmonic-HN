@@ -129,6 +129,7 @@ data class CommentRowModel(
     val body: String,
     val referenceMarker: String,
     val referenceUrl: String,
+    val newAccount: Boolean = false,
 )
 
 @Immutable
@@ -285,6 +286,7 @@ fun CommentRow(
             age = model.age,
             byOp = false,
             byUser = false,
+            newAccount = model.newAccount,
             userTag = null,
             hiddenPreview = null,
             subtreeReplyCount = null,
@@ -406,6 +408,7 @@ fun CommentRow(
     ),
     age: String = relativeTimeOnResume(comment.time),
     userTagColor: UserTagColor = UserTagColor.Theme,
+    newAccount: Boolean = false,
     isThreadRow: Boolean = false,
     clickActionLabel: String? = null,
     translatedHtml: String? = null,
@@ -587,6 +590,7 @@ fun CommentRow(
                 age = age,
                 byOp = comment.by == storyAuthor,
                 byUser = !accountUser.isNullOrBlank() && comment.by == accountUser,
+                newAccount = newAccount,
                 userTag = userTag,
                 tagColor = userTagColor,
                 isNew = style.markNewComments && comment.isNew,

@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.network
 
+import com.simon.harmonichackernews.presentation.NewAccountCreationTimeLoader
 import com.simon.harmonichackernews.presentation.UserProfileRepository
 import com.simon.harmonichackernews.platform.CloudEndpointAccess
 import io.ktor.client.HttpClient
@@ -79,6 +80,7 @@ class NetworkGraph internal constructor(
     val userProfiles = UserProfileRepository(
         hackerNewsApi, scope,
     )
+    val newAccountCreationTimes = NewAccountCreationTimeLoader(hackerNewsApi, userProfiles)
     val hackerNewsRepository: HackerNewsRepository = DefaultHackerNewsRepository(hackerNewsApi)
     val unslopRepository: UnslopRepository = UnslopRepository(client)
     val pollOptionsRepository: PollOptionsRepository = PollOptionsRepository(hackerNewsApi)

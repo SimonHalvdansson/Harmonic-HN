@@ -235,6 +235,7 @@ fun CommentsScreen(
     }
 
     val colors = MaterialTheme.colorScheme
+    val newAccounts = LocalHarmonicUiDependencies.current.newAccounts
     val commentsHazeState = currentCommentsHazeState()
     val statusBarArtwork = LocalPostHeaderArtwork.current
     val pullToRefreshState = rememberPullToRefreshState()
@@ -535,6 +536,14 @@ fun CommentsScreen(
                     controller.suppressedReferenceUrlForComment(item.comment.id)
                 val key = item.comment.translationKey(translationTarget?.takeUnless { mode == CommentTranslationMode.Details })
                 val translation = controller.translations[key]
+                val author = newAccounts.authorForBadge(item.comment, controller.accountUser, settings.showNewAccountBadges)
+                val newAccountAuthor = if (author != null) {
+                    var isNew by remember(author, resumedAt) { mutableStateOf(newAccounts.cached(author) == true) }
+                    LaunchedEffect(author, resumedAt) {
+                        if (!isNew) isNew = newAccounts.resolve(author) == true
+                    }
+                    isNew
+                } else false
                 CommentRow(
                     comment = item.comment,
                     translatedHtml = translation?.visibleHtml,
@@ -555,6 +564,7 @@ fun CommentsScreen(
                     storyAuthor = controller.story.by,
                     accountUser = controller.accountUser,
                     userTag = tag,
+                    newAccount = newAccountAuthor,
                     userTagColor = userTags.colorFor(item.comment.by),
                     subtreeReplyCount = item.subtreeReplyCount,
                     collapseParent = settings.collapseParent,
