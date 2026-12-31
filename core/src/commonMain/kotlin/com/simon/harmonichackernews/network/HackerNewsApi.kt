@@ -19,7 +19,13 @@ import kotlinx.serialization.json.Json
 /** Suspend-first wire API. No Android lifecycle, callbacks, or Context cross this boundary. */
 interface HackerNewsApi {
     suspend fun getItem(id: Int): HackerNewsItemDto?
+    suspend fun getItemKids(id: Int): List<Int> = getItem(id)?.kids.orEmpty()
+    suspend fun getItemParts(id: Int): List<Int> = getItem(id)?.parts.orEmpty()
     suspend fun getUser(username: String): HackerNewsUserDto?
+    suspend fun getUserId(username: String): String? = getUser(username)?.id
+    /** Newest first. Null means the exact username was not found. */
+    suspend fun getSubmittedIds(username: String, limit: Int): List<Int>? =
+        getUser(username)?.takeIf { it.id == username }?.submitted?.take(limit)
     /** Account creation time only; avoids downloading the user's full submission history. */
     suspend fun getUserCreated(username: String): Long? = getUser(username)?.created
     suspend fun getMaxItemId(): Int
@@ -43,6 +49,15 @@ class KtorHackerNewsApi(
         return@withContext decode(body)
     }
 
+    override suspend fun getItemKids(id: Int): List<Int> = itemIds(id, "kids")
+
+    override suspend fun getItemParts(id: Int): List<Int> = itemIds(id, "parts")
+
+    private suspend fun itemIds(id: Int, field: String): List<Int> = withContext(requestDispatcher) {
+        require(id > 0) { "A positive Hacker News item ID is required" }
+        decode<List<Int>?>(client().getTextOrThrow("$API_BASE/item/$id/$field.json")).orEmpty()
+    }
+
     override suspend fun getUser(username: String): HackerNewsUserDto? = withContext(requestDispatcher) {
         val normalized = username.trim()
         require(normalized.isNotEmpty()) { "A Hacker News username is required" }
@@ -52,6 +67,30 @@ class KtorHackerNewsApi(
         val body = client().getTextOrThrow(url)
         if (body.isBlank() || body.trim() == "null") return@withContext null
         return@withContext decode(body)
+    }
+
+    private fun userField(username: String, field: String): URLBuilder {
+        val normalized = username.trim()
+        require(normalized.isNotEmpty()) { "A Hacker News username is required" }
+        return URLBuilder(API_BASE).appendPathSegments("user", normalized, "$field.json", encodeSlash = true)
+    }
+
+    override suspend fun getUserId(username: String): String? = withContext(requestDispatcher) {
+        decode<String?>(client().getTextOrThrow(userField(username, "id").buildString()))
+    }
+
+    override suspend fun getSubmittedIds(username: String, limit: Int): List<Int>? = withContext(requestDispatcher) {
+        require(limit >= 0)
+        if (limit > 0) {
+            val url = userField(username, "submitted").apply {
+                parameters.append("orderBy", "\"\$key\"")
+                parameters.append("limitToFirst", limit.toString())
+            }.buildString()
+            val ids = decode<List<Int>?>(client().getTextOrThrow(url))
+            if (ids != null) return@withContext ids
+        }
+        // Firebase returns null for both a missing user and a missing submitted child.
+        if (getUserId(username) == username.trim()) emptyList() else null
     }
 
     override suspend fun getUserCreated(username: String): Long? = withContext(requestDispatcher) {
@@ -106,6 +145,7 @@ class ApiDecodingException(message: String, cause: Throwable) : Exception(messag
 /** Domain-facing API kept separate from wire DTOs. */
 interface HackerNewsRepository {
     suspend fun getStory(id: Int): Story?
+    suspend fun getTopLevelCommentIds(id: Int): List<Int> = getStory(id)?.kids?.toList().orEmpty()
     suspend fun getComment(id: Int): Comment?
     suspend fun getStoryIds(type: StoryType): List<Int>
 }
@@ -115,6 +155,8 @@ class DefaultHackerNewsRepository(
     private val requestDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : HackerNewsRepository {
     override suspend fun getStory(id: Int): Story? = withContext(requestDispatcher) { api.getItem(id)?.toStory() }
+
+    override suspend fun getTopLevelCommentIds(id: Int): List<Int> = api.getItemKids(id)
 
     override suspend fun getComment(id: Int): Comment? = withContext(requestDispatcher) { api.getItem(id)?.toComment() }
 
