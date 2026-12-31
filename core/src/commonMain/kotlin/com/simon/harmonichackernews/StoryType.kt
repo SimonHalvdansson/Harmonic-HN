@@ -23,7 +23,7 @@ enum class StoryType(
     POOL("Pool", "pool", true, false, false),
     ASKNEW("New Ask HN", "asknew", true, false, false),
     INVITED("Invited reposts", "invited", true, false, false),
-    LAUNCHES("Launches", "launches", true, false, false),
+    LAUNCHES("Launch HN", "launches", true, false, false),
     SHOWNEW("New Show HN", "shownew", true, false, false),
     OVER_POINTS("100+ Points", "over", true, false, false),
     FRONT("Front", "front", true, false, false),
