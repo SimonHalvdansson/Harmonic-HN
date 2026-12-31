@@ -38,6 +38,9 @@ class StoryFeedRepository(
         storyType == StoryType.UNSLOP -> StoryFeedResult.ItemIds(unslopRepository.getStoryIds())
         storyType.isFrontpageLinkList ->
             StoryFeedResult.LinkDirectory(webRepository.getListDirectory())
+        storyType == StoryType.OVER_POINTS -> StoryFeedResult.Scraped(
+            webRepository.getOverPointsList(StoryType.OVER_POINTS_THRESHOLD)
+        )
         storyType.isScrapedFrontpage -> StoryFeedResult.Scraped(
             webRepository.getStoryList(
                 path = requireNotNull(storyType.hackerNewsPath) {

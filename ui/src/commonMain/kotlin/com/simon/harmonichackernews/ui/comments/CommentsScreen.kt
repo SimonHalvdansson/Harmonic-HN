@@ -70,8 +70,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -237,6 +235,7 @@ fun CommentsScreen(
     }
 
     val colors = MaterialTheme.colorScheme
+    val newAccounts = LocalHarmonicUiDependencies.current.newAccounts
     val commentsHazeState = currentCommentsHazeState()
     val statusBarArtwork = LocalPostHeaderArtwork.current
     val pullToRefreshState = rememberPullToRefreshState()
@@ -299,17 +298,25 @@ fun CommentsScreen(
     LaunchedEffect(collapseAnchorIndex) {
         if (collapseAnchorIndex != null) {
             peekHeader.dismissForNavigation(toHeader = false)
-            // The story header occupies the first lazy-list item.
-            listState.requestScrollToItem(collapseAnchorIndex + 1, -navigationTopOffsetPx)
+            // An animated collapse moves there with its body instead.
+            if (animatedRows.collapsingBody == null) {
+                // The story header occupies the first lazy-list item.
+                listState.requestScrollToItem(collapseAnchorIndex + 1, -navigationTopOffsetPx)
+            }
         }
     }
 
-    LaunchedEffect(listState, visibleComments, animatedRows.exitingIds, peekHeader, topInsetPx) {
+    LaunchedEffect(
+        listState, visibleComments, animatedRows.exitingIds, collapseAnchorIndex, peekHeader, topInsetPx,
+    ) {
         snapshotFlow {
             listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
         }.distinctUntilChanged().collect {
             // Header animation frames must not rewrite the saved reading position.
-            if (animatedRows.exitingIds.isEmpty()) controller.updateScrollPosition(listState, visibleComments)
+            val anchoring = collapseAnchorIndex != null && animatedRows.collapsingBody != null
+            if (animatedRows.exitingIds.isEmpty() && !anchoring) {
+                controller.updateScrollPosition(listState, visibleComments)
+            }
         }
     }
 
@@ -444,7 +451,7 @@ fun CommentsScreen(
                 .statusBarScrollToTop(
                     enabled = (controller.isSheetExpanded() || controller.sideBySideActive) &&
                         !controller.isCommentActionOverlayShowing() &&
-                        !controller.isLinkPreviewOverlayShowing() && !controller.searchDialogVisible,
+                        !controller.isLinkPreviewOverlayShowing() && !controller.commentResultsVisible,
                 ) {
                     peekHeader.dismissForNavigation(toHeader = true)
                     listState.animateScrollToItem(0)
@@ -529,6 +536,14 @@ fun CommentsScreen(
                     controller.suppressedReferenceUrlForComment(item.comment.id)
                 val key = item.comment.translationKey(translationTarget?.takeUnless { mode == CommentTranslationMode.Details })
                 val translation = controller.translations[key]
+                val author = newAccounts.authorForBadge(item.comment, controller.accountUser, settings.showNewAccountBadges)
+                val newAccountAuthor = if (author != null) {
+                    var isNew by remember(author, resumedAt) { mutableStateOf(newAccounts.cached(author) == true) }
+                    LaunchedEffect(author, resumedAt) {
+                        if (!isNew) isNew = newAccounts.resolve(author) == true
+                    }
+                    isNew
+                } else false
                 CommentRow(
                     comment = item.comment,
                     translatedHtml = translation?.visibleHtml,
@@ -538,7 +553,10 @@ fun CommentsScreen(
                     headerAction = if (key != null) {
                         { TranslationButton(key, controller.translations) }
                     } else null,
-                    style = if (index == collapseAnchorIndex) itemStyle.copy(animateChanges = false) else itemStyle,
+                    style = itemStyle,
+                    bodyFraction = animatedRows.collapsingBody
+                        ?.takeIf { it.id == item.comment.id }
+                        ?.let { body -> { body.progress.value } },
                     typography = rowTypography,
                     age = remember(item.comment.time, resumedAt) {
                         ItemTimeFormatter.formatNow(item.comment.time)
@@ -546,6 +564,7 @@ fun CommentsScreen(
                     storyAuthor = controller.story.by,
                     accountUser = controller.accountUser,
                     userTag = tag,
+                    newAccount = newAccountAuthor,
                     userTagColor = userTags.colorFor(item.comment.by),
                     subtreeReplyCount = item.subtreeReplyCount,
                     collapseParent = settings.collapseParent,
@@ -568,16 +587,10 @@ fun CommentsScreen(
                         .padding(start = contentInsetStart, end = contentInsetEnd)
                         .then(if (exiting) Modifier
                             .clearAndSetSemantics { }
-                            .clipToBounds()
-                            .layout { measurable, constraints ->
-                                val placeable = measurable.measure(constraints)
-                                val clippedTop = animatedRows.exitGeometry.getValue(item.comment.id)
-                                    .clippedTop(animatedRows.exitProgress()).coerceAtMost(placeable.height)
-                                layout(placeable.width, placeable.height - clippedTop) {
-                                    placeable.placeRelative(0, -clippedTop)
-                                }
-                            }
-                            .graphicsLayer { alpha = animatedRows.exitProgress() }
+                            .exitingCommentRow(
+                                animatedRows.exitGeometry.getValue(item.comment.id),
+                                animatedRows.exitProgress,
+                            )
                         else Modifier)
                         // A subtree entering/leaving the list needs sibling placement motion.
                         // Otherwise follow animated header/body bounds directly without a second
@@ -760,7 +773,7 @@ fun CommentsScreen(
         }
     }
 
-    if (controller.searchDialogVisible) searchDialog()
+    if (controller.commentResultsVisible) searchDialog()
     actionOverlay()
 }
 

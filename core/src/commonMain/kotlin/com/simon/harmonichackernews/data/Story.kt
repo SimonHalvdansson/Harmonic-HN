@@ -13,7 +13,6 @@ class Story : LinkPreviewState {
     internal var originalCreatedAtEpochSeconds: Int? = null
     var cachedAtMillis: Long? = null
     var title: String? = null
-    var isDead: Boolean = false
     var pdfTitle: String? = null
     var videoTitle: String? = null
     var url: String? = null
@@ -52,6 +51,7 @@ class Story : LinkPreviewState {
 
     var faviconTintMode: String? = null
     var kids: IntArray? = null
+    var isPoll: Boolean = false
     var pollOptionIds: IntArray? = null
     var pollOptions: ArrayList<PollOption>? = null
     var loaded: Boolean = false
@@ -72,6 +72,8 @@ class Story : LinkPreviewState {
 
     var isLink: Boolean = false
     var isJob: Boolean = false
+    /** Whether Hacker News marked this item as dead. */
+    var isDead: Boolean = false
     var loadingFailed: Boolean = false
     var isComment: Boolean = false
     var isFrontpageLink: Boolean = false

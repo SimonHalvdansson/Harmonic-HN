@@ -29,6 +29,7 @@ enum class StoryBooleanPreference(internal val storageKey: String) {
     PAGINATION(UserPreferenceKeys.PAGINATION_MODE),
     SWIPE_TO_HIDE(UserPreferenceKeys.SWIPE_TO_HIDE),
     HIDE_JOBS(UserPreferenceKeys.HIDE_JOBS),
+    HIDE_DEAD_POSTS(UserPreferenceKeys.HIDE_DEAD_POSTS),
 }
 
 enum class StoryStringPreference { DISPLAY_STYLE, CATEGORY_TAG_LOCATION, OPEN_POST_ACTION, SCROLL_PAST_ACTION }
@@ -45,6 +46,7 @@ enum class CommentBooleanPreference(internal val storageKey: String) {
     HIGHLIGHT_METADATA(UserPreferenceKeys.HIGHLIGHT_COMMENT_META),
     SHOW_DIVIDERS(UserPreferenceKeys.COMMENT_DIVIDERS),
     MARK_NEW_COMMENTS(UserPreferenceKeys.MARK_NEW_COMMENTS),
+    SHOW_NEW_ACCOUNT_BADGES(UserPreferenceKeys.SHOW_NEW_ACCOUNT_BADGES),
     TOP_LEVEL_DEPTH_INDICATOR(UserPreferenceKeys.TOP_LEVEL_THREAD_INDICATORS),
     SHOW_SCROLLBAR(UserPreferenceKeys.COMMENTS_SCROLLBAR),
     ANIMATE_CHANGES(UserPreferenceKeys.COMMENTS_ANIMATION),
@@ -64,6 +66,7 @@ enum class CommentBooleanPreference(internal val storageKey: String) {
     COLLAPSE_TOP_LEVEL(UserPreferenceKeys.COLLAPSE_TOP_LEVEL),
     HIDE_DELAYED_COMMENTS(UserPreferenceKeys.HIDE_DELAYED_COMMENTS),
     HIDE_DEAD_COMMENTS(UserPreferenceKeys.HIDE_DEAD_COMMENTS),
+    FLAG_AND_VOUCH(UserPreferenceKeys.FLAG_AND_VOUCH),
     HIDE_FLAGGED_COMMENTS(UserPreferenceKeys.HIDE_FLAGGED_COMMENTS),
     SWAP_LONG_PRESS_TAP(UserPreferenceKeys.COMMENTS_SWAP_LONG),
     SWIPE_BACK(UserPreferenceKeys.COMMENTS_DISABLE_SWIPE_BACK),

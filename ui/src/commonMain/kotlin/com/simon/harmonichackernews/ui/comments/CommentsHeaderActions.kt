@@ -314,7 +314,7 @@ fun CommentsHeaderActions(
                 sortExpanded = sortExpanded,
                 archiveExpanded = archiveExpanded,
                 controller = controller,
-                hasAccount = hasAccount,
+                canModerate = settings.canModerate && story.loaded,
                 overflowActions = overflow.filterNot {
                     it.action == CommentsHeaderButton.SUMMARIZE && !articleSummaryAvailable
                 },
@@ -479,9 +479,9 @@ private fun MoreMenu(
     controller: CommentsScreenController,
     overflowActions: List<HeaderAction>,
     showDiscussionSummary: Boolean,
-    hasAccount: Boolean = false,
     storyDomain: String?,
     onShowDomainSubmissions: (String) -> Unit,
+    canModerate: Boolean,
     onAction: (CommentsHeaderButton) -> Unit,
     onDismiss: () -> Unit,
     onSubmenuBack: () -> Unit,
@@ -550,6 +550,22 @@ private fun MoreMenu(
                                 },
                             )
                         }
+                        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                        // Latest replies come from HN's flat reverse-chronological listing, so this
+                        // opens a review surface instead of reordering the loaded thread tree.
+                        DropdownMenuItem(
+                            text = { CommentsMenuText("Latest replies") },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(Res.drawable.ic_chevron_right), null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            onClick = {
+                                onDismiss()
+                                controller.showLatestReplies()
+                            },
+                        )
                     }
 
                     MoreMenuPage.Archive -> {
@@ -581,21 +597,6 @@ private fun MoreMenu(
                                 },
                             )
                         }
-                        if (hasAccount) {
-                            ItemModerationPolicy.availableActions(
-                                hasAccount = hasAccount,
-                                isDead = story.isDead,
-                            ).forEach { moderationAction ->
-                                DropdownMenuItem(
-                                    text = { CommentsMenuText(moderationAction.label) },
-                                    leadingIcon = { Icon(painterResource(moderationAction.drawable), null) },
-                                    onClick = {
-                                        onDismiss()
-                                        controller.listener.onMoreAction(moderationAction.moreAction)
-                                    },
-                                )
-                            }
-                        }
                         overflowActions.forEach { item ->
                             DropdownMenuItem(
                                 text = { CommentsMenuText(
@@ -622,6 +623,19 @@ private fun MoreMenu(
                                 onClick = {
                                     onDismiss()
                                     onShowDomainSubmissions(storyDomain)
+                                },
+                            )
+                        }
+                        ItemModerationPolicy.availableActions(
+                            hasAccount = canModerate,
+                            isDead = story.isDead,
+                        ).forEach { moderationAction ->
+                            DropdownMenuItem(
+                                text = { CommentsMenuText(moderationAction.label) },
+                                leadingIcon = { Icon(painterResource(moderationAction.drawable), null) },
+                                onClick = {
+                                    onDismiss()
+                                    controller.listener.onMoreAction(moderationAction.moreAction)
                                 },
                             )
                         }

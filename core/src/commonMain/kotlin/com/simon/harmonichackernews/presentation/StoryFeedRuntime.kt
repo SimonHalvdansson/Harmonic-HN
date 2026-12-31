@@ -57,6 +57,7 @@ class StoryFeedRuntime(
                         commentIds = page.commentIds.toSet(),
                         cachedStories = cachedStories + page.hydrateHeaders(current),
                     )
+                    page.applyCommentStories(stories)
                     store.replace(
                         stories,
                         canLoadMore = !result.page.nextPageUrl.isNullOrEmpty(),
@@ -113,6 +114,7 @@ class StoryFeedRuntime(
             shouldHideHydratedStory = shouldHideHydratedStory,
             cachedStories = cachedStories + page.hydrateHeaders(emptyMap()),
         )
+        page.applyCommentStories(newStories)
         store.mutateStories { addAll(newStories) }
         val canLoadMore = !page.nextPageUrl.isNullOrEmpty()
         store.setCanLoadMore(canLoadMore)
@@ -132,6 +134,17 @@ class StoryFeedRuntime(
         nextPageLoading = false
         store.finishLoadMore(canLoadMore = true)
         return true
+    }
+
+    private fun HackerNewsListPage.applyCommentStories(rows: List<Story>) {
+        if (commentStories.isEmpty()) return
+        for (row in rows) {
+            val link = commentStories[row.id] ?: continue
+            if (!row.isComment || row.rootStoryLoaded || (row.rootStoryId > 0 && row.rootStoryId != link.id)) continue
+            // The list can display the title now. Opening the story still loads full metadata by ID.
+            row.rootStoryId = link.id
+            row.rootStoryTitle = link.title
+        }
     }
 
     private fun HackerNewsListPage.hydrateHeaders(existing: Map<Int, Story>): Map<Int, Story> =

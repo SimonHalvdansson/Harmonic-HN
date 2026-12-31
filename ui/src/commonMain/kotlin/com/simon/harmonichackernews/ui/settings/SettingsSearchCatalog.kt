@@ -182,7 +182,8 @@ internal fun settingsSearchCatalog(
         "Text size" to "font bigger smaller accessibility zoom",
         "Link formatting" to "reference links collect references urls expand collapse original compact detailed",
         "Highlight author and time" to "highlight metadata author username date time timestamp bold",
-        "Mark new comments" to "unread new replies highlight dot")
+        "Mark new comments" to "unread new replies highlight dot",
+        "New account badges" to "new users author username age 14 days two weeks")
     group(SettingsSection.Comments, "Interactions",
         "Hide text of collapsed comments" to "collapse parent minimize minimize hide",
         "Auto-collapse top level comments" to "automatically collapse root threads",
@@ -293,6 +294,7 @@ internal fun settingsSearchCatalog(
     if (!hasAccount) group(SettingsSection.Account, "", "Log in" to "account sign in hacker news")
     if (availability.accountPreview) group(SettingsSection.Account, "", "Use real account" to "debug preview account clear")
     else if (availability.loggedIn) group(SettingsSection.Account, "", "Log out" to "account sign out hacker news")
+    group(SettingsSection.Account, "Moderation", "Flag and vouch" to "flagging vouching posts comments dead")
     if (hasAccount) group(SettingsSection.Account, "Recent activity",
         "Check now" to "refresh replies sync notifications",
         "Recent activity" to "inbox unread history replies")

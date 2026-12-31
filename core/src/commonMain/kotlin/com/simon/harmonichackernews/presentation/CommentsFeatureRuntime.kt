@@ -137,6 +137,7 @@ class CommentsFeatureRuntime(
     private var headerLoadJob: Job? = null
     private var initialLoadJob: Job? = null
     private var headerGeneration = 0
+    private var openedWithoutStoryHeader = false
 
     private var useAlgolia = true
     private var filteredUsers: Set<String> = emptySet()
@@ -231,6 +232,7 @@ class CommentsFeatureRuntime(
     ) {
         cancelPendingHeader()
         initialThreadCached = !sessionState.commentsLoaded && isThreadCached(initialStory.id)
+        openedWithoutStoryHeader = !initialStory.loaded
         if (!restoring) {
             automaticSummaryDeferred = false
             discussionRuntime?.reset()
@@ -446,6 +448,9 @@ class CommentsFeatureRuntime(
                 loadPreparedThread = loadPreparedResponse,
                 openingRequest = initialRequest,
                 userInitiated = refreshing,
+                // Cached Algolia headers can restore a title and ranking but have no dead bit.
+                resolveModerationStatus = settingsState.value?.displaySettings?.canModerate == true &&
+                    (openedWithoutStoryHeader || refreshing || story.kids == null),
                 cachedCommentsPreviouslyViewed = hasViewedComments(story.id),
             ),
         )
@@ -509,9 +514,12 @@ class CommentsFeatureRuntime(
             if (!target.loaded) {
                 header.applyTo(target)
                 restoreRichPreview(target)
-            } else if (target.kids?.isNotEmpty() != true && header.topLevelCommentIds.isNotEmpty()) {
-                // Loaded feed/search metadata is newer. Only fill its missing comment ordering.
-                target.kids = header.topLevelCommentIds.toIntArray()
+            } else {
+                // Keep newer feed/search metadata and fill only missing IDs.
+                header.applyPollMetadata(target)
+                if (target.kids?.isNotEmpty() != true && header.topLevelCommentIds.isNotEmpty()) {
+                    target.kids = header.topLevelCommentIds.toIntArray()
+                }
             }
             thread.setStory(target)
             reconcileSettings()
@@ -742,7 +750,12 @@ class CommentsFeatureRuntime(
     }
 
     private fun execute(decision: FeatureDecision<CommentsAction, CommentsPlatformEffect>) {
-        decision.actions.forEach(presenter::dispatch)
+        decision.actions.forEach { action ->
+            // Recheck at dispatch in case a preference changed while a confirmation was open.
+            if (action !is CommentsAction.ModerateItem || settingsState.value?.displaySettings?.canModerate == true) {
+                presenter.dispatch(action)
+            }
+        }
         if (decision.refreshState || decision.refreshNavigation) {
             changed(decision.refreshNavigation)
         }

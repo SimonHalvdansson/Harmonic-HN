@@ -58,6 +58,7 @@ data class CommentDisplaySettings(
     val userAvatarsEnabled: Boolean = false,
     val userAvatarOptions: UserAvatarOptions = UserAvatarOptions(),
     val markNewComments: Boolean = true,
+    val showNewAccountBadges: Boolean = true,
     val headerLayout: CommentsHeaderLayout = CommentsHeaderLayout.STANDARD,
     val headerEdge: CommentsHeaderEdge = CommentsHeaderEdge.FADE,
     val headerMetaInfo: CommentsHeaderMetaInfo = CommentsHeaderMetaInfo.ON_IMAGE,
@@ -71,6 +72,7 @@ data class CommentDisplaySettings(
     val headerButtons: CommentsHeaderButtons = CommentsHeaderButtons(),
     val canAsk: Boolean = canProvideSummary,
     val peekStoryHeader: Boolean = true,
+    val canModerate: Boolean = false,
     val spacing: Int = com.simon.harmonichackernews.settings.RowSpacingPreferences.DEFAULT,
 ) {
     val effectiveHeaderEdge: CommentsHeaderEdge?
@@ -144,10 +146,12 @@ data class CommentDisplaySettings(
             displayStyle = preferences.displayStyle,
             showDividers = preferences.showDividers,
             markNewComments = preferences.markNewComments,
+            showNewAccountBadges = preferences.showNewAccountBadges,
             highlightCommentMeta = preferences.highlightMetadata,
             collectReferenceLinks = preferences.collectReferenceLinks,
             expandedReferenceLinks = preferences.expandedReferenceLinks,
             hasAccountDetails = hasAccountDetails,
+            canModerate = hasAccountDetails && preferences.flagAndVouchEnabled,
             canProvideSummary = canProvideSummary,
             canAsk = canAsk,
             showAdditionalSummaryInfo = showAdditionalSummaryInfo,

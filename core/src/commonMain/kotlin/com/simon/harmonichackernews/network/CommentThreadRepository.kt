@@ -93,6 +93,7 @@ class CommentThreadRepository(
         algoliaRequest: AlgoliaCommentRequest? = null,
         reuseDisplay: AlgoliaCommentsDisplayReuse? = null,
         refreshTopLevelOrder: Boolean = false,
+        resolveModerationStatus: Boolean = false,
         onOfficialProgress: (suspend (CommentThreadLoadResult.Official) -> Unit)? = null,
     ): CommentThreadLoadResult {
         require(storyId > 0) { "A positive Hacker News item ID is required" }
@@ -111,17 +112,19 @@ class CommentThreadRepository(
                         algoliaRepository.getItemJson(storyId)
                     }
                 }
-                val orderedIds = if (refreshTopLevelOrder || topLevelCommentIds.isEmpty()) {
-                    fetchTopLevelCommentIds(storyId).ifEmpty { topLevelCommentIds }
-                } else {
-                    topLevelCommentIds
-                }
+                // Algolia omits the dead bit. When moderation is enabled, get it with
+                // the ranking in one official item request instead of fetching only kids.
+                val ranking = if (resolveModerationStatus || refreshTopLevelOrder || topLevelCommentIds.isEmpty()) {
+                    fetchRanking(storyId, resolveModerationStatus)
+                } else null
+                val orderedIds = ranking?.ids?.ifEmpty { topLevelCommentIds } ?: topLevelCommentIds
                 val responseText = response.await()
                 CommentThreadLoadResult.Algolia(
                     responseText,
                     algoliaCommentsParser.parseForDisplay(
                         responseText, orderedIds, filteredUsers, cachedThread, reuseDisplay,
                     ),
+                    isDead = ranking?.isDead,
                 )
             }
         } catch (error: CancellationException) {
@@ -140,14 +143,18 @@ class CommentThreadRepository(
         }
     }
 
-    private suspend fun fetchTopLevelCommentIds(storyId: Int): List<Int> {
-        return try {
-            hackerNewsRepository.getStory(storyId)?.kids?.toList().orEmpty()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            emptyList()
+    private data class Ranking(val ids: List<Int>, val isDead: Boolean? = null)
+
+    private suspend fun fetchRanking(storyId: Int, includeStatus: Boolean): Ranking? = try {
+        if (includeStatus) {
+            hackerNewsRepository.getStory(storyId)?.let { Ranking(it.kids?.toList().orEmpty(), it.isDead) }
+        } else {
+            Ranking(hackerNewsRepository.getTopLevelCommentIds(storyId))
         }
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
     }
 
     suspend fun parseAlgolia(
@@ -359,6 +366,7 @@ sealed interface CommentThreadLoadResult {
     data class Algolia(
         val response: String,
         val parsed: AlgoliaCommentsResponse,
+        val isDead: Boolean? = null,
     ) : CommentThreadLoadResult
 
     data class Official(

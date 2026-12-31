@@ -27,7 +27,7 @@ object JSONParser {
 
     internal val ALGOLIA_SUMMARY_FIELDS = listOf(
         "id", "type", "title", "author", "points", "created_at_i", "url", "text",
-        "story_id", "parent_id", "story_title", "story_url",
+        "story_id", "parent_id", "story_title", "story_url", "options",
         KEY_PREVIEW_IMAGE_URL, KEY_PREVIEW_IMAGE_URL_LOADED,
         KEY_PREVIEW_IMAGE_TINT_COLOR_LOADED, KEY_PREVIEW_IMAGE_TINT_COLOR,
         KEY_PREVIEW_IMAGE_TINT_SOURCE_URL, KEY_PREVIEW_IMAGE_TINT_BASE_COLOR,
@@ -84,6 +84,9 @@ object JSONParser {
         summary.put("points", item.optInt("points", 0))
         summary.put("created_at_i", item.optInt("created_at_i", 0))
         summary.put("descendants", descendants)
+        item.pollOptionIds()?.let { ids ->
+            summary.put("options", JSONArray().apply { ids.forEach { put(it) } })
+        }
         if (topLevelCommentIds.isNotEmpty()) {
             summary.put("kids", JSONArray().apply { topLevelCommentIds.forEach { put(it) } })
         }
@@ -326,6 +329,17 @@ class CachedStoryHeader internal constructor(
         List(ids.length()) { ids.getInt(it) }
     }.orEmpty()
 
-    fun applyTo(story: Story): Boolean =
-        JSONParser.applyCachedStoryHeader(story, item, preparedText, descendants)
+    private val pollOptionIds = item.pollOptionIds()
+
+    internal fun applyPollMetadata(story: Story) {
+        if (story.isComment) return
+        if (item.optString("type") == "poll") story.isPoll = true
+        if (story.pollOptionIds == null) story.pollOptionIds = pollOptionIds?.toIntArray()
+    }
+
+    fun applyTo(story: Story): Boolean {
+        val applied = JSONParser.applyCachedStoryHeader(story, item, preparedText, descendants)
+        applyPollMetadata(story)
+        return applied
+    }
 }

@@ -98,6 +98,7 @@ class CommentsPresentationPolicyTest {
     fun officialStoryHeaderMergeCopiesEveryFieldUsedByComments() {
         val target = story("Old")
         val source = story("New").also {
+            it.isDead = true
             it.by = "author"
             it.score = 42
             it.createdAtEpochSeconds = 123
@@ -120,6 +121,11 @@ class CommentsPresentationPolicyTest {
         assertContentEquals(intArrayOf(9), target.pollOptionIds)
         assertEquals(2, target.descendants)
         assertTrue(target.loaded)
+        assertTrue(target.isDead)
+
+        source.isDead = false
+        CommentsPresentationPolicy.mergeOfficialStoryHeader(target, source)
+        assertFalse(target.isDead)
     }
 
     private fun story(title: String) = Story(title, 10, true, false)

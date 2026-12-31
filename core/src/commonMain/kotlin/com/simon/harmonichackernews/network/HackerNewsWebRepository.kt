@@ -20,7 +20,10 @@ data class HackerNewsListPage(
     val commentIds: List<Int>,
     val nextPageUrl: String?,
     val storyHeaders: Map<Int, StoryListingHeader> = emptyMap(),
+    val commentStories: Map<Int, CommentStoryLink> = emptyMap(),
 )
+
+data class CommentStoryLink(val id: Int, val title: String)
 
 data class StoryListingHeader(
     val title: String,
@@ -46,6 +49,26 @@ data class HackerNewsUserItems(
     val commentIds: List<Int>,
 )
 
+/**
+ * One row of HN's reverse-chronological `latest?id=` comment listing. Rows are intentionally
+ * flat: the endpoint does not preserve the thread's nesting, only each comment's parent link.
+ */
+data class LatestCommentReply(
+    val id: Int,
+    val author: String?,
+    val parentId: Int,
+    val createdAtEpochSeconds: Int,
+    val html: String,
+    val storyId: Int,
+    val storyTitle: String?,
+)
+
+/** A flat page of latest replies plus the next page number, if HN offered a More link. */
+data class LatestCommentsPage(
+    val replies: List<LatestCommentReply>,
+    val nextPage: Int?,
+)
+
 class HackerNewsUserItemsCaptchaException(val challenge: HackerNewsCaptchaChallenge) :
     Exception("HN requires a CAPTCHA before returning the complete saved list")
 
@@ -57,8 +80,17 @@ interface HackerNewsWebRepository {
     ): HackerNewsListPage
 
     suspend fun getStoryListPage(url: String, commentsPage: Boolean): HackerNewsListPage
+
+    suspend fun getOverPointsList(points: Int): HackerNewsListPage = getStoryListPage(
+        URLBuilder(HackerNewsLinks.BASE_URL).apply {
+            appendPathSegments("over")
+            parameters.append("points", points.toString())
+        }.buildString(),
+        commentsPage = false,
+    )
     suspend fun getListDirectory(): List<Story>
     suspend fun getUserItems(path: String, username: String): HackerNewsUserItems
+    suspend fun getLatestComments(storyId: Int, page: Int = 1): LatestCommentsPage
 }
 
 class KtorHackerNewsWebRepository(
@@ -93,6 +125,20 @@ class KtorHackerNewsWebRepository(
             client().getTextOrThrow(HackerNewsLinks.absolutePath("lists")),
         )
     }
+
+    override suspend fun getLatestComments(storyId: Int, page: Int): LatestCommentsPage =
+        withContext(requestDispatcher) {
+            require(storyId > 0) { "A positive Hacker News item ID is required" }
+            val url = URLBuilder(HackerNewsLinks.BASE_URL).apply {
+                appendPathSegments("latest")
+                parameters.append("id", storyId.toString())
+                if (page > 1) parameters.append("p", page.toString())
+            }.buildString()
+            HackerNewsWebParser.parseLatestCommentsPage(
+                client().getTextOrThrow(url),
+                expectedStoryId = storyId,
+            )
+        }
 
     override suspend fun getUserItems(path: String, username: String): HackerNewsUserItems = withContext(requestDispatcher) {
         require(path.isNotBlank()) { "A Hacker News user-list path is required" }
@@ -156,6 +202,7 @@ object HackerNewsWebParser {
     private object ListingSelectors {
         val rows = Selector.evaluatorOf("tr.athing[id]")
         val commentAgeLinks = Selector.evaluatorOf("span.comhead span.age a[href]")
+        val commentStory = Selector.evaluatorOf("span.onstory a[href][title]")
         val moreLink = Selector.evaluatorOf("a.morelink[href]")
         val titleLink = Selector.evaluatorOf(".titleline > a[href]")
         val subtext = Selector.evaluatorOf("td.subtext")
@@ -188,6 +235,7 @@ object HackerNewsWebParser {
         val itemIds = linkedSetOf<Int>()
         val commentIds = linkedSetOf<Int>()
         val headers = mutableMapOf<Int, StoryListingHeader>()
+        val commentStories = mutableMapOf<Int, CommentStoryLink>()
         for (item in document.select(ListingSelectors.rows)) {
             val id = item.attr("id").toIntOrNull()?.takeIf { it > 0 } ?: continue
             itemIds += id
@@ -196,9 +244,15 @@ object HackerNewsWebParser {
         }
         if (commentsPage) {
             for (ageLink in document.select(ListingSelectors.commentAgeLinks)) {
-                hackerNewsItemId(ageLink)?.let {
-                    itemIds += it
-                    commentIds += it
+                val id = hackerNewsItemId(ageLink) ?: continue
+                itemIds += id
+                commentIds += id
+                if (includeHeaders) {
+                    // Only the "on" link identifies the root of a nested reply. Its visible text can be truncated.
+                    val link = ageLink.closest("span.comhead")?.selectFirst(ListingSelectors.commentStory) ?: continue
+                    val storyId = hackerNewsItemId(link) ?: continue
+                    val title = link.attr("title").trim()
+                    if (storyId != id && title.isNotEmpty()) commentStories[id] = CommentStoryLink(storyId, title)
                 }
             }
         }
@@ -209,10 +263,66 @@ object HackerNewsWebParser {
                 ?.absUrl("href")
                 ?.takeIf(String::isNotEmpty),
             storyHeaders = headers,
+            commentStories = commentStories,
         )
     }
 
     private val commentCount = Regex("""(\d+)\s+comments?""")
+
+    /**
+     * Parses HN's `latest?id=` flat comment listing. Rows share the comment page's comhead and
+     * commtext markup, so this reuses the same author, age, text and item-link rules.
+     */
+    fun parseLatestCommentsPage(body: String, expectedStoryId: Int): LatestCommentsPage {
+        val document = Ksoup.parse(body, baseUri = HackerNewsLinks.ROOT_URL)
+        val replies = linkedMapOf<Int, LatestCommentReply>()
+        for (row in document.select(ListingSelectors.rows)) {
+            val id = row.attr("id").toIntOrNull()?.takeIf { it > 0 } ?: continue
+            val head = row.selectFirst("span.comhead") ?: continue
+            val text = row.selectFirst(".commtext")?.html() ?: continue
+            val author = head.select("a[href]").firstNotNullOfOrNull { link ->
+                val href = link.attr("href")
+                if (href.startsWith("user?id=")) {
+                    href.removePrefix("user?id=").trim().takeIf(String::isNotEmpty)
+                } else {
+                    val url = link.absUrl("href").toNetworkUrlOrNull()
+                    url?.takeIf { it.host == HackerNewsLinks.HOST && it.encodedPath == "/user" }
+                        ?.queryParameter("id")?.trim()?.takeIf(String::isNotEmpty)
+                }
+            }
+            val parentLink = head.select("a[href]").firstOrNull { it.text().trim() == "parent" }
+            val contextLink = head.select("a[href]").firstOrNull { it.text().trim() == "context" }
+            val storyLink = head.selectFirst("span.onstory a[href]")
+            val storyId = contextLink?.let(::hackerNewsItemId)
+                ?: storyLink?.let(::hackerNewsItemId)
+                ?: expectedStoryId
+            replies[id] = LatestCommentReply(
+                id = id,
+                author = author,
+                parentId = parentLink?.let(::hackerNewsItemId) ?: 0,
+                createdAtEpochSeconds = epochSeconds(head.selectFirst(ListingSelectors.age)?.attr("title")),
+                html = text,
+                storyId = storyId,
+                storyTitle = storyLink?.text()?.trim()?.takeIf(String::isNotEmpty),
+            )
+        }
+        return LatestCommentsPage(
+            replies = replies.values.toList(),
+            nextPage = document.selectFirst(ListingSelectors.moreLink)
+                ?.absUrl("href")
+                ?.toNetworkUrlOrNull()
+                ?.queryParameter("p")
+                ?.toIntOrNull(),
+        )
+    }
+
+    private fun epochSeconds(title: String?): Int {
+        val value = title?.trim().orEmpty()
+        value.toIntOrNull()?.let { return it.takeIf { it > 0 } ?: 0 }
+        val utc = value.substringBefore(' ').removeSuffix("Z")
+        return Instant.parseOrNull("${utc}Z")?.epochSeconds
+            ?.takeIf { it in 1..Int.MAX_VALUE }?.toInt() ?: 0
+    }
 
     private fun storyHeader(item: Element, id: Int): StoryListingHeader? {
         val subtext = item.nextElementSibling()?.selectFirst(ListingSelectors.subtext) ?: return null

@@ -28,16 +28,14 @@ class AlgoliaFixtureParityTest {
             val payload = Files.readString(Path.of("../app/src/benchmark/assets/comments_benchmark_fixture${fixture.suffix}.json"))
             val prepared = parser.prepare(payload)
             val reversedIds = prepared.comments.filter { it.depth == 0 }.map { it.id }.reversed()
-            for (encoding in PreparedCommentCodec.Encoding.entries) {
-                val cached = assertNotNull(PreparedCommentCodec.decode(PreparedCommentCodec.encode(prepared, encoding)))
-                for (ids in listOf(emptyList(), reversedIds)) {
-                    for (filters in listOf(emptySet(), setOf(prepared.comments.first().author))) {
-                        val expected = parser.parse(payload, ids, filters)
-                        val actual = cached.restore(ids, filters)
-                        assertEquals(expected.comments.map { it.toSnapshot() }, actual.comments.map { it.toSnapshot() })
-                        assertEquals(expected.comments.map { it.presentationSnapshot() }, actual.comments.map { it.presentationSnapshot() })
-                        assertEquals(expected.cacheSummary!!.encode(1), actual.cacheSummary!!.encode(1))
-                    }
+            val cached = assertNotNull(PreparedCommentCodec.decode(PreparedCommentCodec.encode(prepared)))
+            for (ids in listOf(emptyList(), reversedIds)) {
+                for (filters in listOf(emptySet(), setOf(prepared.comments.first().author))) {
+                    val expected = parser.parse(payload, ids, filters)
+                    val actual = cached.restore(ids, filters)
+                    assertEquals(expected.comments.map { it.toSnapshot() }, actual.comments.map { it.toSnapshot() })
+                    assertEquals(expected.comments.map { it.presentationSnapshot() }, actual.comments.map { it.presentationSnapshot() })
+                    assertEquals(expected.cacheSummary!!.encode(1), actual.cacheSummary!!.encode(1))
                 }
             }
         }

@@ -402,7 +402,7 @@ private fun canHandleIosBack(
     navigation.submissionsRequest != null || navigation.settingsRequest != null ||
     commentsController?.isLinkPreviewOverlayShowing() == true ||
     commentsController?.isCommentActionOverlayShowing() == true ||
-    commentsController?.searchDialogVisible == true ||
+    commentsController?.commentResultsVisible == true ||
     commentsController?.isWebsiteVisible() == true ||
     storiesController?.isStoryPreviewShowing() == true ||
     navigation.storyRequest != null || storiesController?.searching == true
@@ -419,7 +419,7 @@ internal fun iosBackVisualTarget(
         navigation.coulombGasVisible ||
         commentsController?.isLinkPreviewOverlayShowing() == true ||
         commentsController?.isCommentActionOverlayShowing() == true ||
-        commentsController?.searchDialogVisible == true ||
+        commentsController?.commentResultsVisible == true ||
         commentsController?.isWebsiteVisible() == true -> IosBackVisualTarget.None
     navigation.currentDestination == MainDestination.WELCOME -> IosBackVisualTarget.Welcome
     navigation.currentDestination == MainDestination.EDITOR -> IosBackVisualTarget.Editor
@@ -458,7 +458,7 @@ internal fun handleIosBack(
             commentsController.requestDismissLinkPreview()
         commentsController?.isCommentActionOverlayShowing() == true ->
             commentsController.requestDismissCommentActions()
-        commentsController?.searchDialogVisible == true -> commentsController.dismissCommentSearch()
+        commentsController?.commentResultsVisible == true -> commentsController.dismissCommentResults()
         commentsController?.isWebsiteVisible() == true -> commentsController.requestExpandSheet()
         navigation.currentDestination == MainDestination.STORY -> scene.navigation.detailRemovedFromBackStack()
         storiesController?.isStoryPreviewShowing() == true ->
@@ -522,7 +522,7 @@ private fun IosAppContent(
         linkPreview = commentsController
             ?.takeIf {
                 navigation.currentDestination == MainDestination.STORY &&
-                    it.isLinkPreviewOverlayShowing() && !it.searchDialogVisible
+                    it.isLinkPreviewOverlayShowing() && !it.commentResultsVisible
             }
             ?.let { controller ->
                 { IosCommentLinkPreview(app, scene, controller) }

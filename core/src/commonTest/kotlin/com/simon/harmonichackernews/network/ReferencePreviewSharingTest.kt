@@ -1,7 +1,12 @@
 package com.simon.harmonichackernews.network
 
 import com.simon.harmonichackernews.data.RepoInfo
+import com.simon.harmonichackernews.navigation.AppLinkNavigator
+import com.simon.harmonichackernews.navigation.MainNavigationStore
+import com.simon.harmonichackernews.navigation.toStory
 import com.simon.harmonichackernews.platform.ConnectivityService
+import com.simon.harmonichackernews.platform.ExternalLinkOpener
+import com.simon.harmonichackernews.platform.ExternalLinkRequest
 import com.simon.harmonichackernews.settings.TestKeyValueStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,6 +51,52 @@ class ReferencePreviewSharingTest {
         assertEquals(github, overlay.state.value.providerPreview)
         assertNull(overlay.state.value.error)
         assertEquals(summary, overlay.state.value.summary)
+    }
+
+    @Test
+    fun preloadedCommentOpensImmediatelyWithoutSeedingItsParentStory() = runTest {
+        val url = "https://news.ycombinator.com/item?id=42"
+        val fragment = "https://news.ycombinator.com/item?id=1#42"
+        val html = "Read <a href='https://example.com/long'>this</a>."
+        var requests = 0
+        val repository = repository {
+            requests++
+            LinkSummaryParser.extractHackerNewsItem(
+                """{"id":42,"type":"comment","by":"alice","text":"$html","parent":11}""", url, null,
+            )!!
+        }
+        val navigation = MainNavigationStore()
+        val links = AppLinkNavigator(
+            navigation,
+            object : ExternalLinkOpener {
+                override fun open(request: ExternalLinkRequest): Boolean = error("Unexpected external link")
+            },
+            cachedComment = { repository.peekCommentSummary(it)?.comment },
+        )
+        links.open(url)
+        assertNull(navigation.state.value.storyRequest!!.destination.seed)
+
+        val summary = repository.loadLinkSummary(url)
+        val overlay = runtime(repository)
+        overlay.load(url, "Fallback", null)
+        assertFalse(overlay.state.value.loading)
+        assertEquals(summary, overlay.state.value.summary)
+        links.open(url)
+        val header = navigation.state.value.storyRequest!!.destination.toStory()
+        assertTrue(header.loaded && header.isComment)
+        assertEquals("Comment by alice", header.title)
+        assertEquals(html, header.text)
+        assertEquals(11, header.parentId)
+        assertEquals(1, requests)
+
+        repository.saveLinkSummary(fragment, summary.copy(finalUrl = fragment))
+        links.open(fragment)
+        val parent = navigation.state.value.storyRequest!!.destination
+        assertEquals(1, parent.storyId)
+        assertEquals(42, parent.scrollToCommentId)
+        assertNull(parent.seed)
+        repository.clear()
+        assertNull(repository.peekCommentSummary(url))
     }
 
     @Test

@@ -197,7 +197,7 @@ internal fun CommentsPane(
                     (maxHeight - sheetPeekHeight).toPx().coerceAtLeast(0f)
                 }
                 var modalScrimAlpha by remember(commentsController) { mutableFloatStateOf(0f) }
-                val modalOverlayVisible = !commentsController.searchDialogVisible &&
+                val modalOverlayVisible = !commentsController.commentResultsVisible &&
                     (
                         commentsController.linkPreviewOverlay != null ||
                             commentsController.isCommentActionOverlayShowing()
@@ -326,7 +326,7 @@ internal fun TwoPaneCommentsSurface(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             SideEffect { onPaneWidthChanged(maxWidth) }
             var scrim by remember(controller) { mutableFloatStateOf(0f) }
-            val modalVisible = !controller.searchDialogVisible &&
+            val modalVisible = !controller.commentResultsVisible &&
                 (controller.linkPreviewOverlay != null || controller.isCommentActionOverlayShowing())
             LaunchedEffect(modalVisible) { if (!modalVisible) scrim = 0f }
             PullToRefreshOverlay(showIndicator = !modalVisible && !controller.askSurfaceVisible) {

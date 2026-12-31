@@ -25,14 +25,12 @@ class AndroidCrc32Test {
                 {"id":7,"parent_id":42,"author":"alice","text":"Hello 世界","created_at_i":123}
             ]}""",
         )
-        for (encoding in PreparedCommentCodec.Encoding.entries) {
-            val portable = PreparedCommentCodec.encode(prepared, encoding)
-            val platform = PreparedCommentCodec.encode(prepared, encoding, AndroidCrc32)
-            assertArrayEquals(portable, platform)
-            assertEquals(prepared, PreparedCommentCodec.decode(portable, AndroidCrc32))
-            assertEquals(prepared, PreparedCommentCodec.decode(platform))
-            platform[platform.lastIndex] = (platform.last().toInt() xor 1).toByte()
-            assertNull(PreparedCommentCodec.decode(platform, AndroidCrc32))
-        }
+        val portable = PreparedCommentCodec.encode(prepared)
+        val platform = PreparedCommentCodec.encode(prepared, AndroidCrc32)
+        assertArrayEquals(portable, platform)
+        assertEquals(prepared, PreparedCommentCodec.decode(portable, AndroidCrc32))
+        assertEquals(prepared, PreparedCommentCodec.decode(platform))
+        platform[platform.lastIndex] = (platform.last().toInt() xor 1).toByte()
+        assertNull(PreparedCommentCodec.decode(platform, AndroidCrc32))
     }
 }

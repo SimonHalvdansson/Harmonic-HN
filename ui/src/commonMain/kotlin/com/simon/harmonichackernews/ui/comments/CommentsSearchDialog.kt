@@ -2,8 +2,6 @@ package com.simon.harmonichackernews.ui.comments
 
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -14,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -35,14 +32,64 @@ import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import com.simon.harmonichackernews.utils.CollectedReferenceLinks
 
 @Composable
-fun CommentsSearchDialog(
-    searchTerm: String,
-    visibleComments: List<PortableCommentItem>,
+internal fun CommentResultsDialog(
+    controller: CommentsScreenController,
+    settings: CommentDisplaySettings,
+    maxDialogHeight: Dp,
+    onOpenLink: (String) -> Unit,
+    linkPreview: @Composable () -> Unit,
+) {
+    val latest = controller.latestRepliesVisible
+    CommentResultsDialog(
+        results = if (latest) {
+            CommentResults.Latest(controller.story.id, controller.story.title)
+        } else {
+            CommentResults.Search(
+                controller.searchQuery, controller.searchResults, controller.searchPreparing,
+                controller::updateSearchQuery,
+            )
+        },
+        settings = settings,
+        storyAuthor = controller.story.by,
+        accountUser = controller.accountUser,
+        maxDialogHeight = maxDialogHeight,
+        onDismiss = {
+            if (controller.linkPreviewOverlay != null) controller.requestDismissLinkPreview()
+            else controller.dismissCommentResults()
+        },
+        onCommentSelected = if (latest) controller::selectLatestReply else controller::selectSearchResult,
+        onOpenLink = onOpenLink,
+        onLinkLongClick = { comment, url, title, bounds ->
+            controller.showReferencePreview(url, title, sourceBounds = bounds, sourceCommentId = comment.id)
+        },
+        onReferenceLongClick = { comment, link, bounds, layer ->
+            controller.showReferencePreview(link, bounds, sourceCommentId = comment.id, sourceContentLayer = layer)
+        },
+        foreground = {
+            SearchLinkPreviewBackHandler(controller)
+            linkPreview()
+        },
+    )
+}
+
+sealed interface CommentResults {
+    data class Search(
+        val query: String,
+        val comments: List<PortableCommentItem>,
+        val preparing: Boolean,
+        val onQueryChanged: (String) -> Unit,
+    ) : CommentResults
+
+    data class Latest(val storyId: Int, val storyTitle: String?) : CommentResults
+}
+
+@Composable
+fun CommentResultsDialog(
+    results: CommentResults,
     settings: CommentDisplaySettings,
     storyAuthor: String?,
     accountUser: String?,
     maxDialogHeight: Dp,
-    onSearchTermChanged: (String) -> Unit,
     onDismiss: () -> Unit,
     onCommentSelected: (PortableCommentItem) -> Unit,
     onOpenLink: (String) -> Unit,
@@ -54,23 +101,32 @@ fun CommentsSearchDialog(
         GraphicsLayer?,
     ) -> Unit,
     foreground: (@Composable BoxScope.() -> Unit)? = null,
-    preparing: Boolean = false,
 ) {
     val dismissal = remember { SettingsDialogDismissState() }
     // The native dialog has its own saveable registry. Keep its draft and scroll in the host's
     // registry so rebuilding the window on rotation does not discard an active search.
-    val fieldState = rememberTextFieldState(initialText = searchTerm)
     val listState = rememberLazyListState()
-    val publishSearch by rememberUpdatedState(onSearchTermChanged)
-    LaunchedEffect(fieldState) {
-        var lastPublished = searchTerm
-        snapshotFlow { fieldState.text.toString() }.collect { draft ->
-            if (!dismissal.isClosing && draft != lastPublished) {
-                lastPublished = draft
-                publishSearch(draft)
+    val search = results as? CommentResults.Search
+    val fieldState = if (search != null) {
+        val field = rememberTextFieldState(initialText = search.query)
+        val publishSearch by rememberUpdatedState(search.onQueryChanged)
+        LaunchedEffect(field) {
+            var lastPublished = search.query
+            snapshotFlow { field.text.toString() }.collect { draft ->
+                if (!dismissal.isClosing && draft != lastPublished) {
+                    lastPublished = draft
+                    publishSearch(draft)
+                }
             }
         }
-    }
+        field
+    } else null
+    val itemStyle = remember(settings) { settings.toCommentRowStyle(CommentRowStyleContext.Search) }
+    val rowTypography = rememberContentTypography(
+        preferredFont = itemStyle.preferredFont,
+        commentTextSize = itemStyle.textSize,
+    )
+    val resumedAt = rememberTimeOnResume()
     SettingsAlertDialog(
         onDismissRequest = { dismissal.request(onDismiss) },
         confirmButton = {},
@@ -84,22 +140,52 @@ fun CommentsSearchDialog(
         text = {
             PlatformDisableDialogWindowAnimations()
             CompleteSettingsDialogDismissal(dismissal)
-            // The shared card owns measured-size changes and snaps to live IME constraints.
-            Box {
-                CommentsSearchContent(
-                    searchTerm = searchTerm,
-                    fieldState = fieldState,
-                    listState = listState,
-                    visibleComments = visibleComments,
-                    settings = settings,
+            val row: @Composable (PortableCommentItem) -> Unit = { comment ->
+                CommentRow(
+                    comment = comment,
+                    style = itemStyle,
+                    typography = rowTypography,
+                    age = remember(comment.time, resumedAt) { ItemTimeFormatter.formatNow(comment.time) },
                     storyAuthor = storyAuthor,
                     accountUser = accountUser,
-                    onCommentSelected = { comment -> dismissal.request { onCommentSelected(comment) } },
-                    onOpenLink = onOpenLink,
-                    onLinkLongClick = onLinkLongClick,
-                    onReferenceLongClick = onReferenceLongClick,
+                    userTag = null,
+                    subtreeReplyCount = 0,
+                    collapseParent = false,
+                    showTopLevelIndicator = false,
+                    flattenHierarchy = true,
+                    forceExpanded = true,
+                    searchTerm = search?.query.orEmpty(),
+                    animateSearchMatches = search != null,
+                    enableLongClick = false,
+                    clickActionLabel = "Show comment in thread",
+                    onToggleExpanded = { _ -> dismissal.request { onCommentSelected(comment) } },
+                    onShowActions = {},
+                    onLinkLongClick = { url, title, bounds ->
+                        onLinkLongClick(comment, url, title, bounds)
+                    },
+                    onReferenceLongClick = { link, bounds, sourceContentLayer ->
+                        onReferenceLongClick(comment, link, bounds, sourceContentLayer)
+                    },
+                    onLinkClick = onOpenLink,
+                )
+            }
+            when (results) {
+                is CommentResults.Search -> CommentSearchScreen(
+                    fieldState = requireNotNull(fieldState),
+                    listState = listState,
+                    visibleComments = results.comments,
+                    mutedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = AppUiFontFamily,
                     requestFocus = !dismissal.isClosing,
-                    preparing = preparing,
+                    preparing = results.preparing,
+                    collectLinks = settings.collectReferenceLinks,
+                    commentContent = row,
+                )
+                is CommentResults.Latest -> LatestRepliesContent(
+                    story = results,
+                    listState = listState,
+                    onDismiss = { dismissal.request(onDismiss) },
+                    commentContent = row,
                 )
             }
         },
@@ -108,74 +194,4 @@ fun CommentsSearchDialog(
         showButtons = false,
         foreground = foreground,
     )
-}
-
-@Composable
-fun CommentsSearchContent(
-    searchTerm: String,
-    fieldState: TextFieldState,
-    listState: LazyListState,
-    visibleComments: List<PortableCommentItem>,
-    settings: CommentDisplaySettings,
-    storyAuthor: String?,
-    accountUser: String?,
-    onCommentSelected: (PortableCommentItem) -> Unit,
-    onOpenLink: (String) -> Unit,
-    onLinkLongClick: (PortableCommentItem, String, String, Rect) -> Unit,
-    onReferenceLongClick: (
-        PortableCommentItem,
-        CollectedReferenceLinks.ReferenceLink,
-        Rect,
-        GraphicsLayer?,
-    ) -> Unit,
-    requestFocus: Boolean,
-    preparing: Boolean = false,
-) {
-    val itemStyle = remember(settings) {
-        settings.toCommentRowStyle(CommentRowStyleContext.Search)
-    }
-    val rowTypography = rememberContentTypography(
-        preferredFont = itemStyle.preferredFont,
-        commentTextSize = itemStyle.textSize,
-    )
-    val resumedAt = rememberTimeOnResume()
-
-    CommentSearchScreen(
-        fieldState = fieldState,
-        listState = listState,
-        visibleComments = visibleComments,
-        mutedColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontFamily = AppUiFontFamily,
-        requestFocus = requestFocus,
-        preparing = preparing,
-        collectLinks = settings.collectReferenceLinks,
-    ) { comment ->
-        CommentRow(
-            comment = comment,
-            style = itemStyle,
-            typography = rowTypography,
-            age = remember(comment.time, resumedAt) { ItemTimeFormatter.formatNow(comment.time) },
-            storyAuthor = storyAuthor,
-            accountUser = accountUser,
-            userTag = null,
-            subtreeReplyCount = 0,
-            collapseParent = false,
-            showTopLevelIndicator = false,
-            flattenHierarchy = true,
-            forceExpanded = true,
-            searchTerm = searchTerm,
-            animateSearchMatches = true,
-            enableLongClick = false,
-            clickActionLabel = "Show comment in thread",
-            onToggleExpanded = { _ -> onCommentSelected(comment) },
-            onShowActions = {},
-            onLinkLongClick = { url, title, bounds ->
-                onLinkLongClick(comment, url, title, bounds)
-            },
-            onReferenceLongClick = { link, bounds, sourceContentLayer ->
-                onReferenceLongClick(comment, link, bounds, sourceContentLayer)
-            },
-            onLinkClick = onOpenLink,
-        )
-    }
 }

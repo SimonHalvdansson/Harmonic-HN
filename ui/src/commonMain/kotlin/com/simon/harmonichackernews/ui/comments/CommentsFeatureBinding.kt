@@ -5,6 +5,7 @@ import com.simon.harmonichackernews.app.HarmonicAppComposition
 import com.simon.harmonichackernews.app.HarmonicSceneComposition
 import com.simon.harmonichackernews.app.createCommentsFeatureStore
 import com.simon.harmonichackernews.navigation.MainStoryRequest
+import com.simon.harmonichackernews.navigation.StoryDestination
 import com.simon.harmonichackernews.navigation.MainDestination
 import com.simon.harmonichackernews.navigation.toStory
 import com.simon.harmonichackernews.presentation.CommentTargetResolution
@@ -185,6 +186,10 @@ class CommentsFeatureBinding private constructor(
                 override fun onLinkPreviewOverlayVisibilityChanged() = Unit
                 override fun scrollToSearchResult(commentId: Int) {
                     controller.scrollToSearchResult(commentId)
+                }
+
+                override fun openComment(commentId: Int) {
+                    scene.navigation.openStory(StoryDestination(commentId))
                 }
 
                 override fun collapseSheetForWebsite() {

@@ -340,6 +340,7 @@ fun StoryPreviewCard(
                                 StoryTitleText(
                                     text = currentTitle,
                                     badge = storyTitle.badge,
+                                    isDead = story.isDead && !story.isComment,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontFamily = typography.family,
                                     fontWeight = FontWeight.Bold,

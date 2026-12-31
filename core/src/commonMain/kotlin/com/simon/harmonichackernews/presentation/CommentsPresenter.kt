@@ -129,6 +129,7 @@ sealed interface CommentsAction {
         val userInitiated: Boolean = false,
         /** Background downloads are not evidence that the cached comments were read. */
         val cachedCommentsPreviouslyViewed: Boolean = false,
+        val resolveModerationStatus: Boolean = false,
     ) : CommentsAction
     data class LoadPollOptions(val story: Story, val forceRefresh: Boolean = false) : CommentsAction
     data class VotePollOption(val optionId: Int) : CommentsAction
@@ -568,6 +569,8 @@ class CommentsPresenter(
         // Only HTTP starts here. Cache reads, parsing and publication stay in their existing
         // scheduled load job; a navigation lease may already have started the same transfer.
         val useAlgoliaPreloads = action.useAlgolia && !action.userInitiated
+        // Reuse the response bytes, but only skip the official lookup for a known header.
+        val usePreparedPreloads = useAlgoliaPreloads && !action.resolveModerationStatus
         val request = if (useAlgoliaPreloads) {
             action.openingRequest ?: commentThreadRepository.acquireAlgoliaRequest(storyId)
         } else {
@@ -579,7 +582,7 @@ class CommentsPresenter(
             // not turn the rest of the same initial load into a refresh.
             var extendInitialBaseline = !thread.hasLoadedComments
             var topLevelCommentIds = knownTopLevelCommentIds
-            val preloadedAlgolia = if (useAlgoliaPreloads && topLevelCommentIds.isNotEmpty()) {
+            val preloadedAlgolia = if (usePreparedPreloads && topLevelCommentIds.isNotEmpty()) {
                 commentThreadRepository.takePreloadedAlgolia(
                     storyId,
                     topLevelCommentIds,
@@ -590,6 +593,9 @@ class CommentsPresenter(
                 null
             }
             preloadedAlgolia?.let { prepared ->
+                if (!threadLoadSession.isCurrent(requestId, storyId)) return@launch
+                // Reconciliation can suspend even for a ready preload. Use its IDs immediately.
+                prepared.parsed.applyPollMetadata(action.story)
                 val original = CommentThreadLoadResult.Algolia(prepared.response, prepared.parsed)
                 var partialApplied = false
                 val reconciled = reconcileAlgoliaThread(action, requestId, original, extendInitialBaseline) {
@@ -656,8 +662,14 @@ class CommentsPresenter(
             }
             cachedParsed?.let parsed@ { parsed ->
                 if (!threadLoadSession.isCurrent(requestId, storyId)) return@parsed
-                // An empty cache is provisional when HN already supplied comment IDs.
-                if (parsed.comments.isEmpty() && topLevelCommentIds.isNotEmpty()) return@parsed
+                // A provisional empty tree can still have a complete poll header.
+                if (parsed.comments.isEmpty() && topLevelCommentIds.isNotEmpty()) {
+                    if (parsed.id == storyId && parsed.pollOptionIds.isNotEmpty()) {
+                        parsed.applyPollMetadata(action.story)
+                        if (pollOptionsStoryId == storyId) loadPollOptions(action.story, forceRefresh = false)
+                    }
+                    return@parsed
+                }
                 val prepared = if (!thread.hasLoadedComments) {
                     val headerChanged = parsed.updateStoryInformation(
                         action.story,
@@ -700,7 +712,7 @@ class CommentsPresenter(
             }
             // Display disk-cached comments before joining an unfinished network preload. Large
             // discussions can take seconds to download even when their cached thread is ready.
-            val pendingPreload = if (useAlgoliaPreloads && topLevelCommentIds.isNotEmpty()) {
+            val pendingPreload = if (usePreparedPreloads && topLevelCommentIds.isNotEmpty()) {
                 commentThreadRepository.takePreloadedAlgolia(
                     storyId, topLevelCommentIds, action.filteredUsers,
                 )
@@ -734,6 +746,7 @@ class CommentsPresenter(
                 },
                 algoliaRequest = request,
                 refreshTopLevelOrder = action.userInitiated,
+                resolveModerationStatus = action.resolveModerationStatus,
                 onOfficialProgress = onOfficialProgress,
                 onAlgoliaFallback = {
                     if (threadLoadSession.isCurrent(requestId, storyId)) {
@@ -744,6 +757,8 @@ class CommentsPresenter(
             if (!threadLoadSession.isCurrent(requestId, storyId)) return@launch
             when (result) {
                 is CommentThreadLoadResult.Algolia -> {
+                    val statusChanged = result.isDead != null && result.isDead != action.story.isDead
+                    result.isDead?.let { action.story.isDead = it }
                     val reconciled = reconcileAlgoliaThread(action, requestId, result, extendInitialBaseline)
                     // A joined preload may publish before its cache hash is ready. Only a screen
                     // with an existing prepared cache needs to complete that comparison now.
@@ -758,7 +773,7 @@ class CommentsPresenter(
                         cachedPrepared.sourceDigest == parsed.cacheSummary?.preparedThread?.sourceDigest
                     } else previousResponse == reconciled.response
                     val orderChanged = topLevelCommentIds != parsed.cacheSummary?.topLevelCommentIds.orEmpty()
-                    if (!thread.hasLoadedComments || cachedParsed == null || !sameResponse || orderChanged) {
+                    if (!thread.hasLoadedComments || cachedParsed == null || !sameResponse || orderChanged || statusChanged) {
                         applyAlgoliaThread(
                             action = action,
                             requestId = requestId,
@@ -914,18 +929,25 @@ class CommentsPresenter(
             )
         ) {
             PollLoadAction.NONE -> return
-            PollLoadAction.LOAD_KNOWN_OPTIONS -> startPollOptionsLoad(story)
+            PollLoadAction.LOAD_KNOWN_OPTIONS -> {
+                // The thread can provide IDs while the title-based lookup is in flight.
+                pollOptionsGeneration++
+                pollOptionsLoadJob?.cancel()
+                startPollOptionsLoad(story)
+            }
             PollLoadAction.LOOK_UP_OPTIONS -> {
                 pollOptionsLookupStarted = true
                 val generation = pollOptionsGeneration
-                pollOptionsLoadJob = scope.launch {
+                // Install the lookup before starting it: an immediate result can replace it
+                // with the option job before launch returns on an immediate dispatcher.
+                val lookup = scope.launch(start = CoroutineStart.LAZY) {
                     try {
-                        val optionIds = pollOptionsLoader.findOptionIds(story.id)
-                        if (pollOptionsStoryId != story.id || generation != pollOptionsGeneration) return@launch
-                        if (optionIds.isNotEmpty()) {
-                            story.pollOptionIds = optionIds
-                            startPollOptionsLoad(story)
+                        if (story.pollOptionIds == null) {
+                            val optionIds = pollOptionsLoader.findOptionIds(story.id)
+                            if (pollOptionsStoryId != story.id || generation != pollOptionsGeneration) return@launch
+                            if (story.pollOptionIds == null && optionIds.isNotEmpty()) story.pollOptionIds = optionIds
                         }
+                        startPollOptionsLoad(story)
                     } catch (error: kotlinx.coroutines.CancellationException) {
                         throw error
                     } catch (error: Throwable) {
@@ -937,6 +959,8 @@ class CommentsPresenter(
                         }
                     }
                 }
+                pollOptionsLoadJob = lookup
+                lookup.start()
             }
         }
     }

@@ -117,6 +117,22 @@ class AppSettingsRepositoryTest {
     }
 
     @Test
+    fun flagAndVouchRequiresOptInAndASignedInAccount() {
+        val store = TestKeyValueStore()
+        fun repository() = AppSettingsRepository(store, kotlinx.coroutines.flow.emptyFlow())
+        fun canModerate(signedIn: Boolean) = CommentDisplaySettings.from(
+            repository().snapshot().comments, false, false, signedIn, false,
+        ).canModerate
+
+        assertFalse(canModerate(true))
+        repository().setCommentBoolean(CommentBooleanPreference.FLAG_AND_VOUCH, true)
+        assertTrue(canModerate(true))
+        assertFalse(canModerate(false))
+        repository().setCommentBoolean(CommentBooleanPreference.FLAG_AND_VOUCH, false)
+        assertFalse(canModerate(true))
+    }
+
+    @Test
     fun hideDeadCommentsDefaultsOnAndPersistsIndependentlyOfDelayedComments() {
         val store = TestKeyValueStore()
         val repository = AppSettingsRepository(store, kotlinx.coroutines.flow.emptyFlow())
@@ -339,5 +355,19 @@ class AppSettingsRepositoryTest {
         assertTrue(snapshot.story.hideJobs)
         assertTrue(snapshot.comments.hideDelayedComments)
         assertEquals(true, store.getBoolean(UserPreferenceKeys.COMPACT_VIEW, false))
+    }
+
+    @Test
+    fun hideDeadPostsDefaultsOffAndPersists() {
+        val store = InMemoryKeyValueStore()
+        fun restored() = AppSettingsRepository(store, store.changes)
+        assertFalse(restored().snapshot().story.hideDeadPosts)
+        restored().setStoryBoolean(StoryBooleanPreference.HIDE_DEAD_POSTS, true)
+        assertTrue(restored().snapshot().story.hideDeadPosts)
+        restored().setStoryBoolean(StoryBooleanPreference.HIDE_JOBS, true)
+        assertTrue(restored().snapshot().story.hideDeadPosts)
+        assertTrue(restored().snapshot().story.hideJobs)
+        restored().setStoryBoolean(StoryBooleanPreference.HIDE_DEAD_POSTS, false)
+        assertFalse(restored().snapshot().story.hideDeadPosts)
     }
 }
