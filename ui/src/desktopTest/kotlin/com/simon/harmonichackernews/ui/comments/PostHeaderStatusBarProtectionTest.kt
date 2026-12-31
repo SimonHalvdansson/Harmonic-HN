@@ -153,10 +153,27 @@ class PostHeaderStatusBarProtectionTest {
                     (0 until 80).map { y -> pixels[40, y].toArgb() }
                 }
             }
-            val solid = column()
-            assertTrue(solid.first() != Color.Black.toArgb())
-            useArtwork.value = true
-            assertEquals(solid, column())
+            val expanded = column()
+            assertTrue(expanded.first() != Color.Black.toArgb())
+            for (top in listOf(44, 32, 24, 16, 8, 0, 8, 16, 24, 32, 44)) {
+                artwork.viewportTop = top.toFloat()
+                useArtwork.value = false
+                val solid = column()
+                useArtwork.value = true
+                val image = column()
+                for (y in solid.indices) {
+                    val message = "Sheet at y=$top, pixel row $y"
+                    // Scaling a gradient into the offscreen DstIn mask can round the
+                    // red channel one level differently from a direct draw on black.
+                    val rounded = top > 0 && solid[y] != Color.Black.toArgb() &&
+                        kotlin.math.abs(solid[y] - image[y]) == 0x00010000
+                    if (!rounded) assertEquals(solid[y], image[y], message)
+                }
+                val start = solid.indexOfFirst { it != Color.Black.toArgb() }
+                assertEquals(if (top < 32) top else -1, start, "Nothing should cover the exposed browser")
+                assertTrue(solid.drop(36).all { it == Color.Black.toArgb() }, "No scrim on sheet controls")
+                if (top == 0) assertEquals(expanded, solid)
+            }
         } finally {
             scene.close()
         }
@@ -175,6 +192,7 @@ class PostHeaderStatusBarProtectionTest {
                             .drawBehind {
                                 drawRect(Color.Blue)
                                 drawRect(Color.Red, size = Size(size.width / 2f, size.height))
+                                drawRect(Color.Yellow, size = Size(size.width, 4f))
                             })
                         Box(Modifier.matchParentSize().background(Color.Green))
                         PostHeaderStatusBarProtection(32.dp, useArtwork = true) {
@@ -196,13 +214,17 @@ class PostHeaderStatusBarProtectionTest {
             assertEquals(Color.Blue.toArgb(), pixel(140, 6))
             assertEquals(Color.Green.toArgb(), pixel(20, 60))
             artwork.viewportTop = 12f
-            val revealed = Color(pixel(20, 6))
-            assertTrue(revealed.red in 0.7f..0.95f && revealed.green > 0f)
+            assertEquals(Color.Green.toArgb(), pixel(20, 11), "Browser remains visible up to the sheet edge")
+            assertEquals(Color.Yellow.toArgb(), pixel(20, 12), "Artwork starts at the sheet edge")
+            assertEquals(Color.Yellow.toArgb(), pixel(20, 15))
+            assertEquals(Color.Red.toArgb(), pixel(20, 16), "Artwork should not stretch during a drag")
             assertEquals(Color.Red.toArgb(), pixel(20, 18))
             coverage.floatValue = 0f
             assertEquals(palette.colorScheme.pageBackground.toArgb(), pixel(20, 18))
             artwork.viewportTop = 96f
             assertEquals(Color.Green.toArgb(), pixel(20, 6))
+            artwork.viewportTop = 0f
+            assertEquals(palette.colorScheme.pageBackground.toArgb(), pixel(20, 6))
         } finally {
             scene.close()
         }

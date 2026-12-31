@@ -17,15 +17,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -97,40 +95,31 @@ fun PostHeaderStatusBarProtection(
         return
     }
     var barTop by remember { mutableFloatStateOf(0f) }
+    // The viewport moves with the sheet, but stays pinned when the list scrolls.
+    // A retained two-pane host can already be travelling with the viewport.
+    val sheetTop = { (artwork.viewportTop - barTop).coerceAtLeast(0f) }
     val bar = modifier.fillMaxWidth()
         .onGloballyPositioned { barTop = it.positionInWindow().y }
+        .drawWithContent {
+            val top = sheetTop()
+            if (top < statusBarHeight.toPx()) {
+                translate(top = top) { this@drawWithContent.drawContent() }
+            }
+        }
+    // Fit just the gradient to the overlap. The artwork keeps its original scale
+    // so the pixels behind the clock line up with the moving header below it.
+    val mask = Modifier.drawWithContent {
+        val overlap = (1f - sheetTop() / statusBarHeight.toPx()).coerceAtLeast(0f)
+        scale(1f, overlap, Offset.Zero) { this@drawWithContent.drawContent() }
+    }
     if (!useArtwork) {
-        // The image, title and comments all scroll under the same gradient. Only
-        // the moving sheet can uncover the browser beneath this part of the bar.
-        Box(bar.drawWithContent {
-            val sheetTop = (artwork.viewportTop - barTop).coerceIn(0f, size.height)
-            clipRect(top = sheetTop) { this@drawWithContent.drawContent() }
-        }) { solidProtection() }
+        Box(bar.then(mask)) { solidProtection() }
         return
     }
     Box(bar.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; clip = true }) {
-        Box(Modifier.matchParentSize().drawWithCache {
-            val sheetTop = (artwork.viewportTop - barTop).coerceAtLeast(0f)
-            val reach = statusBarHeight.toPx()
-            val browserFade = if (sheetTop > 0f && sheetTop < size.height + reach) {
-                Brush.verticalGradient(
-                    listOf(Color.Transparent, Color.Black), startY = sheetTop - reach, endY = sheetTop,
-                )
-            } else null
-            onDrawWithContent {
-                if (browserFade != null) clipRect(bottom = minOf(sheetTop, size.height)) {
-                    // Extend the header's top edge into the newly exposed inset, then let
-                    // the browser background take over as the sheet moves farther away.
-                    scale(1f, size.height.coerceAtLeast(1f), Offset.Zero) {
-                        this@onDrawWithContent.drawContent()
-                    }
-                    drawRect(browserFade, blendMode = BlendMode.DstIn)
-                }
-                if (sheetTop < size.height) clipRect(top = sheetTop) {
-                    this@onDrawWithContent.drawContent()
-                }
-                if (modalScrimAlpha > 0f) drawRect(Color.Black, alpha = modalScrimAlpha, blendMode = BlendMode.SrcAtop)
-            }
+        Box(Modifier.matchParentSize().drawWithContent {
+            drawContent()
+            if (modalScrimAlpha > 0f) drawRect(Color.Black, alpha = modalScrimAlpha, blendMode = BlendMode.SrcAtop)
         }.background(MaterialTheme.colorScheme.pageBackground)) {
             @Composable fun Surface(source: PostHeaderArtwork.Source?) {
                 if (source != null) Spacer(
@@ -144,6 +133,6 @@ fun PostHeaderStatusBarProtection(
             Surface(artwork.peek)
         }
         // The platform scrim supplies both the measured height and the per-pixel opacity.
-        Box(Modifier.graphicsLayer { blendMode = BlendMode.DstIn }) { solidProtection() }
+        Box(Modifier.graphicsLayer { blendMode = BlendMode.DstIn }.then(mask)) { solidProtection() }
     }
 }
