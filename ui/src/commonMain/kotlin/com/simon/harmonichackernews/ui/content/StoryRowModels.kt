@@ -191,6 +191,7 @@ fun rememberSubmissionStoryRowModel(
     previewState: StoryPreviewResourceState?,
     previewResources: StoryListResourceRuntime,
     tintBaseColor: Int,
+    position: Int? = null,
 ): StoryRowModel {
     DisposableEffect(
         previewResources,
@@ -216,6 +217,7 @@ fun rememberSubmissionStoryRowModel(
     val nowMillis = rememberTimeOnResume(story.id, story.createdAtEpochSeconds)
     return StoryRowModelFactory.create(
         story = story,
+        position = position,
         resources = StoryRowResourcePresentation(
             previewText = previewText,
             faviconUrl = faviconUrl,

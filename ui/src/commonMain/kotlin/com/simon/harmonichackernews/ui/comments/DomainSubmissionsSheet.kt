@@ -36,13 +36,17 @@ import com.simon.harmonichackernews.navigation.toDestination
 import com.simon.harmonichackernews.platform.ExternalLinkRequest
 import com.simon.harmonichackernews.presentation.DomainSubmissionsStore
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
-import com.simon.harmonichackernews.settings.StoryPreviewMode
+import com.simon.harmonichackernews.data.ReadSource
+import androidx.compose.ui.graphics.toArgb
+import com.simon.harmonichackernews.ui.theme.HarmonicTheme
+import com.simon.harmonichackernews.ui.theme.cardBackground
 import com.simon.harmonichackernews.ui.LocalHarmonicUiDependencies
 import com.simon.harmonichackernews.ui.common.HarmonicLoadingIndicator
-import com.simon.harmonichackernews.ui.content.StoryRow
-import com.simon.harmonichackernews.ui.content.StoryRowModelFactory
+import com.simon.harmonichackernews.ui.submissions.SubmissionStoryRow
+import com.simon.harmonichackernews.ui.content.rememberArticleCategoryPresentation
+import com.simon.harmonichackernews.ui.content.rememberSubmissionStoryRowModel
 import com.simon.harmonichackernews.ui.content.StoryRowStyleContext
-import com.simon.harmonichackernews.ui.content.toStoryRowStyle
+import com.simon.harmonichackernews.ui.submissions.rememberSubmissionPreviews
 import com.simon.harmonichackernews.ui.settings.SettingsModalBottomSheet
 
 /**
@@ -67,6 +71,18 @@ fun DomainSubmissionsSheet(
         initialValue = remember(dependencies.settings) { dependencies.settings.snapshot() },
     )
     val displaySettings = remember(settings.story) { StoryDisplaySettings.from(settings.story) }
+    val previews = rememberSubmissionPreviews(displaySettings, dependencies.previewResources, dependencies.storyResourceTints)
+    val resources by previews.statesFlow.collectAsStateWithLifecycle()
+    val history by dependencies.platform.history.historyState.collectAsStateWithLifecycle()
+    val tags by dependencies.userTags.updates.collectAsStateWithLifecycle(
+        initialValue = remember(dependencies.userTags) { dependencies.userTags.current() },
+    )
+    val categorySettings = dependencies.articleCategorySettings
+    val preferences by categorySettings.updates.collectAsStateWithLifecycle(
+        initialValue = remember(categorySettings) { categorySettings.snapshot() },
+    )
+    val categoryState by dependencies.articleCategories.state.collectAsStateWithLifecycle()
+    val tintBase = HarmonicTheme.targetColorScheme.cardBackground.toArgb()
     DisposableEffect(store) {
         store.load(domain)
         onDispose(store::cancel)
@@ -84,9 +100,10 @@ fun DomainSubmissionsSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxWidth()) {
             Text(
                 text = "More from $domain",
+                modifier = Modifier.padding(horizontal = 20.dp),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -105,25 +122,39 @@ fun DomainSubmissionsSheet(
                     contentPadding = PaddingValues(bottom = 24.dp),
                 ) {
                     itemsIndexed(state.stories, key = { _, story -> story.id }) { index, story ->
-                        val style = remember(displaySettings, story.id, story.isRead, story.score, story.descendants) {
-                            displaySettings.toStoryRowStyle(
-                                StoryRowStyleContext(
-                                    score = story.score,
-                                    commentCount = story.descendants,
-                                    isRead = story.isRead,
-                                    showIndex = false,
-                                ),
-                            ).copy(previewImageMode = StoryPreviewMode.OFF, showPreviewText = false)
-                        }
-                        val model = remember(story.id, story.score, story.descendants, story.title) {
-                            StoryRowModelFactory.create(story, position = index + 1)
-                        }
-                        StoryRow(
+                        val preview = resources[story.id]?.takeIf { it.pageUrl == story.url }
+                        val model = rememberSubmissionStoryRowModel(
+                            story, displaySettings, preview, previews, tintBase, position = index,
+                        )
+                        val categories = rememberArticleCategoryPresentation(
                             storyId = story.id,
-                            model = model,
-                            style = style,
-                            listItem = true,
-                            animateChanges = false,
+                            title = story.title,
+                            url = story.url,
+                            description = model.previewText,
+                            preferences = preferences,
+                            runtime = dependencies.articleCategories,
+                            runtimeState = categoryState,
+                        )
+                        val readSource = history.sources[story.id]
+                        SubmissionStoryRow(
+                            story = story,
+                            model = model.copy(
+                                categoryLabels = categories.labels,
+                                categoryIds = categories.categoryIds,
+                                categoryInspection = categories.inspection,
+                                authorName = story.by.orEmpty(),
+                                authorTag = tags.tagFor(story.by),
+                                authorTagColor = tags.colorFor(story.by),
+                            ),
+                            displaySettings = displaySettings,
+                            previewResources = previews,
+                            styleContext = StoryRowStyleContext(
+                                score = story.score,
+                                commentCount = story.descendants,
+                                isRead = readSource != null,
+                                readSource = readSource ?: ReadSource.Opened,
+                                previewTextAvailable = model.previewText.isNotBlank(),
+                            ),
                             onLinkClick = { open(story, showWebsite = true) },
                             onCommentClick = { open(story, showWebsite = false) },
                         )
@@ -149,7 +180,7 @@ fun DomainSubmissionsSheet(
 @Composable
 private fun SheetStatus(loading: Boolean, message: String) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -164,7 +195,7 @@ private fun SheetStatus(loading: Boolean, message: String) {
 @Composable
 private fun SheetFailure(onRetry: () -> Unit, onDismiss: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
