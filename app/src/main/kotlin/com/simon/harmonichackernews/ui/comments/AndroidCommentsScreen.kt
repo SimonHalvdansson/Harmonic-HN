@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -255,28 +256,8 @@ internal fun AndroidCommentsScreen(
                 headerPresentation = presentation,
             )
         },
-        searchDialog = { settings ->
-            AndroidCommentsSearchDialog(
-                controller = controller,
-                searchTerm = controller.searchQuery,
-                visibleComments = controller.searchResults,
-                settings = settings,
-                storyAuthor = controller.story.by,
-                accountUser = controller.accountUser,
-                onSearchTermChanged = controller::updateSearchQuery,
-                onDismiss = controller::dismissCommentSearch,
-                onCommentSelected = controller::selectSearchResult,
-            )
-        },
-        latestRepliesDialog = { settings ->
-            LatestRepliesDialog(
-                storyId = controller.story.id,
-                storyTitle = controller.story.title,
-                settings = settings,
-                onDismiss = controller::dismissLatestReplies,
-                onReplySelected = { reply -> controller.selectLatestReply(reply.comment) },
-            )
-        },
+        maxResultsDialogHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * 0.9f },
+        dialogLinkPreview = { AndroidCommentLinkPreviewOverlay(controller) },
         // Android hosts the action overlay above the pane-level status-bar protection.
         actionOverlay = {},
     )

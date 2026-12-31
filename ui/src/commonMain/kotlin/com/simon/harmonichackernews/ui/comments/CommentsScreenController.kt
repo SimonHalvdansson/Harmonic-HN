@@ -547,12 +547,14 @@ class CommentsScreenController private constructor(
     var latestRepliesVisible by mutableStateOf(false)
         private set
 
-    fun showLatestReplies() {
-        latestRepliesVisible = true
+    val commentResultsVisible: Boolean get() = searchDialogVisible || latestRepliesVisible
+
+    fun dismissCommentResults() {
+        if (latestRepliesVisible) latestRepliesVisible = false else dismissCommentSearch()
     }
 
-    fun dismissLatestReplies() {
-        latestRepliesVisible = false
+    fun showLatestReplies() {
+        latestRepliesVisible = true
     }
 
     /** Reveals a flat latest reply in the threaded list, reusing the search-result reveal path. */

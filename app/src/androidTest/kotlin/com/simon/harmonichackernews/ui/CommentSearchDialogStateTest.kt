@@ -13,7 +13,8 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.simon.harmonichackernews.adapters.CommentDisplaySettings
 import com.simon.harmonichackernews.settings.DisplayStyle
-import com.simon.harmonichackernews.ui.comments.CommentsSearchDialog
+import com.simon.harmonichackernews.ui.comments.CommentResults
+import com.simon.harmonichackernews.ui.comments.CommentResultsDialog
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.HarmonicThemeCatalog
 import org.junit.Assert.assertEquals
@@ -60,11 +61,10 @@ class CommentSearchDialogStateTest {
     private fun TestSearchDialog(query: String, onQueryChanged: (String) -> Unit) {
         val palette = HarmonicThemeCatalog.resolve("light", false)
         HarmonicTheme(palette.colorScheme, palette.dark) {
-            CommentsSearchDialog(
-                searchTerm = query, visibleComments = emptyList(),
+            CommentResultsDialog(
+                results = CommentResults.Search(query, emptyList(), false, onQueryChanged),
                 settings = settings, storyAuthor = null, accountUser = null,
                 maxDialogHeight = 800.dp,
-                onSearchTermChanged = onQueryChanged,
                 onDismiss = {}, onCommentSelected = {}, onOpenLink = {},
                 onLinkLongClick = { _, _, _, _ -> },
                 onReferenceLongClick = { _, _, _, _ -> },

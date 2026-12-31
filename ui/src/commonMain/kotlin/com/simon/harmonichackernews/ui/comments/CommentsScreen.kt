@@ -221,7 +221,6 @@ fun CommentsScreen(
     headerContent: @Composable () -> Unit,
     searchDialog: @Composable () -> Unit,
     actionOverlay: @Composable () -> Unit,
-    latestRepliesDialog: @Composable () -> Unit = {},
     listState: LazyListState = rememberCommentsListState(),
 ) {
     val settings = controller.displaySettings
@@ -445,7 +444,7 @@ fun CommentsScreen(
                 .statusBarScrollToTop(
                     enabled = (controller.isSheetExpanded() || controller.sideBySideActive) &&
                         !controller.isCommentActionOverlayShowing() &&
-                        !controller.isLinkPreviewOverlayShowing() && !controller.searchDialogVisible,
+                        !controller.isLinkPreviewOverlayShowing() && !controller.commentResultsVisible,
                 ) {
                     peekHeader.dismissForNavigation(toHeader = true)
                     listState.animateScrollToItem(0)
@@ -761,8 +760,7 @@ fun CommentsScreen(
         }
     }
 
-    if (controller.searchDialogVisible) searchDialog()
-    if (controller.latestRepliesVisible) latestRepliesDialog()
+    if (controller.commentResultsVisible) searchDialog()
     actionOverlay()
 }
 

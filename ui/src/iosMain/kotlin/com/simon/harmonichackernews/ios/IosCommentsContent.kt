@@ -68,9 +68,6 @@ import com.simon.harmonichackernews.ui.comments.PortableCommentsHeader
 import com.simon.harmonichackernews.ui.comments.CommentsHazeHost
 import com.simon.harmonichackernews.ui.comments.rememberCommentsListState
 import com.simon.harmonichackernews.ui.comments.CommentsRoute
-import com.simon.harmonichackernews.ui.comments.CommentsSearchDialog
-import com.simon.harmonichackernews.ui.comments.LatestRepliesDialog
-import com.simon.harmonichackernews.ui.comments.SearchLinkPreviewBackHandler
 import com.simon.harmonichackernews.ui.comments.CommentsUpButton
 import com.simon.harmonichackernews.ui.comments.LinkPreviewShimmer
 import com.simon.harmonichackernews.ui.comments.ReferenceCardContent
@@ -386,53 +383,7 @@ internal fun IosCommentsContent(
                             },
                         )
                     },
-                    searchDialog = { settings ->
-                        CommentsSearchDialog(
-                            preparing = host.controller.searchPreparing,
-                            searchTerm = host.controller.searchQuery,
-                            visibleComments = host.controller.searchResults,
-                            settings = settings,
-                            storyAuthor = host.controller.story.by,
-                            accountUser = host.controller.accountUser,
-                            maxDialogHeight = 720.dp,
-                            onSearchTermChanged = host.controller.listener::onSearchQueryChanged,
-                            onDismiss = {
-                                if (host.controller.linkPreviewOverlay != null) host.controller.requestDismissLinkPreview()
-                                else host.controller.dismissCommentSearch()
-                            },
-                            onCommentSelected = host.controller::selectSearchResult,
-                            onOpenLink = { scene.links.open(it) },
-                            onLinkLongClick = { comment, url, title, bounds ->
-                                host.controller.showReferencePreview(
-                                    url = url,
-                                    title = title,
-                                    sourceBounds = bounds,
-                                    sourceCommentId = comment.id,
-                                )
-                            },
-                            onReferenceLongClick = { comment, link, bounds, sourceContentLayer ->
-                                host.controller.showReferencePreview(
-                                    link = link,
-                                    sourceBounds = bounds,
-                                    sourceCommentId = comment.id,
-                                    sourceContentLayer = sourceContentLayer,
-                                )
-                            },
-                            foreground = {
-                                SearchLinkPreviewBackHandler(host.controller)
-                                IosCommentLinkPreview(app, scene, host.controller)
-                            },
-                        )
-                    },
-                    latestRepliesDialog = { settings ->
-                        LatestRepliesDialog(
-                            storyId = host.controller.story.id,
-                            storyTitle = host.controller.story.title,
-                            settings = settings,
-                            onDismiss = host.controller::dismissLatestReplies,
-                            onReplySelected = { reply -> host.controller.selectLatestReply(reply.comment) },
-                        )
-                    },
+                    dialogLinkPreview = { IosCommentLinkPreview(app, scene, host.controller) },
                     // iOS hosts this above the pane-level status-bar protection and up button.
                     actionOverlay = {},
                 )
