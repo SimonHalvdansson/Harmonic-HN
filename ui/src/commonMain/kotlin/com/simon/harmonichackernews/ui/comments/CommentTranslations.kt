@@ -7,18 +7,26 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
@@ -31,8 +39,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -177,6 +188,39 @@ internal fun nextVisibleSiblings(rows: List<PortableVisibleComment>): IntArray {
 }
 
 @Composable
+internal fun translationRetry(key: TranslationKey?, translations: CommentTranslations): (() -> Unit)? {
+    if (key == null) return null
+    val service = LocalCommentTranslation.current ?: return null
+    // Keep the running retry alive when loading replaces the error message.
+    val scope = rememberCoroutineScope()
+    if (translations[key]?.retry != true) return null
+    return { scope.launch { translations.toggle(key, service) } }
+}
+
+@Composable
+internal fun TranslationNotice(message: String, retry: (() -> Unit)?) {
+    val style = MaterialTheme.typography.labelMedium
+    if (retry == null) {
+        Text(message, style = style)
+        return
+    }
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.secondaryContainer)
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = "Retry translation", onClick = retry)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Translation failed", Modifier.weight(1f), color = colors.onSecondaryContainer, style = style)
+        Text("Try again", color = colors.primary, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
 internal fun TranslationButton(key: TranslationKey, translations: CommentTranslations, inDialog: Boolean = false) {
     val service = LocalCommentTranslation.current ?: return
     val scope = rememberCoroutineScope()
@@ -184,10 +228,13 @@ internal fun TranslationButton(key: TranslationKey, translations: CommentTransla
     val label = when {
         state?.loading == true -> "Translating comment"
         state?.visibleHtml != null -> "Show original comment"
+        state?.translated != null -> "Show translation"
         state?.notice != null -> state.notice
         service.requiresGoogleAttribution -> "Translate with Google"
         else -> "Translate comment"
     }
+    val selected = !inDialog && state?.visibleHtml != null
+    val colors = MaterialTheme.colorScheme
     HarmonicTooltip(label) {
         IconButton(
             onClick = { scope.launch { translations.toggle(key, service) } },
@@ -200,10 +247,19 @@ internal fun TranslationButton(key: TranslationKey, translations: CommentTransla
             if (state?.loading == true) {
                 HarmonicLoadingIndicator(Modifier.size(iconSize).semantics { contentDescription = label })
             } else {
-                Icon(
-                    painterResource(Res.drawable.ic_translate), label, Modifier.size(iconSize),
-                    tint = if (state?.visibleHtml != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                )
+                val backdrop = if (!selected) Modifier else Modifier
+                    .size(width = 32.dp, height = 22.dp)
+                    .clip(RoundedCornerShape(8.dp)).background(colors.primaryContainer)
+                Box(backdrop, contentAlignment = Alignment.Center) {
+                    Icon(
+                        painterResource(Res.drawable.ic_translate), label, Modifier.size(iconSize),
+                        tint = when {
+                            selected -> colors.onPrimaryContainer
+                            state?.visibleHtml != null -> colors.primary
+                            else -> LocalContentColor.current
+                        },
+                    )
+                }
             }
         }
     }
@@ -249,7 +305,13 @@ internal fun TranslationContent(
                         layout(original.width, original.height) { }
                     }) { content(body.html) }
                     Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
-                        HarmonicLoadingIndicator(Modifier.size(20.dp).semantics { contentDescription = "Translating comment" })
+                        Text(
+                            "Translating…",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             } else {

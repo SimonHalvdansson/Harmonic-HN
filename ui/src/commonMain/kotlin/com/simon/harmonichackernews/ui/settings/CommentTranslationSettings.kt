@@ -187,6 +187,7 @@ private fun TranslationCommentPreview(display: CommentDisplaySettings, language:
         storyAuthor = null, accountUser = null, userTag = null, subtreeReplyCount = 0,
         collapseParent = true, showTopLevelIndicator = false, isThreadRow = true, age = "1h",
         translationEnabled = true,
+        onRetryTranslation = translationRetry(key, translations),
         waitingForTranslation = key != null && prefs.waitingToShowTranslation(translations[key]),
         translatedHtml = translations[key]?.visibleHtml, translationNotice = translations[key]?.notice,
         headerAction = {

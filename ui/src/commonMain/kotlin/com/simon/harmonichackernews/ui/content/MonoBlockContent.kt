@@ -84,13 +84,13 @@ internal fun MonoBlockContent(
                 }
                 val indicator = scroll.scrollIndicatorState
                 if (indicator != null && overflows) {
-                    val color = MaterialTheme.colorScheme.onSurfaceVariant
+                    val color = MaterialTheme.colorScheme.primary
                     Spacer(
                         Modifier.fillMaxWidth().height(2.dp).nonInteractiveScrollbar(
                             state = indicator,
                             orientation = Orientation.Horizontal,
-                            thumbColor = color.copy(alpha = 0.42f),
-                            trackColor = color.copy(alpha = 0.09f),
+                            thumbColor = color.copy(alpha = 0.76f),
+                            trackColor = color.copy(alpha = 0.16f),
                             thickness = 2.dp,
                             thumbMaxLengthFraction = 1f,
                             isFadeEnabled = false,

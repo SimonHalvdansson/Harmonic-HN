@@ -12,6 +12,7 @@ import com.simon.harmonichackernews.ui.theme.pageBackground
 import com.simon.harmonichackernews.settings.UserAvatarOptions
 
 import com.simon.harmonichackernews.ui.comments.TranslationContent
+import com.simon.harmonichackernews.ui.comments.TranslationNotice
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -416,6 +417,7 @@ fun CommentRow(
     clickActionLabel: String? = null,
     translatedHtml: String? = null,
     translationNotice: String? = null,
+    onRetryTranslation: (() -> Unit)? = null,
     translationEnabled: Boolean = false,
     waitingForTranslation: Boolean = false,
     headerAction: (@Composable () -> Unit)? = null,
@@ -607,7 +609,7 @@ fun CommentRow(
                 fontFamily = typography.family,
                 animateChanges = style.animateChanges,
             )
-            translationNotice?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+            translationNotice?.let { TranslationNotice(it, onRetryTranslation) }
             val retainBody by remember(bodyFraction) {
                 derivedStateOf { bodyFraction != null && bodyFraction() > 0f }
             }

@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.content
 
+import androidx.compose.foundation.layout.FlowRow
 import com.simon.harmonichackernews.settings.UserTagColor
 
 import androidx.compose.material3.MaterialTheme
@@ -140,13 +141,13 @@ internal fun CommentMeta(
                     UserAvatar(author, Modifier.padding(end = 6.dp).size(22.dp), avatarOptions)
                 }
             }
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .clip(metaShape)
                     .background(metaBackground)
                     .border(1.dp, colors.outlineVariant.copy(alpha = metaBorderAlpha), metaShape)
                     .padding(horizontal = metaHorizontalPadding, vertical = metaVerticalPadding),
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     author,
@@ -172,7 +173,7 @@ internal fun CommentMeta(
                         )
                     }
                 }
-                Text(age, modifier = Modifier.padding(start = 4.dp), color = metaColor, fontFamily = fontFamily, fontSize = 13.sp)
+                Text(age, modifier = Modifier.padding(start = 4.dp), color = metaColor, fontFamily = fontFamily, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!userTag.isNullOrBlank()) {
                     Text(
                         " • $userTag",
