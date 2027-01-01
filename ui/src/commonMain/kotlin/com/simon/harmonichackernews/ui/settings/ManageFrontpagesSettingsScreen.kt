@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -82,6 +83,7 @@ import com.simon.harmonichackernews.ui.common.captureSharedTransformSourceConten
 import com.simon.harmonichackernews.ui.common.currentSharedHazeState
 import com.simon.harmonichackernews.ui.navigation.ActivityNavigationTransitionDurationMillis
 import com.simon.harmonichackernews.ui.stories.menuIcon
+import com.simon.harmonichackernews.ui.stories.menuLabel
 import com.simon.harmonichackernews.ui.theme.HarmonicRipple
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
@@ -155,6 +157,7 @@ fun ManageFrontpagesSettingsScreen(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     var resetButtonHeight by remember { mutableStateOf(56.dp) }
+    var askBeforeReset by rememberSaveable { mutableStateOf(false) }
     val selectedBackground = frontpageSelectionColor(
         pageBackground = MaterialTheme.colorScheme.pageBackground,
         selectedContainer = MaterialTheme.colorScheme.secondaryContainer,
@@ -338,7 +341,7 @@ fun ManageFrontpagesSettingsScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Text(
-                                        text = type.label,
+                                        text = type.menuLabel,
                                         color = textColor,
                                         fontFamily = AppUiFontFamily,
                                         fontSize = 16.sp,
@@ -368,7 +371,7 @@ fun ManageFrontpagesSettingsScreen(
                             IconButton(onClick = { onRemove(type) }) {
                                 Icon(
                                     painterResource(Res.drawable.ic_close),
-                                    contentDescription = "Remove ${type.label}",
+                                    contentDescription = "Remove ${type.menuLabel}",
                                     modifier = Modifier.size(20.dp),
                                     tint = iconColor,
                                 )
@@ -383,7 +386,7 @@ fun ManageFrontpagesSettingsScreen(
                         }
                         Box(
                             modifier = Modifier.size(48.dp).semantics {
-                                contentDescription = "Drag to reorder ${type.label}"
+                                contentDescription = "Drag to reorder ${type.menuLabel}"
                                 customActions = actions
                             }.pointerInput(reorder, type) {
                                 detectDragGestures(
@@ -424,6 +427,7 @@ fun ManageFrontpagesSettingsScreen(
                         alpha = if (type == focusFrontpage) 0.8f * focusPulse.value else 0f,
                     )
                     AdaptiveFrontpageRow(
+                        optional = true,
                         modifier = Modifier.animateItem()
                             .padding(horizontal = 16.dp, vertical = 2.dp)
                             .onGloballyPositioned { sourceBounds = it.boundsInWindow() }
@@ -441,7 +445,7 @@ fun ManageFrontpagesSettingsScreen(
                             .defaultMinSize(minHeight = 52.dp)
                             .captureSharedTransformSourceContent { sourceLayer = it }
                             .clickable(role = Role.Button, onClick = { onAdd(type) })
-                            .semantics { contentDescription = "Add ${type.label}" }
+                            .semantics { contentDescription = "Add ${type.menuLabel}" }
                             .padding(start = 16.dp, end = 4.dp),
                         label = { labelModifier ->
                             Row(labelModifier.defaultMinSize(minHeight = 52.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -452,14 +456,13 @@ fun ManageFrontpagesSettingsScreen(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Spacer(Modifier.width(12.dp))
-                                Text(
-                                    text = type.label,
-                                    modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontFamily = AppUiFontFamily,
-                                    fontSize = 16.sp,
-                                    lineHeight = 20.sp,
-                                )
+                                Column(Modifier.weight(1f).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(type.menuLabel, color = MaterialTheme.colorScheme.onSurface,
+                                        fontFamily = AppUiFontFamily, fontWeight = FontWeight.Medium,
+                                        fontSize = 16.sp, lineHeight = 20.sp)
+                                    Text(type.frontpageHint, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontFamily = AppUiFontFamily, fontSize = 13.sp, lineHeight = 17.sp)
+                                }
                             }
                         },
                         actions = {
@@ -486,11 +489,33 @@ fun ManageFrontpagesSettingsScreen(
             description = "Reset frontpages",
             hazeState = hazeState,
             onHeightChanged = { resetButtonHeight = it },
-            onReset = {
-                onReset()
-                scope.launch { listState.animateScrollToItem(0) }
-            },
+            onReset = { askBeforeReset = true },
         )
+        if (askBeforeReset) {
+            val extras = frontpages.count { it in StoryType.additionalFrontpages }
+            SettingsAlertDialog(
+                onDismissRequest = { askBeforeReset = false },
+                title = { SettingsDialogTitle("Reset frontpages?") },
+                text = {
+                    val removal = when (extras) {
+                        0 -> ""
+                        1 -> " Your one added feed will leave the menu."
+                        else -> " Your $extras added feeds will leave the menu."
+                    }
+                    SettingsDialogBodyText("Restore the original order and make Top Stories the default.$removal")
+                },
+                dismissButton = {
+                    SettingsDialogTextButton(onClick = { askBeforeReset = false }) { Text("Cancel") }
+                },
+                confirmButton = {
+                    SettingsDialogTextButton(onClick = {
+                        askBeforeReset = false
+                        onReset()
+                        scope.launch { listState.animateScrollToItem(0) }
+                    }) { Text("Reset") }
+                },
+            )
+        }
     }
     infoFrontpage?.let { source ->
         FrontpageInfoDialog(
@@ -579,3 +604,20 @@ private class FrontpageReorderState(initial: List<StoryType>, private val listSt
 private class FrontpageDrop(val type: StoryType, val top: Float) {
     val progress = Animatable(0f)
 }
+
+private val StoryType.frontpageHint: String
+    get() = when (this) {
+        StoryType.CLASSIC -> "Votes from HN’s oldest accounts"
+        StoryType.BEST_COMMENTS -> "Top comments in the last 48 hours"
+        StoryType.HIGHLIGHTS -> "Standout discussions from the archives"
+        StoryType.ACTIVE -> "Busy discussions right now"
+        StoryType.POOL -> "Stories up for a second chance"
+        StoryType.ASKNEW -> "Every Ask HN post, newest first"
+        StoryType.INVITED -> "Stories reposted by invitation"
+        StoryType.LAUNCHES -> "Launches from YC startups"
+        StoryType.SHOWNEW -> "Every Show HN post, newest first"
+        StoryType.OVER_POINTS -> "Stories with at least 100 points"
+        StoryType.FRONT -> "Browse a previous day’s front page"
+        StoryType.UNSLOP -> "HN with AI topics filtered out"
+        else -> ""
+    }

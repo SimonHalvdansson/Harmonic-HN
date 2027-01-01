@@ -16,11 +16,14 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun AdaptiveFrontpageRow(
     modifier: Modifier = Modifier,
+    optional: Boolean = false,
     label: @Composable (Modifier) -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
     BoxWithConstraints(modifier) {
-        if (maxWidth < 360.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
+        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val minimum = if (optional) 132.dp + 140.dp * fontScale else 360.dp * fontScale
+        if (maxWidth < minimum) {
             Column(Modifier.fillMaxWidth()) {
                 label(Modifier.fillMaxWidth())
                 Row(
