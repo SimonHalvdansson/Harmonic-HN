@@ -1,22 +1,22 @@
 [versions]
 agp = "9.5.3"
-compose-bom = "2026.11.01"
-compose-multiplatform = "1.13.0-rc01"
-compose-multiplatform-material3 = "1.13.0-rc01"
+compose-bom = "2026.12.00"
+compose-multiplatform = "1.14.0-alpha01"
+compose-multiplatform-material3 = "1.14.0-alpha01"
 # 2.5.0-Beta1 breaks Native enum lowering and linking of core test declarations.
-kotlin = "2.4.21"
-ksp = "2.3.14"
+kotlin = "2.5.0"
+ksp = "2.3.16"
 material3 = "1.6.0-alpha03"
 material3-adaptive = "1.4.0-alpha01"
 navigation3 = "1.2.0"
 navigationevent = "1.2.0"
-coil = "3.6.3"
+coil = "3.7.0"
 ksoup = "0.2.6"
-ktor = "3.6.2"
+ktor = "3.6.3"
 kuri = "0.1.0"
-haze = "2.2.0"
-latex = "1.8.0"
-litertlm = "0.20.0"
+haze = "2.3.0"
+latex = "1.9.1"
+litertlm = "0.21.0"
 kotlinx-serialization = "1.13.0"
 kotlinx-coroutines = "1.11.0"
 kotlinx-io = "0.9.3"
@@ -27,7 +27,7 @@ androidx-test-junit = "1.3.0"
 uiautomator = "2.4.1"
 profileinstaller = "1.4.1"
 jna = "5.19.1"
-swt = "3.135.0"
+swt = "3.136.0"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -84,12 +84,12 @@ compose-multiplatform-ui = { module = "org.jetbrains.compose.ui:ui", version.ref
 compose-multiplatform-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
 compose-multiplatform-animation = { module = "org.jetbrains.compose.animation:animation", version.ref = "compose-multiplatform" }
 compose-multiplatform-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-multiplatform-material3" }
-androidx-core = "androidx.core:core:1.19.1"
+androidx-core = "androidx.core:core:1.20.0"
 androidx-browser = "androidx.browser:browser:1.10.0"
 androidx-preference = "androidx.preference:preference:1.2.1"
 androidx-security = "androidx.security:security-crypto:1.1.0"
 jsr305 = "com.google.code.findbugs:jsr305:3.0.2"
-errorprone-annotations = "com.google.errorprone:error_prone_annotations:2.53.0"
+errorprone-annotations = "com.google.errorprone:error_prone_annotations:2.54.0"
 androidx-webkit = "androidx.webkit:webkit:1.18.0"
 androidx-activity = "androidx.activity:activity:1.13.0"
 

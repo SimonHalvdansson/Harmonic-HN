@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -24,6 +25,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.eclipse.swt.SWT
 import org.jetbrains.compose.resources.stringResource
 import java.awt.Canvas
+import java.awt.Color
 import java.net.URI
 import kotlin.coroutines.resume
 
@@ -99,14 +101,15 @@ internal fun DesktopCaptchaDialog(
         onRetry = { gate.close(); attempt++ },
         webContent = {
             if (canvas != null) {
+                val background = Color(MaterialTheme.colorScheme.surface.toArgb(), true)
                 SwingPanel(
                     factory = { canvas },
                     update = {
+                        it.background = background
                         it.accessibleContext?.accessibleName = webDescription
                         browser?.setBrowserVisible(session.ready)
                     },
                     modifier = Modifier.fillMaxSize().semantics { contentDescription = webDescription },
-                    background = MaterialTheme.colorScheme.surface,
                 )
             } else {
                 Text("Embedded CAPTCHA browser unavailable.")
