@@ -75,7 +75,7 @@ internal class PreparedInitialCommentThread(
     val initialCommentIds: Set<Int>,
     val commentsById: MutableMap<Int, Comment>,
     val portableItemsById: MutableMap<Int, PortableCommentItem>,
-    val searchIndex: MutableMap<Int, SearchableCommentText>,
+    val searchIndex: Map<Int, SearchableCommentText>,
 )
 
 internal data class CommentThreadPreparationInput(
@@ -93,7 +93,8 @@ class CommentThreadStore {
     val filteredComments: MutableList<Comment> = mutableListOf()
 
     private var commentsById: MutableMap<Int, Comment> = HashMap()
-    private var searchableTextById = mutableMapOf<Int, SearchableCommentText>()
+    // Search, UI and refresh preparation share immutable indexes. Replace them on change.
+    private var searchableTextById: Map<Int, SearchableCommentText> = emptyMap()
     private var portableItemsById: MutableMap<Int, PortableCommentItem> = HashMap()
     // Only populated on a detached preparation store. Compare content on the worker so the
     // owner can publish unchanged rows by identity without repeating large text comparisons.
@@ -122,7 +123,7 @@ class CommentThreadStore {
         commentsById[header.id] = header
         filteredComments.clear()
         filteredComments.add(header)
-        searchableTextById.clear()
+        searchableTextById = emptyMap()
         portableItemsById.clear()
         publish(
             story = story,
@@ -235,7 +236,7 @@ class CommentThreadStore {
 
     /** Capture on the store's owner; a worker receives no live mutable comments or maps. */
     internal fun capturePreparationInput() = CommentThreadPreparationInput(
-        state.value, initialCommentIds, hideDelayedComments, hideDeadComments, hideFlaggedComments, searchableTextById.toMap(),
+        state.value, initialCommentIds, hideDelayedComments, hideDeadComments, hideFlaggedComments, searchableTextById,
     )
 
     companion object {
@@ -262,7 +263,7 @@ class CommentThreadStore {
             prepared.accountUser = input.state.accountUser
             prepared.mutableState.value = input.state
             prepared.snapshotReuseCandidates = input.state.allComments.associateBy { it.id }
-            prepared.searchableTextById.putAll(input.searchIndex)
+            prepared.searchableTextById = input.searchIndex
             val retained = if (preserveExisting) input.state.allComments
                 else input.state.allComments.take(1)
             retained.forEach { item ->
@@ -499,13 +500,13 @@ class CommentThreadStore {
         mutableState.value = state.value.copy(searchPreparing = preparing)
     }
 
+    /** Takes ownership of the completed, read-only index built by CommentSearchSession. */
     internal fun installSearchIndex(
         source: List<PortableCommentItem>,
         index: Map<Int, SearchableCommentText>,
     ) {
         if (state.value.allComments !== source) return
-        searchableTextById.clear()
-        searchableTextById.putAll(index)
+        searchableTextById = index
         publishSearch(state.value.searchQuery, preparing = false)
     }
 
@@ -545,7 +546,9 @@ class CommentThreadStore {
         allComments.addAll(comments)
         commentsById.clear()
         allComments.forEach { comment -> commentsById[comment.id] = comment }
-        searchableTextById.keys.retainAll(commentsById.keys)
+        if (searchableTextById.keys.any { it !in commentsById }) {
+            searchableTextById = searchableTextById.filterKeys { it in commentsById }
+        }
         if (initialCommentIds == null) {
             initialCommentIds = acceptedIds ?: comments.subList(1, comments.size).mapTo(HashSet(comments.size)) { it.id }
         }
@@ -585,6 +588,15 @@ class CommentThreadStore {
     private fun searchResultIds(query: String): List<Int> {
         if (allComments.size <= 1) return emptyList()
         val normalizedQuery = query.trim().lowercase()
+        // Reopening an empty query still needs to see live ID and placeholder changes.
+        // Keep the already published IDs when every row still belongs in the same position.
+        val previous = state.value.searchResultIds
+        if (normalizedQuery.isEmpty() && previous.size == allComments.size - 1 &&
+            previous.indices.all { i ->
+                val row = allComments[i + 1]
+                row.id == previous[i] && !row.isHiddenPlaceholder()
+            }
+        ) return previous
         // Build only the IDs consumed by both callers, without copying or filtering the thread
         // into intermediate lists on each query. Blank queries can reserve their maximum size.
         val ids = if (normalizedQuery.isEmpty()) {
@@ -596,10 +608,8 @@ class CommentThreadStore {
             val comment = allComments[index]
             if (comment.isHiddenPlaceholder()) continue
             if (normalizedQuery.isNotEmpty()) {
-                val source = comment.expandedAnchorText.orEmpty()
-                val cached = searchableTextById[comment.id]
-                val searchableText = cached?.takeIf { it.source == source }?.text ?: continue
-                if (normalizedQuery !in searchableText) continue
+                val cached = searchableTextById[comment.id] ?: continue
+                if (cached.source != comment.expandedAnchorText.orEmpty() || normalizedQuery !in cached.text) continue
             }
             ids.add(comment.id)
         }
@@ -875,7 +885,10 @@ class CommentThreadStore {
 
     private fun Comment.isHiddenPlaceholder(): Boolean {
         // Direct equality rejects ordinary posts by length. A string switch hashes the full text.
-        val value = text?.trim() ?: return false
+        val raw = text ?: return false
+        // The shortest placeholder is "[dead]". Most replies start with ordinary text.
+        if (raw.length < 6 || (raw[0] != '[' && !raw[0].isWhitespace())) return false
+        val value = raw.trim()
         return (hideDeadComments && value == "[dead]") ||
             (hideDelayedComments && value == "[delayed]") ||
             (hideFlaggedComments && value == "[flagged]")
