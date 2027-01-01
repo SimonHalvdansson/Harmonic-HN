@@ -688,6 +688,7 @@ fun WebLinksSettingsRoute(
             enabledTypes = reading.enabledLinkPreviews,
             previewsEnabled = reading.linkPreviewsEnabled,
             onEnabledChanged = presenter::setLinkPreview,
+            onAllEnabledChanged = presenter::setAllLinkPreviewTypes,
             onDismiss = { dialog = null },
         )
         null -> Unit

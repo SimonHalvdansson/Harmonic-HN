@@ -119,6 +119,27 @@ class SettingsPresentersTest {
     }
 
     @Test
+    fun bulkPreviewChoicesStayIndependentOfTheMasterSwitch() {
+        val links = fixture().webLinks
+        links.setBoolean(WebLinksBooleanSetting.LinkPreviewsEnabled, false)
+        links.setAllLinkPreviewTypes(true)
+        val on = links.state(fontLabel = "System")
+        assertFalse(on.linkPreviewsEnabled)
+        assertEquals(LinkPreviewType.entries.toSet(), on.enabledLinkPreviews)
+        assertTrue(on.redirectNitter)
+
+        links.setAllLinkPreviewTypes(false)
+        val off = links.state(fontLabel = "System")
+        assertFalse(off.linkPreviewsEnabled)
+        assertTrue(off.enabledLinkPreviews.isEmpty())
+        assertTrue(off.redirectNitter)
+
+        links.setLinkPreview(LinkPreviewType.GITHUB_FILE, true)
+        links.setBoolean(WebLinksBooleanSetting.LinkPreviewsEnabled, true)
+        assertEquals(setOf(LinkPreviewType.GITHUB_FILE), links.state(fontLabel = "System").enabledLinkPreviews)
+    }
+
+    @Test
     fun commentsAndWebLinksBuildStateFromSharedSettings() {
         val fixture = fixture()
         fixture.comments.setBoolean(CommentsBooleanSetting.Scrollbar, false)

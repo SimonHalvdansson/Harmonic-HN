@@ -245,6 +245,33 @@ class StoredSettingsMutatorTest {
     }
 
     @Test
+    fun allLinkPreviewTypesUseOneEditWithTheSameKeysAsIndividualChanges() {
+        val original = TestKeyValueStore()
+        val batch = object : KeyValueStore by TestKeyValueStore() {
+            var edits = 0
+
+            override fun update(block: KeyValueStore.Editor.() -> Unit) {
+                edits++
+                super<KeyValueStore>.update(block)
+            }
+        }
+        val single = StoredSettingsMutator(original)
+        val mutator = StoredSettingsMutator(batch)
+        listOf(false, true, false).forEachIndexed { index, enabled ->
+            LinkPreviewType.entries.forEach { single.setLinkPreviewEnabled(it, enabled) }
+            mutator.setAllLinkPreviewTypes(enabled)
+            assertEquals(index + 1, batch.edits)
+            for (type in LinkPreviewType.entries) {
+                assertTrue(batch.contains(type.preferenceKey))
+                assertEquals(original.getBoolean(type.preferenceKey, !enabled), batch.getBoolean(type.preferenceKey, !enabled))
+            }
+            assertEquals(original.contains(UserPreferenceKeys.REDIRECT_NITTER), batch.contains(UserPreferenceKeys.REDIRECT_NITTER))
+            assertEquals(index > 0, batch.getBoolean(UserPreferenceKeys.REDIRECT_NITTER, false))
+            assertFalse(batch.contains(UserPreferenceKeys.LINK_PREVIEWS_ENABLED))
+        }
+    }
+
+    @Test
     fun linkPreviewUpdatesUseIndependentKeysAndEnableNitterRedirectForX() {
         val store = TestKeyValueStore()
         val mutator = StoredSettingsMutator(store)

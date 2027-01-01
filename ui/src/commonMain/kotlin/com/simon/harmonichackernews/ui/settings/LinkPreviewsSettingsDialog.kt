@@ -38,6 +38,7 @@ import org.jetbrains.compose.resources.painterResource
 fun LinkPreviewsSettingsDialog(
     enabledTypes: Set<LinkPreviewType>,
     onEnabledChanged: (LinkPreviewType, Boolean) -> Unit,
+    onAllEnabledChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     previewsEnabled: Boolean = true,
 ) {
@@ -99,16 +100,8 @@ fun LinkPreviewsSettingsDialog(
         },
         neutralButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                SettingsDialogTextButton(
-                    onClick = {
-                        LinkPreviewType.entries.forEach { onEnabledChanged(it, true) }
-                    },
-                ) { Text("All on") }
-                SettingsDialogTextButton(
-                    onClick = {
-                        LinkPreviewType.entries.forEach { onEnabledChanged(it, false) }
-                    },
-                ) { Text("All off") }
+                SettingsDialogTextButton(onClick = { onAllEnabledChanged(true) }) { Text("All on") }
+                SettingsDialogTextButton(onClick = { onAllEnabledChanged(false) }) { Text("All off") }
             }
         },
         confirmButton = {

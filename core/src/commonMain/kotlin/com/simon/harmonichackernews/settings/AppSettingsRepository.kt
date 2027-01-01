@@ -248,6 +248,7 @@ class AppSettingsRepository(
 
     fun setLinkPreviewEnabled(type: LinkPreviewType, enabled: Boolean) =
         mutator.setLinkPreviewEnabled(type, enabled)
+    fun setAllLinkPreviewTypes(enabled: Boolean) = mutator.setAllLinkPreviewTypes(enabled)
 
     fun setReaderModeLineHeight(value: ReaderLineHeight) = mutator.setReaderModeLineHeight(value)
     fun setReaderModeFontSize(value: Int) = mutator.setReaderModeFontSize(value)

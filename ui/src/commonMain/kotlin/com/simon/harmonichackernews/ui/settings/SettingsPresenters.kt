@@ -245,6 +245,8 @@ class WebLinksSettingsPresenter(
     fun setLinkPreview(type: LinkPreviewType, enabled: Boolean) =
         repository.setLinkPreviewEnabled(type, enabled)
 
+    fun setAllLinkPreviewTypes(enabled: Boolean) = repository.setAllLinkPreviewTypes(enabled)
+
     fun setReaderFontSize(value: Int) = repository.setReaderModeFontSize(value)
     fun setPreload(mode: WebViewPreloadMode, minimumBattery: Int) =
         repository.setWebViewPreload(mode, minimumBattery)
