@@ -2,16 +2,19 @@
 
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -285,9 +288,17 @@ fun TitleFilterRuleEditor(
                 focusRequester = focus, onSave = ::save, alreadySaved = alreadySaved,
             )
         },
-        dismissButton = { SettingsDialogTextButton(onClick = ::dismiss, enabled = !dismissal.isClosing) { Text("Cancel") } },
+        dismissButton = {
+            androidx.compose.material3.TextButton(
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                onClick = ::dismiss, enabled = !dismissal.isClosing,
+            ) { Text("Cancel") }
+        },
         confirmButton = {
-            SettingsDialogTextButton(onClick = ::save, enabled = rule.text.isNotBlank() && !alreadySaved && !dismissal.isClosing) { Text("Save rule") }
+            androidx.compose.material3.TextButton(
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                onClick = ::save, enabled = rule.text.isNotBlank() && !alreadySaved && !dismissal.isClosing,
+            ) { Text("Save rule") }
         },
     )
 }
@@ -312,6 +323,7 @@ fun DomainFilterRuleEditor(
         if (rule != null && !alreadySaved && !dismissal.isClosing) dismissal.request { onSave(rule) }
     }
     SettingsAlertDialog(
+        animateResize = false,
         onDismissRequest = ::dismiss,
         modifier = Modifier.testTag("domain-filter-rule-editor"),
         title = { SettingsDialogTitle("Domain filter") },
@@ -349,10 +361,11 @@ internal fun TitleFilterRuleEditorContent(
     val rule = remember(text, mode) { TitleFilterRule(text.trim(), mode) }
     val examples = remember(rule) { titleFilterPreviewExamples(rule) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val tight = maxHeight < 249.dp * LocalDensity.current.fontScale
         val inlineHint = maxHeight < 80.dp
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(vertical = if (inlineHint) 0.dp else 4.dp).testTag("title-filter-rule-content"),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            verticalArrangement = Arrangement.spacedBy(if (tight) 5.dp else 12.dp)) {
             TextField(
                 state = fieldState,
                 enabled = enabled,
@@ -373,7 +386,7 @@ internal fun TitleFilterRuleEditorContent(
                 onKeyboardAction = { onSave() },
             )
             Column {
-                Text("Match", fontFamily = AppUiFontFamily, fontWeight = FontWeight.Medium)
+                if (!tight) Text("Match", fontFamily = AppUiFontFamily, fontWeight = FontWeight.Medium)
                 SegmentedSetting(
                     options = TitleFilterMatchMode.entries.map { it to it.label },
                     selected = mode,
@@ -426,15 +439,24 @@ internal fun DomainFilterRuleEditorContent(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onSave() }),
         )
-        Row(Modifier.fillMaxWidth().then(if (isIpAddress) Modifier else
-            Modifier.heightIn(min = 48.dp).toggleable(value = includeSubdomains, enabled = enabled,
-                role = Role.Switch, onValueChange = onIncludeSubdomainsChanged)),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(if (isIpAddress) "Exact IPv4 address" else "Include subdomains", fontFamily = AppUiFontFamily, fontSize = 16.sp, lineHeight = 21.sp,
-                modifier = Modifier.weight(1f).padding(end = 8.dp))
-            if (!isIpAddress) Switch(checked = includeSubdomains, onCheckedChange = null,
-                enabled = enabled && !isIpAddress,
-                modifier = Modifier.sizeIn(minWidth = 52.dp, minHeight = 48.dp).testTag("include-filter-subdomains"))
+        AnimatedContent(
+            targetState = isIpAddress,
+            transitionSpec = {
+                (fadeIn(tween(130, 55)) togetherWith fadeOut(tween(85)))
+                    .using(SizeTransform { _, _ -> tween(185) })
+            },
+            label = "Subdomain eligibility",
+        ) { ip ->
+            Row(Modifier.fillMaxWidth().then(if (ip) Modifier else
+                Modifier.heightIn(min = 48.dp).toggleable(value = includeSubdomains, enabled = enabled && !isIpAddress,
+                    role = Role.Switch, onValueChange = onIncludeSubdomainsChanged)),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(if (ip) "Exact IPv4 address" else "Include subdomains", fontFamily = AppUiFontFamily, fontSize = 16.sp, lineHeight = 21.sp,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp))
+                if (!ip) Switch(checked = includeSubdomains, onCheckedChange = null,
+                    enabled = enabled && !isIpAddress,
+                    modifier = Modifier.sizeIn(minWidth = 52.dp, minHeight = 48.dp).testTag("include-filter-subdomains"))
+            }
         }
         if (legacyRule) Text(
             "This saved rule uses the previous contains-text matching. Saving replaces it with the hostname rule shown here.",
@@ -453,8 +475,15 @@ internal fun DomainFilterRuleEditorContent(
                     customTest = testing
                 },
             )
-            Box(Modifier.fillMaxWidth().heightIn(min = 144.dp)) {
-                if (customTest) {
+            AnimatedContent(
+                targetState = customTest,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 144.dp),
+                transitionSpec = {
+                    (fadeIn(tween(135, 65)) togetherWith fadeOut(tween(90))).using(null)
+                },
+                label = "Test a URL",
+            ) { testing ->
+                if (testing) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextField(value = testDomain, onValueChange = { testDomain = it },
                             shape = TextFieldDefaults.roundedShape, colors = harmonicTextFieldColors(),
@@ -462,13 +491,24 @@ internal fun DomainFilterRuleEditorContent(
                             label = { Text("Domain or URL to test") }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
                         val checked = DomainFilterHostPolicy.normalize(testDomain)
-                        when {
-                            rule == null -> SettingsDialogBodyText("Enter a valid rule above to check a URL.")
-                            testDomain.isBlank() -> SettingsDialogBodyText("Check whether this rule would hide a link.")
-                            checked == null -> Text("Enter a valid domain or URL.", color = MaterialTheme.colorScheme.error)
-                            else -> RulePreviewResult(checked, rule.matchesHost(checked))
+                        AnimatedContent(
+                            targetState = when {
+                                rule == null -> 0
+                                testDomain.isBlank() -> 1
+                                checked == null -> 2
+                                else -> 3
+                            },
+                            transitionSpec = { (fadeIn(tween(120, 45)) togetherWith fadeOut(tween(75))).using(null) },
+                            label = "Test URL status",
+                        ) { status ->
+                            when (status) {
+                                0 -> SettingsDialogBodyText("Enter a valid rule above to check a URL.")
+                                1 -> SettingsDialogBodyText("Check whether this rule would hide a link.")
+                                2 -> Text("Enter a valid domain or URL.", color = MaterialTheme.colorScheme.error)
+                                else -> if (checked != null && rule != null) RulePreviewResult(checked, rule.matchesHost(checked))
+                            }
                         }
-                        LaunchedEffect(Unit) { if (enabled) testFocus.requestFocus() }
+                        LaunchedEffect(Unit) { if (enabled && customTest) testFocus.requestFocus() }
                     }
                 } else RulePreview(examples, if (rule == null) "Enter a valid hostname to see how it matches." else null,
                     showTitle = false)

@@ -1,5 +1,11 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,16 +55,24 @@ fun LinkPreviewsSettingsDialog(
         title = {
             Column {
                 SettingsDialogTitle("Link previews")
-                Text(
-                    text = "${enabledTypes.size} of ${LinkPreviewType.entries.size} types selected. " +
-                        if (previewsEnabled) "Previews appear above comments."
-                        else "Previews are off. Your choices are saved.",
-                    modifier = Modifier.padding(top = 6.dp, end = 16.dp, bottom = 10.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontFamily = AppUiFontFamily,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                )
+                AnimatedContent(
+                    targetState = enabledTypes.size,
+                    transitionSpec = {
+                        (fadeIn(tween(115, 55)) togetherWith fadeOut(tween(80)))
+                            .using(SizeTransform { _, _ -> tween(170) })
+                    }, label = "Selected preview types"
+                ) { total ->
+                    Text(
+                        text = "$total of ${LinkPreviewType.entries.size} types selected. " +
+                            if (previewsEnabled) "Previews appear above comments."
+                            else "Previews are off. Your choices are saved.",
+                        modifier = Modifier.padding(top = 6.dp, end = 16.dp, bottom = 10.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontFamily = AppUiFontFamily,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    )
+                }
             }
         },
         edgeToEdgeContent = true,
@@ -101,15 +115,15 @@ fun LinkPreviewsSettingsDialog(
             }
         },
         neutralButton = {
+            val canSelect = enabledTypes.size != LinkPreviewType.entries.size || !redirectNitter
+            val canClear = enabledTypes.isNotEmpty()
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (enabledTypes.isEmpty()) {
-                    SettingsDialogTextButton(onClick = { onAllEnabledChanged(true) }) { Text("Select all") }
-                } else if (enabledTypes.size == LinkPreviewType.entries.size && redirectNitter) {
-                    SettingsDialogTextButton(onClick = { onAllEnabledChanged(false) }) { Text("Clear") }
-                } else {
-                    SettingsDialogTextButton(onClick = { onAllEnabledChanged(true) }) { Text("Select all") }
-                    SettingsDialogTextButton(onClick = { onAllEnabledChanged(false) }) { Text("Clear") }
-                }
+                androidx.compose.material3.TextButton(contentPadding = PaddingValues(horizontal = 9.dp),
+                    onClick = { onAllEnabledChanged(true) }, enabled = canSelect,
+                ) { Text("Select all") }
+                androidx.compose.material3.TextButton(contentPadding = PaddingValues(horizontal = 9.dp),
+                    onClick = { onAllEnabledChanged(false) }, enabled = canClear,
+                ) { Text("Clear") }
             }
         },
         confirmButton = {

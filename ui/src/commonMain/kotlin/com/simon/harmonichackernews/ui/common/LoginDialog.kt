@@ -73,9 +73,9 @@ private sealed interface LoginStatus {
     data class Error(val message: String) : LoginStatus
 }
 
-private const val LOGIN_STATUS_FADE_IN_MILLIS = 180
-private const val LOGIN_STATUS_FADE_OUT_MILLIS = 120
-private const val LOGIN_STATUS_RESIZE_MILLIS = 220
+private const val LOGIN_STATUS_FADE_IN_MILLIS = 135
+private const val LOGIN_STATUS_FADE_OUT_MILLIS = 80
+private const val LOGIN_STATUS_RESIZE_MILLIS = 165
 
 // Kept only with the dialog's saved UI state, alongside its existing username/password draft.
 // Native CAPTCHA views may reload after recreation; the pending operation must remain available.
@@ -177,6 +177,7 @@ fun LoginDialog(
     }
 
     SettingsAlertDialog(
+        animateResize = false,
         onDismissRequest = ::dismissLogin,
         modifier = Modifier.testTag("login-dialog"),
         properties = DialogProperties(dismissOnBackPress = canInteract, dismissOnClickOutside = canInteract),
@@ -311,7 +312,7 @@ fun LoginDialog(
                         (fadeIn(
                             tween(
                                 durationMillis = LOGIN_STATUS_FADE_IN_MILLIS,
-                                delayMillis = resizeDelay + LOGIN_STATUS_RESIZE_MILLIS,
+                                    delayMillis = resizeDelay + 75,
                             ),
                         ) togetherWith fadeOut(tween(LOGIN_STATUS_FADE_OUT_MILLIS)))
                             .using(

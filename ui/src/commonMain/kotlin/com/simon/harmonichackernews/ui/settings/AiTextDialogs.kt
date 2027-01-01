@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -107,11 +108,14 @@ fun AiSummaryTextDialog(
     fun dismiss() { if (!saving) dismissal.request(onDismiss) }
 
     SettingsAlertDialog(
+        animateResize = false,
+        compactActions = true,
         onDismissRequest = ::dismiss,
         properties = DialogProperties(
             dismissOnBackPress = !saving && !dismissal.isClosing,
             dismissOnClickOutside = !saving && !dismissal.isClosing,
         ),
+        scrollableContent = true,
         title = { SettingsDialogTitle(title) },
         text = {
             CompleteSettingsDialogDismissal(dismissal)
@@ -126,7 +130,7 @@ fun AiSummaryTextDialog(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .animateContentSize()
+                    .animateContentSize(tween(205))
                     .padding(top = 4.dp)
                     .then(
                         if (maxLines <= 1 && maxLength == null && displayedError == null) {
@@ -184,15 +188,15 @@ fun AiSummaryTextDialog(
             )
         },
         confirmButton = {
-            SettingsDialogTextButton(onClick = { save() }, enabled = !saving && !dismissal.isClosing && lengthError == null &&
+            SettingsDialogTextButton(compact = true, onClick = { save() }, enabled = !saving && !dismissal.isClosing && lengthError == null &&
                 (maxLength == null || allowEmpty || normalizedValue.isNotEmpty())) { Text("Save") }
         },
         dismissButton = {
-            SettingsDialogTextButton(onClick = ::dismiss, enabled = !saving && !dismissal.isClosing) { Text("Cancel") }
+            SettingsDialogTextButton(compact = true, onClick = ::dismiss, enabled = !saving && !dismissal.isClosing) { Text("Cancel") }
         },
         neutralButton = if (showReset) {
             {
-                SettingsDialogTextButton(
+                SettingsDialogTextButton(compact = true,
                     onClick = {
                         error = null
                         value = defaultValue
@@ -236,6 +240,8 @@ fun AiSummaryBaseUrlDialog(
     fun dismiss() = dismissal.request(onDismiss)
 
     SettingsAlertDialog(
+        animateResize = false,
+        compactActions = true,
         onDismissRequest = ::dismiss,
         properties = DialogProperties(
             dismissOnBackPress = !dismissal.isClosing,
@@ -283,7 +289,7 @@ fun AiSummaryBaseUrlDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .animateContentSize()
+                        .animateContentSize(tween(205))
                         .padding(top = 10.dp)
                         .focusRequester(focusRequester),
                     label = { Text("Base URL") },
@@ -301,10 +307,10 @@ fun AiSummaryBaseUrlDialog(
             }
         },
         confirmButton = {
-            SettingsDialogTextButton(onClick = { save() }, enabled = !dismissal.isClosing) { Text("Save") }
+            SettingsDialogTextButton(compact = true, onClick = { save() }, enabled = !dismissal.isClosing) { Text("Save") }
         },
         dismissButton = {
-            SettingsDialogTextButton(onClick = ::dismiss, enabled = !dismissal.isClosing) { Text("Cancel") }
+            SettingsDialogTextButton(compact = true, onClick = ::dismiss, enabled = !dismissal.isClosing) { Text("Cancel") }
         },
     )
 }

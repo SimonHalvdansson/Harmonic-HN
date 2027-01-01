@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.settings.UserAvatarOptions
 import com.simon.harmonichackernews.settings.UserTagColor
@@ -38,7 +40,6 @@ import com.simon.harmonichackernews.ui.common.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -97,6 +98,7 @@ fun UserSettingsDialog(
     // The host's saveable registry survives native dialog window recreation.
     val listState = rememberLazyListState()
     SettingsAlertDialog(
+        animateResize = false,
         onDismissRequest = onDismiss,
         edgeToEdgeContent = true,
         scrollableContent = true,
@@ -178,7 +180,11 @@ internal fun UserProfileDialogContent(
         item {
             AnimatedContent(
                 targetState = state,
-                transitionSpec = { (fadeIn(tween(120)) togetherWith fadeOut(tween(90))).using(null) },
+                transitionSpec = {
+                    (fadeIn(tween(115, 57)) togetherWith fadeOut(tween(65))).using(
+                        SizeTransform { _, _ -> tween(170) },
+                    )
+                },
                 label = "user content",
             ) { current ->
                 when (current) {
@@ -302,8 +308,8 @@ private fun UserLoadedContent(
         targetState = confirmingBlock,
         modifier = Modifier.fillMaxWidth(),
         transitionSpec = {
-            (fadeIn(tween(180, delayMillis = 80)) togetherWith fadeOut(tween(100)))
-                .using(null)
+            (fadeIn(tween(135, delayMillis = 98)) togetherWith fadeOut(tween(80)))
+                .using(SizeTransform { _, _ -> tween(225) })
         },
         label = "block user confirmation",
     ) { confirmBlock ->
@@ -355,7 +361,10 @@ private fun UserLoadedContent(
                 modifier = Modifier.padding(top = 8.dp),
             )
 
-            if (identityResolved && !ownProfile) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = identityResolved && !ownProfile,
+                enter = fadeIn(tween(120, 115)), exit = fadeOut(tween(70)),
+            ) {
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) {

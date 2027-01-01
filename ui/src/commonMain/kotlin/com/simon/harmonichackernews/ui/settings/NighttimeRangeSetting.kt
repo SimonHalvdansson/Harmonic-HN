@@ -2,6 +2,11 @@
 
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -48,7 +53,7 @@ internal fun NighttimeRangeSetting(
     var editSession by rememberSaveable { mutableIntStateOf(0) }
     var draft by remember(editSession, is24Hour) { mutableStateOf(schedule) }
     val shown = if (expanded) draft else schedule
-    val rotation by animateFloatAsState(if (expanded) 180f else 0f, tween(240), label = "Timed range caret")
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f, tween(if (expanded) 255 else 195), label = "Timed range caret")
     Column(Modifier.fillMaxWidth().themeBackground { settingsCardBackground }) {
         SettingRow(
             title = "Timed range",
@@ -72,8 +77,8 @@ internal fun NighttimeRangeSetting(
         )
         if (enabled) AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(tween(240), expandFrom = Alignment.Top),
-            exit = shrinkVertically(tween(240), shrinkTowards = Alignment.Top),
+            enter = expandVertically(tween(255), expandFrom = Alignment.Top) + fadeIn(tween(145, 60)),
+            exit = shrinkVertically(tween(195), shrinkTowards = Alignment.Top) + fadeOut(tween(110)),
         ) {
             key(editSession, is24Hour) {
                 NighttimeRangeEditor(
@@ -117,14 +122,33 @@ internal fun NighttimeRangeEditor(
         )
         Spacer(Modifier.height(12.dp))
         val local = LocalDensity.current
-        key(editingEnd) {
+        AnimatedContent(
+            targetState = editingEnd,
+            transitionSpec = {
+                (fadeIn(tween(120, 65)) togetherWith fadeOut(tween(80))).using(null)
+            }, contentAlignment = Alignment.Center, label = "Edit range endpoint",
+        ) { until ->
             // The Material numeric cells have a fixed height. Keep Android’s
             // non-linear font scaling where the large clock numerals already fit.
             val clock = if (with(local) { 56.sp.toDp() } > 63.dp) {
                 Density(local.density, 1.06f)
             } else local
-            CompositionLocalProvider(LocalDensity provides clock) {
-                TimeScroll(state = if (editingEnd) end else start, shapes = TimePickerDefaults.shapes())
+            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val target = if (is24Hour) 219f else 284f
+                val wanted = (target - maxWidth.value).coerceIn(0f, 28f).dp
+                val fit = ((maxWidth + wanted).value / target).coerceIn(0.5f, 1f)
+                val measure = Density(clock.density * fit, clock.fontScale)
+                Box(Modifier.layout { measurable, constraints ->
+                        val allowance = wanted.roundToPx()
+                        val content = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + allowance))
+                        layout(constraints.maxWidth, content.height) {
+                            content.placeRelative((constraints.maxWidth - content.width) / 2, 0)
+                        }
+                }) {
+                    CompositionLocalProvider(LocalDensity provides measure) {
+                        TimeScroll(state = if (until) end else start, shapes = TimePickerDefaults.shapes())
+                    }
+                }
             }
         }
         @Composable fun duration(modifier: Modifier, align: TextAlign) {
