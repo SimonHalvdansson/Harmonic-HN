@@ -270,6 +270,8 @@ class AppearanceSettingsPresenter(
             styleLabel = WelcomePreset.current(settings).name,
             themeLabel = themeLabel,
             fontLabel = fontLabel,
+            typeface = settings.story.fontChoice,
+            tintConfig = settings.story.paletteTintConfigKey,
             paletteTintSummary = if (tintEnabled) {
                 PaletteTintPreferences.summary(settings.story.paletteTintConfigKey)
             } else {

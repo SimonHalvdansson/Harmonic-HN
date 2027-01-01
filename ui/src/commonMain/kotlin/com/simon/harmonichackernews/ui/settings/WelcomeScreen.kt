@@ -206,6 +206,34 @@ internal fun WelcomeScreenContent(
                             .padding(horizontal = 16.dp).padding(top = 16.dp)
                             .welcomeEntrance(entranceTime, order = 2).testTag("welcome-presets"),
                     )
+                    // Reserve the tallest caption, including at large text sizes, so switching a
+                    // preset never changes the scroll range below the user's finger.
+                    Layout(
+                        modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
+                            .welcomeEntrance(entranceTime, order = 2),
+                        content = {
+                            WelcomePreset.entries.forEach { candidate ->
+                                Text(
+                                    text = when (candidate) {
+                                        WelcomePreset.Glass -> "Translucent controls and photo backdrops"
+                                        WelcomePreset.Expressive -> "Tinted cards and rounded text"
+                                        WelcomePreset.Simple -> "A compact list without image previews"
+                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontFamily = AppUiFontFamily,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = if (candidate == preset) Modifier else Modifier.clearAndSetSemantics { },
+                                )
+                            }
+                        },
+                    ) { children, constraints ->
+                        val captions = children.map { it.measure(constraints.copy(minHeight = 0)) }
+                        layout(constraints.maxWidth, captions.maxOf { it.height }) {
+                            captions[preset.ordinal].placeRelative(0, 0)
+                        }
+                    }
                 }
 
             }
@@ -381,13 +409,15 @@ private fun WelcomePresetSelector(
         fontFamily = AppHeadlineFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp,
     )
     val widths = WelcomePreset.entries.map { candidate ->
-        with(LocalDensity.current) { measurer.measure(candidate.name, labelStyle).size.width.toDp() + 18.dp }
+        with(LocalDensity.current) { measurer.measure(candidate.name, labelStyle).size.width.toDp() + 43.dp }
     }
     val button: @Composable (WelcomePreset, Modifier) -> Unit = { candidate, size ->
         HarmonicFilterButton(
             label = candidate.name, selected = preset == candidate, position = candidate.ordinal,
             colors = colors, onClick = { onSelect(candidate) }, modifier = size,
             fontFamily = if (candidate.cards) AppHeadlineFontFamily else AppUiFontFamily,
+            icon = Res.drawable.ic_check,
+            showIcon = preset == candidate,
             animateSelection = true,
         )
     }
