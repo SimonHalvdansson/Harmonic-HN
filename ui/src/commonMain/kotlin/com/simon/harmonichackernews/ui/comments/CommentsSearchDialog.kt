@@ -1,22 +1,37 @@
 package com.simon.harmonichackernews.ui.comments
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import com.simon.harmonichackernews.adapters.CommentDisplaySettings
 import com.simon.harmonichackernews.presentation.PortableCommentItem
+import com.simon.harmonichackernews.resources.Res
+import com.simon.harmonichackernews.resources.ic_reply
 import com.simon.harmonichackernews.ui.content.CommentRow
 import com.simon.harmonichackernews.ui.content.rememberContentTypography
 import com.simon.harmonichackernews.ui.common.rememberTimeOnResume
@@ -30,6 +45,7 @@ import com.simon.harmonichackernews.ui.common.PlatformDisableDialogWindowAnimati
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import com.simon.harmonichackernews.utils.CollectedReferenceLinks
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 internal fun CommentResultsDialog(
@@ -40,6 +56,10 @@ internal fun CommentResultsDialog(
     linkPreview: @Composable () -> Unit,
 ) {
     val latest = controller.latestRepliesVisible
+    // Resolve only against visible parents. A hidden author must stay hidden.
+    val authors = remember(controller.visibleComments) {
+        controller.visibleComments.associate { it.comment.id to it.comment.by }
+    }
     CommentResultsDialog(
         results = if (latest) {
             CommentResults.Latest(controller.story.id, controller.story.title)
@@ -50,6 +70,7 @@ internal fun CommentResultsDialog(
             )
         },
         settings = settings,
+        replyParents = authors,
         storyAuthor = controller.story.by,
         accountUser = controller.accountUser,
         maxDialogHeight = maxDialogHeight,
@@ -101,6 +122,7 @@ fun CommentResultsDialog(
         GraphicsLayer?,
     ) -> Unit,
     foreground: (@Composable BoxScope.() -> Unit)? = null,
+    replyParents: Map<Int, String?> = emptyMap(),
 ) {
     val dismissal = remember { SettingsDialogDismissState() }
     // The native dialog has its own saveable registry. Keep its draft and scroll in the host's
@@ -141,8 +163,27 @@ fun CommentResultsDialog(
             PlatformDisableDialogWindowAnimations()
             CompleteSettingsDialogDismissal(dismissal)
             val row: @Composable (PortableCommentItem) -> Unit = { comment ->
+                val replyTo = replyParents[comment.parent]
                 CommentRow(
                     comment = comment,
+                    headerAction = if (replyTo.isNullOrBlank() || replyTo == comment.by) null else {
+                        {
+                            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                            Row(
+                                Modifier.widthIn(max = 108.dp).clearAndSetSemantics {
+                                    contentDescription = "In reply to $replyTo"
+                                },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(painterResource(Res.drawable.ic_reply), null, Modifier.size(15.dp), tint = muted)
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    replyTo, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    color = muted, fontFamily = AppUiFontFamily, fontSize = 12.sp,
+                                )
+                            }
+                        }
+                    },
                     style = itemStyle,
                     typography = rowTypography,
                     age = remember(comment.time, resumedAt) { ItemTimeFormatter.formatNow(comment.time) },

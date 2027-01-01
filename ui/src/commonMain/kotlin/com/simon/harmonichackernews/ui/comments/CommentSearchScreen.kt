@@ -2,6 +2,7 @@ package com.simon.harmonichackernews.ui.comments
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,13 +25,18 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.presentation.PortableCommentItem
+import com.simon.harmonichackernews.ui.common.TextButton
 import com.simon.harmonichackernews.ui.common.fadingScrollEdges
 import com.simon.harmonichackernews.ui.content.PrefetchCommentContent
 import com.simon.harmonichackernews.ui.settings.RequestSettingsDialogFocus
@@ -50,27 +56,25 @@ fun CommentSearchScreen(
 ) {
     val focusRequester = remember { FocusRequester() }
     RequestSettingsDialogFocus(focusRequester, enabled = requestFocus)
-    val matchLabel = if (visibleComments.size == 1) "MATCH" else "MATCHES"
-
+    val size = visibleComments.size
+    val emptyQuery = fieldState.text.isBlank()
+    val matchLabel = when {
+        preparing -> "Searching…"
+        emptyQuery -> if (size == 1) "1 comment" else "$size comments"
+        size == 0 -> "No matches"
+        size == 1 -> "1 match"
+        else -> "$size matches"
+    }
     CommentResultsLayout(
         listState = listState,
         visibleComments = visibleComments,
         collectLinks = collectLinks,
+        steadyHeight = true,
         header = { compact ->
-            if (!compact) {
-                Text(
-                    text = if (preparing) "Searching…" else "(${visibleComments.size} $matchLabel)",
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                        .padding(top = 16.dp, bottom = 2.dp),
-                    color = mutedColor,
-                    fontFamily = fontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center,
-                )
-            }
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 24.dp),
+                Modifier.fillMaxWidth().padding(
+                    horizontal = if (compact) 12.dp else 18.dp, vertical = if (compact) 2.dp else 0.dp,
+                ).padding(top = if (compact) 0.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 com.simon.harmonichackernews.ui.common.DialogSearchField(
@@ -80,16 +84,36 @@ fun CommentSearchScreen(
                 )
                 if (compact) {
                     Text(
-                        text = if (preparing) "Searching…" else "${visibleComments.size} $matchLabel",
-                        modifier = Modifier.padding(start = 12.dp, end = 4.dp),
-                        color = mutedColor,
-                        fontFamily = fontFamily,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        matchLabel, Modifier.padding(start = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        fontFamily = fontFamily, color = mutedColor, fontSize = 12.sp,
                     )
                 }
             }
+            if (!compact) Text(
+                matchLabel, Modifier.fillMaxWidth().padding(start = 26.dp, end = 16.dp, top = 10.dp, bottom = 2.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                color = mutedColor, fontFamily = fontFamily,
+                fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium,
+            )
         },
+        footer = if (size == 0 && !preparing && !emptyQuery) {
+            {
+                Column(
+                    Modifier.fillParentMaxWidth().fillParentMaxHeight(.84f).padding(horizontal = 26.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        "Try a shorter word or phrase.",
+                        textAlign = TextAlign.Center, color = mutedColor,
+                        fontFamily = fontFamily, fontSize = 15.sp, lineHeight = 20.sp,
+                    )
+                    TextButton(onClick = { fieldState.clearText(); focusRequester.requestFocus() }) {
+                        Text("Show all comments", fontFamily = fontFamily)
+                    }
+                }
+            }
+        } else null,
         commentContent = commentContent,
     )
 }
@@ -102,6 +126,7 @@ internal fun CommentResultsLayout(
     collectLinks: Boolean,
     header: @Composable (compact: Boolean) -> Unit,
     footer: (@Composable LazyItemScope.() -> Unit)? = null,
+    steadyHeight: Boolean = false,
     commentContent: @Composable (PortableCommentItem) -> Unit,
 ) {
     val listMaxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * 0.62f }
@@ -114,7 +139,7 @@ internal fun CommentResultsLayout(
             header(compact)
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = listMaxHeight)
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = steadyHeight).heightIn(max = listMaxHeight)
                     .fadingScrollEdges(topScroll = {
                         if (listState.firstVisibleItemIndex > 0) Float.POSITIVE_INFINITY
                         else listState.firstVisibleItemScrollOffset.toFloat()
