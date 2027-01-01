@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.settings
 
+import com.simon.harmonichackernews.resources.ic_chevron_right
 import com.simon.harmonichackernews.settings.UserTagColor
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import com.simon.harmonichackernews.ui.theme.themeBackground
@@ -54,6 +55,7 @@ data class FiltersTagsSettingsUiState(
     val legacyBlockedUserCount: Int = 0,
     val titleFilterCount: Int = 0,
     val domainFilterCount: Int = 0,
+    val unslopAdded: Boolean = false,
 )
 
 @Composable
@@ -119,8 +121,10 @@ fun FiltersTagsSettingsScreen(
                 )
                 SettingsDivider()
                 SettingRow(
-                    title = "Hide AI posts",
-                    summary = "Using unslop.news RSS",
+                    title = "Feed without AI posts",
+                    summary = if (state.unslopAdded) "unslop.news is in your feed menu"
+                        else "Add unslop.news as a separate feed",
+                    trailing = { Icon(painterResource(Res.drawable.ic_chevron_right), null) },
                     icon = Res.drawable.ic_feed_unslop,
                     onClick = onAdditionalFrontpagesRequested,
                 )
@@ -151,9 +155,10 @@ fun FiltersTagsSettingsScreen(
                         if (tags.isEmpty()) {
                             SettingRow(
                                 title = "No active user tags",
+                                summary = "Open someone’s profile and choose Set tag.",
                                 icon = null,
-                                enabled = false,
-                                onClick = {},
+                                enabled = true,
+                                onClick = null,
                             )
                         } else {
                             tags.forEachIndexed { index, entry ->

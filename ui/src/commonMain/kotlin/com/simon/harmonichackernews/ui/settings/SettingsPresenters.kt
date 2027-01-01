@@ -363,6 +363,7 @@ class FiltersTagsSettingsPresenter(
             legacyBlockedUserCount = filters.legacyUsers().size,
             titleFilterCount = filters.titleRules().size,
             domainFilterCount = filters.domainRules().size,
+            unslopAdded = com.simon.harmonichackernews.StoryType.UNSLOP.label in snapshot.story.additionalFrontpages,
             hideJobs = snapshot.story.hideJobs,
             hideDeadPosts = snapshot.story.hideDeadPosts,
         )
