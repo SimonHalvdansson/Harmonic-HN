@@ -120,7 +120,7 @@ mlkit-language-id = "com.google.mlkit:language-id:17.0.6"
 mlkit-genai-tts = "com.google.mlkit:genai-text-to-speech:1.0.0-alpha1"
 mlkit-genai-embedding = "com.google.mlkit:genai-embedding:1.0.0-alpha1"
 mlkit-genai-prompt = "com.google.mlkit:genai-prompt:1.0.0-beta5"
-mlkit-genai-schema-compiler = "com.google.mlkit:genai-schema-compiler:1.0.0-alpha2"
+mlkit-genai-schema-compiler = "com.google.mlkit:genai-schema-compiler:1.0.0"
 litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
 litertlm-jvm = { module = "com.google.ai.edge.litertlm:litertlm-jvm", version.ref = "litertlm" }
 play-feature-delivery = "com.google.android.play:feature-delivery:2.1.0"
