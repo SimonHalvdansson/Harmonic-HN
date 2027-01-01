@@ -29,6 +29,36 @@ internal data class PreviewMathSegment(
 // constraints and bounding the size of the formula's canvas, independently of font scale.
 private const val MAX_PREVIEW_MATH_DIMENSION_PX = 4096f
 
+// The renderer can measure its own error label instead of an oversized formula. Reject
+// extreme layout lengths before measurement so the preview keeps the original delimiters.
+private val previewMathLength = Regex(
+    """[{\[]\s*[+-]?(\d+(?:\.\d*)?)\s*(pt|px|mm|cm|in|em|ex|mu|bp|pc|dd|cc|sp)\s*[}\]]""",
+    RegexOption.IGNORE_CASE,
+)
+
+private fun hasOversizedMathLength(latex: String, density: Float, emPx: Float): Boolean =
+    previewMathLength.findAll(latex).any { match ->
+        val (number, unit) = match.destructured
+        val value = number.toFloatOrNull() ?: return@any true
+        // Match latex-renderer's dimension units, including TeX scaled points.
+        val pixelsPerUnit = when (unit.lowercase()) {
+            "px" -> 1f
+            "em" -> emPx
+            "ex" -> emPx / 2f
+            "mu" -> emPx / 18f
+            "mm" -> 3.78f * density
+            "cm" -> 37.8f * density
+            "in" -> 96f * density
+            "bp" -> 1.00375f * density
+            "pc" -> 12f * density
+            "dd" -> 1.07f * density
+            "cc" -> 12.84f * density
+            "sp" -> density / 65536f
+            else -> density
+        }
+        value * pixelsPerUnit > MAX_PREVIEW_MATH_DIMENSION_PX
+    }
+
 private fun LatexDimensions.isSafeForPreview(): Boolean =
     widthPx.isFinite() && widthPx > 0f && widthPx <= MAX_PREVIEW_MATH_DIMENSION_PX &&
         heightPx.isFinite() && heightPx > 0f && heightPx <= MAX_PREVIEW_MATH_DIMENSION_PX &&
@@ -98,7 +128,8 @@ internal fun MathPreviewText(
 ) {
     val segments = remember(text) { previewMathSegments(text) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+        val density = LocalDensity.current
+        val widthPx = with(density) { maxWidth.toPx() }
         val config = remember(fontSize, color, widthPx) {
             LatexConfig(
                 fontSize = fontSize,
@@ -107,9 +138,11 @@ internal fun MathPreviewText(
             )
         }
         val measurer = rememberLatexMeasurer(config)
-        val formulas = remember(segments, config, measurer) {
+        val formulas = remember(segments, config, measurer, density) {
+            val emPx = with(density) { fontSize.toPx() }
             segments.mapIndexedNotNull { index, segment ->
                 segment.latex?.let { latex ->
+                    if (hasOversizedMathLength(latex, density.density, emPx)) return@mapIndexedNotNull null
                     val mathStyle = if (segment.display) "\\displaystyle " else "\\textstyle "
                     val source = mathStyle + latex
                     val dimensions = measurer.measure(source, config)

@@ -24,6 +24,8 @@ class MathPreviewTextRenderingTest {
             "\\rule{1000000000pt}{1000000000pt}",
             "\\rule{1pt}{1000000000pt}",
             "\\rule{1000000000pt}{1pt}",
+            "\\rule{3000in}{1pt}",
+            "\\rule{1pt}{20000em}",
         )) {
             for (display in listOf(false, true)) {
                 val delimiter = if (display) "${'$'}${'$'}" else "${'$'}"
@@ -37,8 +39,10 @@ class MathPreviewTextRenderingTest {
 
     @Test
     fun ordinaryFormulasStillUseMathRendering() = SwingUtilities.invokeAndWait {
-        val text = "Before ${'$'}x^2${'$'} after."
-        assertFalse(render(text, math = false).contentEquals(render(text, math = true)))
+        for (formula in listOf("x^2", "\\rule{65536sp}{1pt}", "10^{1000000000}")) {
+            val text = "Before ${'$'}$formula${'$'} after."
+            assertFalse(render(text, math = false).contentEquals(render(text, math = true)), text)
+        }
     }
 
     private fun render(text: String, math: Boolean): IntArray {
