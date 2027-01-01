@@ -87,9 +87,9 @@ internal fun settingsSearchCatalog(
     }
     page(SettingsSection.PaletteTint, "image color colour vibrant muted saturation")
     page(SettingsSection.StoriesHeader, "frontpage selector tabs dropdown compact")
-    page(SettingsSection.ClickedPosts, "grey dim fade read stories viewed opacity")
+    page(SettingsSection.ClickedPosts, "gray grey grayed dim fade read stories viewed opacity background")
     group(SettingsSection.ClickedPosts, "Appearance",
-        "Opacity multiplier" to "dim fade transparency alpha clicked read",
+        "Read post opacity" to "dim fade transparency alpha clicked read multiplier",
         "Apply to background" to "dim fade filled tinted clicked read")
     page(SettingsSection.Stories, "posts frontpage feed articles")
     page(SettingsSection.Comments, "discussion threads replies")
@@ -174,8 +174,7 @@ internal fun settingsSearchCatalog(
     group(SettingsSection.Stories, "Read posts",
         "Swipe to hide" to "gesture dismiss posts left right",
         "When I open a post" to "clicked read stories viewed history hide gray grey dim",
-        "When I scroll past a post" to "scroll past seen gray dim mark read history automatic",
-        "Grayed-out appearance" to "grey dim fade opacity background")
+        "When I scroll past a post" to "scroll past seen gray dim mark read history automatic")
 
     group(SettingsSection.Comments, "Comments display",
         "Display style" to "flat filled raised outlined cards border",
@@ -269,7 +268,7 @@ internal fun settingsSearchCatalog(
         "Filter by domain" to "website block mute hide url exclude blacklist",
         "Blocked users" to "mute ignore hide authors blacklist",
         "Hide job posts" to "jobs hiring employment recruiting",
-        "Hide AI posts" to "artificial intelligence unslop news filter")
+        "Feed without AI posts" to "hide AI posts artificial intelligence unslop news filter frontpages RSS")
     group(SettingsSection.AiSummary, "",
         "Enable AI features" to "ask summarize summarise artificial intelligence toggle")
     if (availability.cloudAiSupported && availability.cloudAi) group(SettingsSection.AiSummary, "Large language model",

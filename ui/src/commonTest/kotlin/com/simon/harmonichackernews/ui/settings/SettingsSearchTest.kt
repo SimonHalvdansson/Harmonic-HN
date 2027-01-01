@@ -8,6 +8,33 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SettingsSearchTest {
+    @Test fun shorterQueryOffersOnlyUsefulSearches() {
+        val index = SettingsSearchIndex(entries())
+        assertEquals("font", index.shorterQuery(" font  sixe "))
+        assertEquals("Dark mode", index.shorterQuery("Dark mode test"))
+        assertEquals(null, index.shorterQuery("unknown"))
+        assertEquals(null, index.shorterQuery("zzzzzzz test"))
+    }
+
+    @Test fun searchLocationsDoNotRepeatGroupAndPageNames() {
+        // The generic test catalogue uses enum names. Use the actual page title here to
+        // exercise the duplicated segment from the production Color scheme page.
+        val localized = settingsSearchCatalog(labels + (SettingsSection.Theme to "Color scheme"), SettingsSearchAvailability())
+        val black = localized.first { it.title == "Pure black dark mode" }
+        assertEquals("Color scheme", settingsSearchLocation(black, recent = false))
+        assertEquals("Appearance › Color scheme", settingsSearchLocation(black, recent = true))
+        val font = entries().first { it.title == "Font" && it.settingTitle == null }
+        assertEquals(null, settingsSearchLocation(font, recent = false))
+        assertEquals("Appearance", settingsSearchLocation(font, recent = true))
+        assertEquals("Font › Text size", settingsSearchLocation(target("Story text size"), recent = false))
+        assertEquals("Color scheme › Night schedule", settingsSearchLocation(localized.first { it.title == "Use a nighttime color scheme" }, recent = false))
+    }
+
+    @Test fun theSuggestedSearchTermsHaveResults() {
+        val index = SettingsSearchIndex(entries())
+        for (query in listOf("Font", "Dark mode", "Glass", "Hidden comments")) assertTrue(index.search(query).isNotEmpty(), query)
+    }
+
     @Test fun storyOpeningIsDiscoverableByAnimationAndModeOutsideDebug() {
         val index = SettingsSearchIndex(entries())
         for (query in listOf("animation", "transition", "Trace", "Bloom")) {
@@ -33,7 +60,21 @@ class SettingsSearchTest {
         assertFalse(entries(desktop).any { it.title == "Show mini-player" })
     }
 
-    private val labels = SettingsSection.entries.associateWith { it.name }
+    @Test fun readPostAppearanceHasOneDirectDestinationAndBothSpellingsWork() {
+        val index = SettingsSearchIndex(entries())
+        val page = index.search("grayed").filter { it.title == "Grayed-out appearance" }
+        assertEquals(1, page.size)
+        assertEquals(SettingsSection.ClickedPosts.route, page.single().screenRoute)
+        assertEquals(null, page.single().settingTitle)
+        for (query in listOf("grey", "opacity", "background", "read")) {
+            assertTrue(index.search(query).any { it.id == page.single().id }, query)
+        }
+        assertEquals(SettingsSection.ClickedPosts.route, target("Read post opacity").screenRoute)
+    }
+
+    private val labels = SettingsSection.entries.associateWith {
+        if (it == SettingsSection.ClickedPosts) "Grayed-out appearance" else it.name
+    }
     private fun entries(availability: SettingsSearchAvailability = SettingsSearchAvailability()) =
         settingsSearchCatalog(labels, availability)
     private fun target(title: String): SettingsSearchEntry = entries().first { it.title == title }
