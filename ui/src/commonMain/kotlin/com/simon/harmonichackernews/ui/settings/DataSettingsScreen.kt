@@ -14,6 +14,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +78,39 @@ fun DataSettingsScreen(
     contentVersion: Int = 0,
 ) {
     val hasBookmarks = state.bookmarkCount > 0
+    var clearRequest by remember { mutableStateOf<DataSettingsAction?>(null) }
+    clearRequest?.let { request ->
+        val history = request == DataSettingsAction.ClearHistory
+        val count = if (history) state.historyCount else state.hiddenPostCount
+        val noun = if (history) {
+            if (count == 1) "entry" else "entries"
+        } else if (count == 1) "story" else "stories"
+        SettingsAlertDialog(
+            onDismissRequest = { clearRequest = null },
+            title = { SettingsDialogTitle(if (history) "Clear reading history?" else "Unhide all posts?") },
+            text = {
+                Text(
+                    if (history) "Remove $count $noun from this device? Bookmarks will stay. You can’t undo this."
+                    else if (count == 1) "The hidden story will be visible in your feeds again."
+                    else "All $count hidden $noun will be visible in your feeds again.",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontFamily = AppUiFontFamily, fontSize = 14.sp, lineHeight = 20.sp,
+                )
+            },
+            dismissButton = { SettingsDialogTextButton(onClick = { clearRequest = null }) { Text("Cancel") } },
+            confirmButton = {
+                SettingsDialogTextButton(onClick = {
+                    if (clearRequest == request && count > 0) {
+                        clearRequest = null
+                        onAction(request)
+                    }
+                }) {
+                    Text(if (history) "Clear history" else "Unhide all",
+                        color = if (history) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                }
+            }
+        )
+    }
     SettingsPage(
         title = stringResource(Res.string.settings_section_data),
         showNavigation = showNavigation,
@@ -104,7 +141,7 @@ fun DataSettingsScreen(
                 SettingRow(
                     title = "Export bookmarks",
                     summary = if (hasBookmarks) {
-                        "Save newline separated .txt file with IDs"
+                        "Save IDs and dates for ${formatBookmarkCount(state.bookmarkCount)} in a Harmonic .txt file"
                     } else {
                         "No bookmarks"
                     },
@@ -115,6 +152,7 @@ fun DataSettingsScreen(
                 SettingsDivider()
                 SettingRow(
                     title = "Import bookmarks",
+                    summary = "From a Harmonic bookmark file",
                     icon = Res.drawable.ic_bookmark_filled,
                     enabled = state.bookmarksEnabled,
                     onClick = { onAction(DataSettingsAction.ImportBookmarks) },
@@ -134,18 +172,21 @@ fun DataSettingsScreen(
                 SettingRow(
                     title = "Clear reading history (${state.historyCount})",
                     icon = Res.drawable.ic_close,
-                    onClick = { onAction(DataSettingsAction.ClearHistory) },
+                    enabled = state.historyCount > 0,
+                    onClick = { clearRequest = DataSettingsAction.ClearHistory },
                 )
                 SettingsDivider()
                 SettingRow(
                     title = "Clear hidden posts (${state.hiddenPostCount})",
                     summary = "Make all hidden posts visible again",
                     icon = Res.drawable.ic_visibility_off,
-                    onClick = { onAction(DataSettingsAction.ClearHiddenPosts) },
+                    enabled = state.hiddenPostCount > 0,
+                    onClick = { clearRequest = DataSettingsAction.ClearHiddenPosts },
                 )
                 SettingsDivider()
                 SettingRow(
                     title = "Clear post cache (${state.postCacheCount})",
+                    summary = "Includes saved link previews",
                     icon = Res.drawable.ic_cached,
                     onClick = { onAction(DataSettingsAction.ClearPostCache) },
                 )
@@ -153,6 +194,7 @@ fun DataSettingsScreen(
                 SettingRow(
                     title = "Clear tint cache (${state.tintCacheCount})",
                     icon = Res.drawable.ic_palette,
+                    enabled = state.tintCacheCount > 0,
                     onClick = { onAction(DataSettingsAction.ClearTintCache) },
                 )
                 state.aiModelBytes?.let { bytes ->
@@ -269,6 +311,7 @@ fun ClearAiModelsConfirmationDialog(
 
 @Composable
 fun ImportBookmarksDialog(
+    bookmarkCount: Int,
     onImport: (overwrite: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -279,7 +322,8 @@ fun ImportBookmarksDialog(
         text = {
             Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
                 Text(
-                    text = "Choose what should happen to your existing bookmarks.",
+                    text = if (bookmarkCount == 0) "Select a Harmonic bookmark file to start your list."
+                        else "You have ${formatBookmarkCount(bookmarkCount)} on this device.",
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontFamily = AppUiFontFamily,
@@ -287,17 +331,19 @@ fun ImportBookmarksDialog(
                     lineHeight = 18.sp,
                 )
                 ImportBookmarksOption(
-                    title = "Replace bookmarks",
-                    summary = "Remove the current list, then import the file",
-                    icon = Res.drawable.ic_refresh,
-                    onClick = { onImport(true) },
-                )
-                ImportBookmarksOption(
-                    title = "Add to bookmarks",
-                    summary = "Keep the current list and add new IDs from the file",
+                    title = if (bookmarkCount == 0) "Choose file" else "Add to bookmarks",
+                    summary = if (bookmarkCount == 0) "Import from a .txt backup" else "Keep what you have and add new items",
                     icon = Res.drawable.ic_add,
                     onClick = { onImport(false) },
                 )
+                if (bookmarkCount > 0) {
+                    ImportBookmarksOption(
+                        title = "Replace bookmarks",
+                        summary = "Only keep bookmarks from the file",
+                        icon = Res.drawable.ic_refresh,
+                        onClick = { onImport(true) },
+                    )
+                }
             }
         },
         confirmButton = {},

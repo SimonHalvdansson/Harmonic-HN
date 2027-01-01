@@ -39,6 +39,7 @@ fun DataSettingsRuntimeContent(
     val dismissDialog = { runtime.showDialog(null) }
     when (state.dialog) {
         DataSettingsDialogState.IMPORT -> ImportBookmarksDialog(
+            bookmarkCount = snapshot.bookmarkCount,
             onDismiss = dismissDialog,
             onImport = runtime::requestImport,
         )
