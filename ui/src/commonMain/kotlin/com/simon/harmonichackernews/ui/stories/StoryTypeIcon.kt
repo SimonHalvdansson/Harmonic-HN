@@ -26,7 +26,7 @@ internal val StoryType.menuIcon: DrawableResource
         StoryType.LAUNCHES -> Res.drawable.ic_rocket
         StoryType.SHOWNEW -> Res.drawable.ic_release_alert
         StoryType.OVER_POINTS -> Res.drawable.ic_trending_up
-        StoryType.FRONT -> Res.drawable.ic_newspaper
+        StoryType.FRONT -> Res.drawable.ic_calendar_today
         StoryType.UNSLOP -> Res.drawable.ic_feed_unslop
         StoryType.BOOKMARKS -> Res.drawable.ic_bookmark
         StoryType.FAVORITES -> Res.drawable.ic_favorite
@@ -35,3 +35,6 @@ internal val StoryType.menuIcon: DrawableResource
         StoryType.DOWNLOADS -> Res.drawable.ic_file_download
         StoryType.UNKNOWN -> Res.drawable.ic_subject
     }
+
+/** Labels in storage and feed lookups stay stable. */
+internal val StoryType.menuLabel: String get() = if (isFront) "Past front pages" else label

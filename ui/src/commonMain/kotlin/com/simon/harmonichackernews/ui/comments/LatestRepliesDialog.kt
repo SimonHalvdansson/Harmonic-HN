@@ -1,5 +1,12 @@
 package com.simon.harmonichackernews.ui.comments
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -137,30 +144,48 @@ private fun LazyItemScope.LatestRepliesFooter(
         }
 
         state.loading || state.loadedPages == 0 -> Box(
-            Modifier.fillMaxWidth().fillParentMaxHeight().padding(vertical = 24.dp),
+            Modifier.fillMaxWidth().heightIn(min = 124.dp).padding(vertical = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
             HarmonicLoadingIndicator()
         }
 
         state.isEmpty -> Box(
-            Modifier.fillMaxWidth().padding(24.dp),
+            Modifier.fillMaxWidth().heightIn(min = 124.dp).padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text("No replies yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         else -> Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-            when {
-                state.loadingMore -> HarmonicLoadingIndicator()
-                state.failed -> TextButton(onClick = onRetry) { Text("Retry loading more replies") }
-                state.canLoadMore -> TextButton(onClick = onLoadMore) { Text("Load more replies") }
-                else -> Text(
-                    "End of latest replies",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            val phase = when {
+                state.loadingMore -> RepliesFooter.Loading
+                state.failed -> RepliesFooter.Failed
+                state.canLoadMore -> RepliesFooter.More
+                else -> RepliesFooter.End
+            }
+            AnimatedContent(
+                targetState = phase,
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentAlignment = Alignment.Center,
+                transitionSpec = {
+                    (fadeIn(tween(105, 65)) togetherWith fadeOut(tween(75)))
+                        .using(SizeTransform { _, _ -> tween(170) })
+                }, label = "Latest replies status",
+            ) { value ->
+                when (value) {
+                    RepliesFooter.Loading -> HarmonicLoadingIndicator()
+                    RepliesFooter.Failed -> TextButton(onClick = onRetry, enabled = value == phase) { Text("Retry loading more replies") }
+                    RepliesFooter.More -> TextButton(onClick = onLoadMore, enabled = value == phase) { Text("Load more replies") }
+                    RepliesFooter.End -> Text(
+                        "End of latest replies",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
 }
+
+private enum class RepliesFooter { Loading, Failed, More, End }

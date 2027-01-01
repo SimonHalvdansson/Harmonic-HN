@@ -5,7 +5,12 @@
 
 package com.simon.harmonichackernews.ui.settings
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,8 +31,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -43,8 +50,11 @@ import androidx.compose.material3.CardDefaults
 import com.simon.harmonichackernews.ui.common.HarmonicLoadingIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.ui.common.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.SheetValue
@@ -83,6 +93,7 @@ import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToLong
@@ -116,10 +127,17 @@ fun AiModelSelectorDialog(
     var modelError by rememberSaveable(provider?.id) { mutableStateOf<String?>(null) }
     var filterName by rememberSaveable(provider?.id) { mutableStateOf(AiModelFilter.Popular.name) }
     val filter = AiModelFilter.entries.firstOrNull { it.name == filterName } ?: AiModelFilter.Popular
+    var searchOpen by rememberSaveable(provider?.id) { mutableStateOf(false) }
+    var query by rememberSaveable(provider?.id) { mutableStateOf("") }
+    val modelFocus = remember { FocusRequester() }
+    val focus = remember { FocusRequester() }
+    val manager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val resultsList = rememberLazyListState()
     val popularList = rememberLazyListState()
     val freeList = rememberLazyListState()
     val priceList = rememberLazyListState()
-    val catalogListState = when (filter) {
+    val catalogListState = if (searchOpen) resultsList else when (filter) {
         AiModelFilter.Popular -> popularList
         AiModelFilter.Free -> freeList
         AiModelFilter.Price -> priceList
@@ -168,6 +186,18 @@ fun AiModelSelectorDialog(
         }
     }
 
+    fun finishSearch() {
+        manager.clearFocus()
+        keyboard?.hide()
+        query = ""
+        searchOpen = false
+    }
+    val rows = (catalogState as? AiModelCatalogState.Loaded)?.models
+    val matches = remember(rows, query) { rows?.matchingModels(query) }
+    LaunchedEffect(searchOpen, query, filter) {
+        if (searchOpen) resultsList.scrollToItem(0)
+    }
+
     fun saveAndDismiss() {
         if (dismissing) return
         val selected = if (provider == null) modelInput else modelInput.trim()
@@ -194,6 +224,8 @@ fun AiModelSelectorDialog(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
+            // A reload can fail while filtering. Reattach the ID field for the manual fallback.
+            if (searchOpen) finishSearch()
             AiModelCatalogState.Error(error.message ?: "Could not load models")
         }
     }
@@ -225,7 +257,7 @@ fun AiModelSelectorDialog(
     }
 
     SettingsModalBottomSheet(
-        onDismissRequest = { dismissWithAnimation() },
+        onDismissRequest = { if (searchOpen) finishSearch() else dismissWithAnimation() },
         sheetState = sheetState,
         dragHandle = {
             Box(
@@ -241,152 +273,216 @@ fun AiModelSelectorDialog(
     ) {
         CompleteSettingsDialogDismissal(dismissal)
         LaunchedEffect(requestedDismiss) {
-            if (requestedDismiss) dismissWithAnimation()
+            if (requestedDismiss && searchOpen) {
+                requestedDismiss = false
+                finishSearch()
+            } else if (requestedDismiss) dismissWithAnimation()
         }
         BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             val density = LocalDensity.current
-            var headerHeight by remember { mutableIntStateOf(0) }
-            var footerHeight by remember { mutableIntStateOf(with(density) { 77.dp.roundToPx() }) }
-            val screenHeight = LocalWindowInfo.current.containerSize.height
-            val catalogHeight = with(density) {
-                (maxHeight - headerHeight.toDp() - footerHeight.toDp())
-                    .coerceAtLeast(screenHeight.toDp() * 0.25f)
-            }
-            // Keep the editor attached while IME insets resize the sheet. The outer column
-            // scrolls once the header, minimum catalog viewport and actions no longer fit.
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("ai-model-picker-body")) {
-                Column(Modifier.fillMaxWidth().onSizeChanged { headerHeight = it.height }.testTag("ai-model-picker-header")) {
-                    Text(
-                        text = stringResource(Res.string.ai_model_choose_title),
-                        modifier = Modifier.padding(start = 24.dp, top = 18.dp, end = 24.dp),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontFamily = AppUiFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 26.sp,
-                        lineHeight = 32.sp,
-                    )
-                    Text(
-                        text = stringResource(Res.string.ai_model_catalog_subtitle),
-                        modifier = Modifier.padding(start = 24.dp, top = 2.dp, end = 24.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp,
-                        lineHeight = 17.sp,
-                    )
-                    TextField(
-                        value = modelInput,
-                        onValueChange = {
-                            if (!dismissing) {
-                                modelInput = it
-                                modelError = null
-                            }
-                        },
-                        modifier = Modifier
-                            .testTag("ai-model-input")
-                            .fillMaxWidth()
-                            .animateContentSize()
-                            .padding(start = 24.dp, top = 18.dp, end = 24.dp, bottom = 10.dp)
-                            .heightIn(min = HarmonicDimens.compose_settings_dialog_single_line_field_height),
-                        label = { Text(stringResource(Res.string.ai_model_id_hint)) },
-                        shape = TextFieldDefaults.roundedShape,
-                        colors = harmonicTextFieldColors(),
-                        isError = modelError != null,
-                        supportingText = modelError?.let { message -> { Text(message) } },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = AppTechnicalFontFamily,
-                            fontSize = 14.sp,
-                        ),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Ascii,
-                            imeAction = ImeAction.Done,
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { saveAndDismiss() }),
-                    )
-                    AiModelPrice(priceState)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val count = (catalogState as? AiModelCatalogState.Loaded)?.models?.size
-                        Text(
-                            text = count?.let {
-                                pluralStringResource(Res.plurals.ai_model_count, it, it)
-                            } ?: stringResource(Res.string.ai_model_suggestions),
-                            modifier = Modifier.weight(1f),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontFamily = AppUiFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            lineHeight = 21.sp,
-                        )
-                    }
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp),
-                    ) {
-                        AiModelFilter.entries.forEach { option ->
-                            FilterChip(
-                                modifier = Modifier.testTag("ai-model-filter-${option.name}"),
-                                selected = filter == option,
-                                onClick = { filterName = option.name },
-                                enabled = !dismissing,
-                                label = {
-                                    Text(
-                                        when (option) {
-                                            AiModelFilter.Popular ->
-                                                stringResource(Res.string.ai_model_sort_popular)
-                                            AiModelFilter.Free ->
-                                                stringResource(Res.string.ai_model_sort_free)
-                                            AiModelFilter.Price ->
-                                                stringResource(Res.string.ai_model_sort_price)
-                                        },
-                                    )
-                                },
-                            )
-                        }
-                    }
-                }
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().height(catalogHeight).testTag("ai-model-catalog"),
-                    // A one-row loading placeholder would clamp a restored catalog position to zero.
-                    state = if (catalogState is AiModelCatalogState.Loaded) catalogListState else rememberLazyListState(),
-                ) {
-                    when (val state = catalogState) {
-                        AiModelCatalogState.Loading -> item(key = "loading") {
-                            Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                HarmonicLoadingIndicator()
-                                Text("Loading models…", Modifier.padding(top = 12.dp))
-                            }
-                        }
-                        is AiModelCatalogState.Error -> item(key = "error") {
-                            Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(state.message)
-                                OutlinedButton(onClick = { catalogReload++ }) { Text("Retry") }
-                            }
-                        }
-                        is AiModelCatalogState.Loaded -> {
-                            if (state.models.isEmpty()) item(key = "empty") { Text(stringResource(Res.string.ai_model_no_free), Modifier.padding(24.dp)) }
-                            items(state.models, key = { it.openRouterId }, contentType = { "model" }) { model ->
-                                AiModelRow(
-                                    model = model,
-                                    provider = provider,
-                                    catalogRepository = catalogRepository,
-                                    selected = model.requestId == modelInput.trim(),
-                                    enabled = !dismissing,
-                                    onClick = {
-                                        priceState = AiModelPriceState.Resolved(model)
-                                        modelInput = model.requestId
-                                        modelError = null
-                                    },
-                                    providerIcon = providerIcon,
+            // Measure the actions before the scrollable body. Reserve a usable slice of the
+            // catalog even when the keyboard leaves too little room to fit the editor.
+            Column(Modifier.fillMaxSize()) {
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                    val minCatalog = minOf(with(density) { 130.dp.roundToPx() }, constraints.maxHeight * 2 / 5)
+                    val viewport = constraints.maxHeight
+                    androidx.compose.ui.layout.Layout(
+                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("ai-model-picker-body"),
+                        content = {
+                            Column(Modifier.fillMaxWidth().testTag("ai-model-picker-header")) {
+                                Text(
+                                    text = stringResource(Res.string.ai_model_choose_title),
+                                    modifier = Modifier.padding(start = 24.dp, top = 18.dp, end = 24.dp),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontFamily = AppUiFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 26.sp,
+                                    lineHeight = 32.sp,
                                 )
+                                Text(
+                                    text = stringResource(Res.string.ai_model_catalog_subtitle),
+                                    modifier = Modifier.padding(start = 24.dp, top = 2.dp, end = 24.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 14.sp,
+                                    lineHeight = 17.sp,
+                                )
+                                Box(Modifier.fillMaxWidth().animateContentSize(tween(190))) {
+                                    if (searchOpen) {
+                                        LaunchedEffect(Unit) { focus.requestFocus() }
+                                        TextField(
+                                            value = query,
+                                            onValueChange = { query = it },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)
+                                                .focusRequester(focus).testTag("find-models"),
+                                            label = { Text("Filter by name or ID") },
+                                            leadingIcon = { Icon(painterResource(Res.drawable.ic_search), null) },
+                                            trailingIcon = {
+                                                IconButton(onClick = ::finishSearch) {
+                                                    Icon(painterResource(Res.drawable.ic_close), "Close search")
+                                                }
+                                            },
+                                            shape = TextFieldDefaults.roundedShape, colors = harmonicTextFieldColors(),
+                                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                            keyboardActions = KeyboardActions(onSearch = { manager.clearFocus(); keyboard?.hide() }),
+                                        )
+                                    } else {
+                                        Column {
+                                            TextField(
+                                                value = modelInput,
+                                                onValueChange = {
+                                                    if (!dismissing) {
+                                                        modelInput = it
+                                                        modelError = null
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .testTag("ai-model-input")
+                                                    .focusRequester(modelFocus)
+                                                    .fillMaxWidth()
+                                                    .animateContentSize()
+                                                    .padding(start = 24.dp, top = 18.dp, end = 24.dp, bottom = 10.dp)
+                                                    .heightIn(min = HarmonicDimens.compose_settings_dialog_single_line_field_height),
+                                                label = { Text(stringResource(Res.string.ai_model_id_hint)) },
+                                                shape = TextFieldDefaults.roundedShape,
+                                                colors = harmonicTextFieldColors(),
+                                                isError = modelError != null,
+                                                supportingText = modelError?.let { message -> { Text(message) } },
+                                                singleLine = true,
+                                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontFamily = AppTechnicalFontFamily,
+                                                    fontSize = 14.sp,
+                                                ),
+                                                keyboardOptions = KeyboardOptions(
+                                                    keyboardType = KeyboardType.Ascii,
+                                                    imeAction = ImeAction.Done,
+                                                ),
+                                                keyboardActions = KeyboardActions(onDone = { saveAndDismiss() }),
+                                            )
+                                            AiModelPrice(priceState)
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 24.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    val count = matches?.size
+                                    Text(
+                                        text = count?.let {
+                                            pluralStringResource(Res.plurals.ai_model_count, it, it)
+                                        } ?: stringResource(Res.string.ai_model_suggestions),
+                                        modifier = Modifier.weight(1f),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontFamily = AppUiFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp,
+                                        lineHeight = 21.sp,
+                                    )
+                                    if (!searchOpen && rows != null) {
+                                        IconButton(onClick = { searchOpen = true }, enabled = !dismissing) {
+                                            Icon(painterResource(Res.drawable.ic_search), "Find a model")
+                                        }
+                                    }
+                                }
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                                ) {
+                                    AiModelFilter.entries.forEach { option ->
+                                        FilterChip(
+                                            modifier = Modifier.testTag("ai-model-filter-${option.name}"),
+                                            selected = filter == option,
+                                            onClick = { filterName = option.name },
+                                            enabled = !dismissing,
+                                            label = {
+                                                Text(
+                                                    when (option) {
+                                                        AiModelFilter.Popular ->
+                                                            stringResource(Res.string.ai_model_sort_popular)
+                                                        AiModelFilter.Free ->
+                                                            stringResource(Res.string.ai_model_sort_free)
+                                                        AiModelFilter.Price ->
+                                                            stringResource(Res.string.ai_model_sort_price)
+                                                    },
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
                             }
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().testTag("ai-model-catalog"),
+                                // A one-row loading placeholder would clamp a restored catalog position to zero.
+                                state = if (catalogState is AiModelCatalogState.Loaded) catalogListState else rememberLazyListState(),
+                            ) {
+                                when (val state = catalogState) {
+                                    AiModelCatalogState.Loading -> item(key = "loading") {
+                                        Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            HarmonicLoadingIndicator()
+                                            Text("Loading models…", Modifier.padding(top = 12.dp))
+                                        }
+                                    }
+                                    is AiModelCatalogState.Error -> item(key = "error") {
+                                        Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text("Model list unavailable", fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                                                fontFamily = AppUiFontFamily)
+                                            Text(state.message, Modifier.padding(top = 6.dp, bottom = 12.dp),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                            ) {
+                                                OutlinedButton(onClick = { catalogReload++ }, enabled = !dismissing) { Text("Retry") }
+                                                TextButton(onClick = { modelFocus.requestFocus() }, enabled = !dismissing) {
+                                                    Text("Enter ID")
+                                                }
+                                            }
+                                        }
+                                    }
+                                    is AiModelCatalogState.Loaded -> {
+                                        if (matches.isNullOrEmpty()) item(key = "empty") {
+                                            if (searchOpen && query.isNotBlank()) {
+                                                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Text("No matching models", fontWeight = FontWeight.Bold)
+                                                    OutlinedButton(onClick = { query = "" }) { Text("Clear search") }
+                                                }
+                                            } else Text(stringResource(Res.string.ai_model_no_free), Modifier.padding(24.dp))
+                                        }
+                                        items(matches.orEmpty(), key = { it.openRouterId }, contentType = { "model" }) { model ->
+                                            AiModelRow(
+                                                model = model,
+                                                provider = provider,
+                                                catalogRepository = catalogRepository,
+                                                selected = model.requestId == modelInput.trim(),
+                                                enabled = !dismissing,
+                                                onClick = {
+                                                    if (searchOpen) finishSearch()
+                                                    priceState = AiModelPriceState.Resolved(model)
+                                                    modelInput = model.requestId
+                                                    modelError = null
+                                                },
+                                                providerIcon = providerIcon,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                        },
+                    ) { parts, limits ->
+                        val loose = limits.copy(minHeight = 0)
+                        val header = parts[0].measure(loose)
+                        val room = maxOf(minCatalog, viewport - header.height)
+                        val rows = parts[1].measure(loose.copy(minHeight = room, maxHeight = room))
+                        layout(limits.maxWidth, header.height + rows.height) {
+                            header.placeRelative(0, 0)
+                            rows.placeRelative(0, header.height)
                         }
                     }
                 }
-                Column(Modifier.onSizeChanged { footerHeight = it.height }) {
+                Column {
                     HorizontalDivider()
                     Row(
                         modifier = Modifier
@@ -396,14 +492,14 @@ fun AiModelSelectorDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SettingsDialogTextButton(
-                            onClick = { dismissWithAnimation() },
+                            onClick = { if (searchOpen) finishSearch() else dismissWithAnimation() },
                             enabled = !dismissing,
                             modifier = Modifier.height(56.dp).widthIn(min = 94.dp),
                         ) {
-                            Text(stringResource(Res.string.ai_model_cancel))
+                            Text(if (searchOpen) "Done" else stringResource(Res.string.ai_model_cancel))
                         }
-                        Spacer(Modifier.width(8.dp))
-                        Button(
+                        if (!searchOpen) Spacer(Modifier.width(8.dp))
+                        if (!searchOpen) Button(
                             onClick = { saveAndDismiss() },
                             enabled = !dismissing,
                             modifier = Modifier.height(56.dp).widthIn(min = 123.dp),
@@ -430,7 +526,11 @@ private fun AiModelPrice(state: AiModelPriceState) {
             fontSize = 11.sp,
             letterSpacing = 0.08.sp,
         )
-        Crossfade(targetState = state, label = "model price") { price ->
+        AnimatedContent(
+            targetState = state,
+            transitionSpec = { (fadeIn(tween(115)) togetherWith fadeOut(tween(0))).using(null) },
+            label = "model price",
+        ) { price ->
             when (price) {
                 AiModelPriceState.Empty -> Text(
                     text = "Enter a model ID to see pricing",
@@ -557,7 +657,7 @@ private fun AiModelRow(
                     overflow = TextOverflow.MiddleEllipsis,
                 )
                 FlowRow(
-                    modifier = Modifier.padding(top = 7.dp),
+                    modifier = Modifier.animateContentSize(tween(195)).padding(top = 7.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -621,5 +721,15 @@ private fun formatUptime(uptime: Double): String {
         (roundedTenths / 10L).toString()
     } else {
         "${roundedTenths / 10L}.${roundedTenths % 10L}"
+    }
+}
+
+internal fun List<AiModel>.matchingModels(query: String): List<AiModel> {
+    val word = query.trim()
+    if (word.isEmpty()) return this
+    return filter { model ->
+        model.name.contains(word, ignoreCase = true) ||
+            model.requestId.contains(word, ignoreCase = true) ||
+            model.openRouterId.contains(word, ignoreCase = true)
     }
 }

@@ -4,6 +4,9 @@
 
 package com.simon.harmonichackernews.ui.stories
 
+import androidx.compose.runtime.SideEffect
+import com.simon.harmonichackernews.presentation.StorySearchOption
+import com.simon.harmonichackernews.resources.ic_file_download
 import com.simon.harmonichackernews.ui.content.AnimatedMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.animateColorAsState
@@ -20,7 +23,6 @@ import com.simon.harmonichackernews.resources.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -89,7 +91,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.painterResource
@@ -287,9 +288,18 @@ private fun StoriesHeaderContent(
                 SearchHeader(controller, sideStart, sideEnd)
             } else {
                 Spacer(Modifier.height(controlsHeight))
-                if (controller.canFilterNewStories && controller.newStoriesFilter.active) {
+                val current = controller.newStoriesFilter.takeIf { controller.canFilterNewStories && it.active }
+                var retained by remember { mutableStateOf(current) }
+                if (current != null) SideEffect { retained = current }
+                AnimatedVisibility(
+                    visible = current != null,
+                    enter = expandVertically(tween(215), expandFrom = Alignment.Top) +
+                        fadeIn(tween(125, delayMillis = 60)),
+                    exit = shrinkVertically(tween(180), shrinkTowards = Alignment.Top) +
+                        fadeOut(tween(90)),
+                ) {
                     NewStoriesFilterIndicator(
-                        filter = controller.newStoriesFilter,
+                        filter = current ?: retained ?: NewStoriesFilter(),
                         onEdit = controller::showNewStoriesFilterDialog,
                         onClear = { controller.applyNewStoriesFilter(NewStoriesFilter()) },
                         modifier = Modifier.padding(start = sideStart + 12.dp, end = sideEnd, top = 4.dp, bottom = 4.dp),
@@ -312,8 +322,11 @@ private fun StoriesHeaderContent(
 
             AnimatedVisibility(
                 visible = !searchMode && controller.presentation.showSavedFilter,
-                enter = expandVertically() + fadeIn(tween(220, delayMillis = 80)),
-                exit = shrinkVertically() + fadeOut(tween(100)),
+                // Leave room for the entire chip outline before it becomes visible.
+                enter = expandVertically(tween(230), expandFrom = Alignment.Top, clip = false) +
+                    fadeIn(tween(110, delayMillis = 120)),
+                exit = shrinkVertically(tween(140, delayMillis = 40), shrinkTowards = Alignment.Top, clip = false) +
+                    fadeOut(tween(85)),
             ) {
                 Row(
                     modifier = Modifier
@@ -352,7 +365,13 @@ private fun StoriesHeaderContent(
                 }
             }
 
-            AnimatedVisibility(visible = !searchMode && controller.presentation.showFrontDate) {
+            AnimatedVisibility(
+                visible = !searchMode && controller.presentation.showFrontDate,
+                enter = expandVertically(tween(235), expandFrom = Alignment.Top) +
+                    fadeIn(tween(125, delayMillis = 60)),
+                exit = shrinkVertically(tween(190), shrinkTowards = Alignment.Top) +
+                    fadeOut(tween(90)),
+            ) {
                 val dateButtonColors = ButtonDefaults.filledTonalButtonColors()
                 Row(
                     modifier = Modifier
@@ -402,25 +421,22 @@ private fun StoriesHeaderContent(
             }
 
             val lastUpdated = controller.presentation.lastUpdatedText.takeIf { !searchMode }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(
-                        animationSpec = tween(220, easing = StoriesEasing),
-                        alignment = Alignment.TopCenter,
-                    ),
+            AnimatedContent(
+                targetState = lastUpdated,
+                contentKey = { it != null },
+                modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.TopCenter,
-            ) {
-                if (lastUpdated == null) {
+                transitionSpec = {
+                    (fadeIn(tween(130, 40)) togetherWith fadeOut(tween(95)))
+                        .using(SizeTransform { _, _ -> tween(185) })
+                },
+                label = "Last update visibility",
+            ) { stamp ->
+                if (stamp == null) {
                     Spacer(Modifier.height(frontpageHeaderIdleStatusSpacing(compact)))
-                }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = lastUpdated != null,
-                    enter = fadeIn(tween(160, easing = StoriesEasing)),
-                    exit = fadeOut(tween(120, easing = StoriesEasing)),
-                ) {
+                } else {
                     Text(
-                        text = lastUpdated.orEmpty(),
+                        text = stamp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontFamily = AppUiFontFamily,
                         fontSize = 12.sp,
@@ -444,24 +460,10 @@ private fun StoriesHeaderContent(
 
             AnimatedVisibility(
                 visible = !searchMode && controller.presentation.cacheProgressVisible,
-                enter = fadeIn(
-                    tween(
-                        durationMillis = 180,
-                        delayMillis = 220,
-                        easing = StoriesEasing,
-                    ),
-                ) + expandVertically(
-                    animationSpec = tween(220, easing = StoriesEasing),
-                ),
-                exit = fadeOut(
-                    tween(140, easing = StoriesEasing),
-                ) + shrinkVertically(
-                    animationSpec = tween(
-                        durationMillis = 220,
-                        delayMillis = 140,
-                        easing = StoriesEasing,
-                    ),
-                ),
+                enter = expandVertically(tween(225), expandFrom = Alignment.Top) +
+                    fadeIn(tween(140, delayMillis = 62)),
+                exit = shrinkVertically(tween(195), shrinkTowards = Alignment.Top) +
+                    fadeOut(tween(90)),
             ) {
                 Column(
                     modifier = Modifier
@@ -537,13 +539,18 @@ private fun MainHeader(
     FrontpageHeaderControls(
         settings = settings,
         title = if (cachedFallback) "Cached stories"
-            else controller.presentation.typeLabels.getOrNull(controller.presentation.selectedTypeIndex) ?: "Stories",
+            else controller.presentation.typeLabels.getOrNull(controller.presentation.selectedTypeIndex)?.let {
+                if (it == StoryType.FRONT.label) StoryType.FRONT.menuLabel else it
+            } ?: "Stories",
         typeLabels = controller.presentation.typeLabels,
         selectedTypeIndex = if (cachedFallback) -1 else controller.presentation.selectedTypeIndex,
         menus = menus,
         onTypeSelected = onTypeSelected,
         showRefreshMenuItem = showRefreshMenuItem,
         refreshing = controller.presentation.refreshing,
+        onOpenFilters = if (controller.canFilterNewStories && !controller.newStoriesFilter.active) {
+            controller::showNewStoriesFilterDialog
+        } else null,
         onSearch = controller.listener::onOpenSearch,
         onRefresh = controller::refresh,
         modifier = modifier,
@@ -573,6 +580,7 @@ internal fun FrontpageHeaderControls(
     showRefreshMenuItem: Boolean = false,
     refreshing: Boolean = false,
     onSearch: () -> Unit = {},
+    onOpenFilters: (() -> Unit)? = null,
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier,
     forceDropdown: Boolean = false,
@@ -610,8 +618,11 @@ internal fun FrontpageHeaderControls(
         val showRefreshButton = showRefreshMenuItem &&
             maxWidth.value >= titleWidth + 24f + 32f +
                 (1 + (if (searchInHeader) 1 else 0) + (if (moreInHeader) 1 else 0)) * 48f
+        val hasFilterSpace = onOpenFilters != null && !showRefreshButton &&
+            maxWidth.value >= titleWidth * .85f + 56f +
+                (1 + (if (searchInHeader) 1 else 0) + (if (moreInHeader) 1 else 0)) * 48f
         val sizing = storyHeaderSizing(
-            maxWidth.value - (if (showRefreshButton) 48f else 0f),
+            maxWidth.value - (if (showRefreshButton || hasFilterSpace) 48f else 0f),
             titleWidth + 1f,
             minimumSize / preferredSize,
             searchInHeader = searchInHeader,
@@ -707,6 +718,17 @@ internal fun FrontpageHeaderControls(
                         onTypeSelected(typeLabels.indexOf(type.label))
                     },
                 )
+            }
+            AnimatedVisibility(
+                visible = hasFilterSpace,
+                enter = expandHorizontally(tween(175), expandFrom = Alignment.End) + fadeIn(tween(100, 65)),
+                exit = shrinkHorizontally(tween(160), shrinkTowards = Alignment.End) + fadeOut(tween(75)),
+            ) {
+                HarmonicTooltip("Filter stories") {
+                    IconButton(onClick = { onOpenFilters?.invoke() }, enabled = hasFilterSpace) {
+                        Icon(painterResource(Res.drawable.ic_filter_list), "Filter stories", tint = iconColor)
+                    }
+                }
             }
             if (searchInHeader && !sizing.searchInMenu) HarmonicTooltip("Search") {
                 IconButton(
@@ -819,6 +841,7 @@ private fun SearchHeader(
         onClose = controller.listener::onCloseSearch,
         consumeFocusRequest = controller.listener::consumeSearchFocusRequest,
         onOptionSelected = controller.listener::onSearchOption,
+        onApplyFilters = controller.listener::onApplySearchFilters,
     )
 }
 
@@ -873,7 +896,7 @@ private fun StoriesMoreMenu(
         }
         MoreItem(if (controller.presentation.loggedIn) "Log out" else "Log in", StoriesMenuAction.ACCOUNT, controller, dismiss)
         AnimatedMenuItem(visible = controller.presentation.canCache) {
-            MoreItem("Cache stories", StoriesMenuAction.CACHE, controller, dismiss)
+            MoreItem("Download stories", StoriesMenuAction.CACHE, controller, dismiss)
         }
         AnimatedMenuItem(visible = controller.presentation.canClearHistory) {
             MoreItem("Clear history", StoriesMenuAction.CLEAR_HISTORY, controller, dismiss)
@@ -942,22 +965,35 @@ internal fun HeaderStatus(
     showFailure: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
-    if (!centerFailure && !searchMode && controller.presentation.showEmptyFeed) {
+    AnimatedVisibility(
+        visible = !centerFailure && !searchMode && controller.presentation.showEmptyFeed,
+        enter = expandVertically(tween(210), expandFrom = Alignment.Top) +
+            fadeIn(tween(128, delayMillis = 104)),
+        exit = shrinkVertically(tween(115), shrinkTowards = Alignment.Top) +
+            fadeOut(tween(52)),
+    ) {
         val filtered = controller.canFilterNewStories && controller.newStoriesFilter.active
         val downloads = controller.presentation.isDownloads
-        Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 24.dp)) {
+        if (downloads) {
+            EmptyState(
+                text = "No downloads",
+                hint = "In a feed, open the menu and tap Download stories. Recent discussions also appear here for seven days.",
+                icon = Res.drawable.ic_file_download,
+                color = colors.onSurface,
+                fontFamily = AppUiFontFamily,
+                large = true,
+            )
+        } else Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 24.dp)) {
             Text(
                 when {
-                    downloads -> "No downloaded stories to show"
                     filtered -> "No stories match these filters"
                     else -> "No stories to show"
                 },
                 color = colors.onSurface, fontFamily = AppUiFontFamily,
             )
-            if (downloads || filtered) {
+            if (filtered) {
                 Text(
-                    if (downloads) "Use Cache stories on a feed. Downloaded and recently cached discussions appear here for seven days."
-                    else "Try lower minimums or clear the filters.",
+                    "Try lower minimums or clear the filters.",
                     color = colors.onSurfaceVariant, fontFamily = AppUiFontFamily,
                 )
             }
@@ -977,6 +1013,7 @@ internal fun HeaderStatus(
             showCachedAction = controller.presentation.showCachedAction,
             showEmptySavedList = !centerFailure && controller.presentation.showEmptySavedList,
             emptySavedListText = controller.presentation.emptySavedListText,
+            emptySavedListHint = controller.presentation.emptySavedListHint,
             emptySavedListIcon = controller.presentation.emptySavedListIcon,
             showEmptySearch = !centerFailure && controller.presentation.showEmptySearch,
         ),
@@ -989,6 +1026,12 @@ internal fun HeaderStatus(
         showFailure = showFailure,
         onRetry = controller::refresh,
         onShowCached = controller.listener::onShowCached,
+        searchFilterCount = if (!searchMode) 0 else with(controller.presentation) {
+            (if (searchDateLabel != searchDateLabels.firstOrNull()) 1 else 0) +
+                (if (searchPointsLabel != searchPointsLabels.firstOrNull()) 1 else 0) +
+                (if (searchCommentsLabel != searchCommentsLabels.firstOrNull()) 1 else 0)
+        },
+        clearSearchFilters = { controller.listener.onSearchOption(StorySearchOption.CLEAR_FILTERS, 0) },
     )
 }
 

@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.content
 
+import androidx.compose.foundation.layout.FlowRow
 import com.simon.harmonichackernews.settings.UserTagColor
 
 import androidx.compose.material3.MaterialTheme
@@ -140,13 +141,14 @@ internal fun CommentMeta(
                     UserAvatar(author, Modifier.padding(end = 6.dp).size(22.dp), avatarOptions)
                 }
             }
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .clip(metaShape)
                     .background(metaBackground)
                     .border(1.dp, colors.outlineVariant.copy(alpha = metaBorderAlpha), metaShape)
+                    .then(if (animateChanges) Modifier.animateContentSize(tween(180)) else Modifier)
                     .padding(horizontal = metaHorizontalPadding, vertical = metaVerticalPadding),
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     author,
@@ -172,16 +174,24 @@ internal fun CommentMeta(
                         )
                     }
                 }
-                Text(age, modifier = Modifier.padding(start = 4.dp), color = metaColor, fontFamily = fontFamily, fontSize = 13.sp)
-                if (!userTag.isNullOrBlank()) {
-                    Text(
-                        " • $userTag",
-                        color = userTagColor(tagColor),
-                        fontFamily = fontFamily,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                    )
+                Text(age, modifier = Modifier.padding(start = 4.dp), color = metaColor, fontFamily = fontFamily, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                AnimatedContent(
+                    targetState = userTag,
+                    transitionSpec = {
+                        (fadeIn(if (animateChanges) tween(110, 70) else snap()) togetherWith
+                            fadeOut(if (animateChanges) tween(80) else snap())).using(null)
+                    }, label = "User tag",
+                ) { value ->
+                    if (!value.isNullOrBlank()) {
+                        Text(
+                            " • $value",
+                            color = userTagColor(tagColor),
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                        )
+                    }
                 }
             }
             if (hiddenPreview != null) {

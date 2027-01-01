@@ -1,5 +1,12 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -75,6 +82,7 @@ fun BlockedUsersDialog(
         dismissal.request(onDismiss)
     }
     SettingsAlertDialog(
+        animateResize = false,
         onDismissRequest = ::dismiss,
         modifier = modifier.testTag("blocked-users-dialog"),
         title = { SettingsDialogTitle("Blocked users") },
@@ -86,7 +94,7 @@ fun BlockedUsersDialog(
             CompleteSettingsDialogDismissal(childOpening)
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Case sensitive",
+                    "Names are case-sensitive. Separate multiple names with commas.",
                     fontFamily = AppUiFontFamily, fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -106,33 +114,49 @@ fun BlockedUsersDialog(
                         keyboardActions = KeyboardActions(onDone = { add() }),
                     )
                     SettingsDialogTextButton(onClick = ::add, enabled = additions.isNotEmpty() && !inputLocked) {
-                        Text("Block")
+                        AnimatedContent(
+                            targetState = if (additions.size > 1) "Block ${additions.size}" else "Block",
+                            transitionSpec = {
+                                (fadeIn(tween(110, 65)) togetherWith fadeOut(tween(65)))
+                                    .using(SizeTransform { _, _ -> tween(165) })
+                            },
+                            contentAlignment = Alignment.Center, label = "Batch action",
+                        ) { label -> Text(label) }
                     }
                 }
+                val activeNames = if (users.isEmpty() && legacyUsers.isEmpty()) listOf(null) else users
+                val active = rememberSettingsRows(activeNames, 220) { it }
+                val legacy = rememberSettingsRows(legacyUsers, 220) { it }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 296.dp).testTag("blocked-users-list")) {
-                    if (users.isEmpty() && legacyUsers.isEmpty()) item {
-                        Text("No blocked users", Modifier.padding(vertical = 8.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    item(key = "active-heading") {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = users.isNotEmpty(),
+                            enter = expandVertically(tween(220)) + fadeIn(tween(95, 100)),
+                            exit = shrinkVertically(tween(220)) + fadeOut(tween(75)),
+                        ) {
+                            Text("${users.size.coerceAtLeast(1)} active", fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(bottom = 2.dp))
+                        }
                     }
-                    if (users.isNotEmpty()) item(key = "active-heading") {
-                        Text("${users.size} active", fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(bottom = 2.dp))
-                    }
-                    items(users, key = { "active:$it" }) { username ->
+                    items(active, key = { if (it.item == null) "empty" else "active:${it.item}" }) { row ->
+                        val username = row.item
+                        if (username == null) {
+                            Text("No blocked users", row.modifier().padding(vertical = 8.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            return@items
+                        }
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .testTag("blocked-active-row:$username").animateItem(
-                                fadeInSpec = tween(160), placementSpec = tween(220), fadeOutSpec = null,
-                            ),
+                            row.modifier().fillMaxWidth().heightIn(min = 48.dp)
+                                .testTag("blocked-active-row:$username"),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(username, Modifier.weight(1f), fontFamily = AppUiFontFamily)
                             IconButton(onClick = { childOpening.request { onProfileRequested(username) } },
-                                enabled = !inputLocked, modifier = Modifier.size(48.dp)) {
+                                enabled = row.present && !inputLocked, modifier = Modifier.size(48.dp)) {
                                 Icon(painterResource(Res.drawable.ic_person), "View profile for $username")
                             }
                             IconButton(onClick = { onUsersChanged(users.filterNot { it == username }) },
-                                enabled = !inputLocked, modifier = Modifier.size(48.dp)) {
+                                enabled = row.present && !inputLocked, modifier = Modifier.size(48.dp)) {
                                 Icon(painterResource(Res.drawable.ic_close), "Unblock $username")
                             }
                         }
@@ -145,12 +169,11 @@ fun BlockedUsersDialog(
                                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    items(legacyUsers, key = { "legacy:$it" }) { username ->
+                    items(legacy, key = { "legacy:${it.item}" }) { row ->
+                        val username = row.item
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                                .testTag("blocked-legacy-row:$username").animateItem(
-                                fadeInSpec = tween(160), placementSpec = tween(220), fadeOutSpec = null,
-                            ),
+                            row.modifier().fillMaxWidth().heightIn(min = 56.dp)
+                                .testTag("blocked-legacy-row:$username"),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
@@ -159,11 +182,11 @@ fun BlockedUsersDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             IconButton(onClick = { childOpening.request { onLegacyReviewRequested(username) } },
-                                enabled = !inputLocked, modifier = Modifier.size(48.dp)) {
+                                enabled = row.present && !inputLocked, modifier = Modifier.size(48.dp)) {
                                 Icon(painterResource(Res.drawable.ic_edit), "Review saved block for $username")
                             }
                             IconButton(onClick = { onLegacyDiscardRequested(username) },
-                                enabled = !inputLocked, modifier = Modifier.size(48.dp)) {
+                                enabled = row.present && !inputLocked, modifier = Modifier.size(48.dp)) {
                                 Icon(painterResource(Res.drawable.ic_close), "Remove saved block for $username")
                             }
                         }

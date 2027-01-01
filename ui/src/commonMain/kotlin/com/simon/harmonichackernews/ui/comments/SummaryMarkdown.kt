@@ -132,8 +132,12 @@ internal fun SummaryMarkdownText(
                     overflow == TextOverflow.Ellipsis) prepared + AnnotatedString("…") else prepared
                 Row(Modifier.fillMaxWidth().padding(start = with(density) { indent.toDp() })) {
                     if (row.marker.isNotEmpty()) {
-                        Text(
-                            text = row.marker,
+                        SummaryMarkdownRenderedText(
+                            rendered = AnnotatedString(
+                                if (streaming && rendered.text.isBlank()) "" else row.marker,
+                            ),
+                            animateStreamingText = animateStreamingText,
+                            animationContentKey = animationContentKey to index,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.width(with(density) { markerWidth.toDp() }),
@@ -171,6 +175,7 @@ private fun SummaryMarkdownRenderedText(
     lineHeight: TextUnit,
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
+    softWrap: Boolean = true,
     overflow: TextOverflow = TextOverflow.Clip,
     animateStreamingText: Boolean = false,
     animationContentKey: Any? = null,
@@ -185,15 +190,17 @@ private fun SummaryMarkdownRenderedText(
             wasStreaming = history.streaming,
         )
     }
-    val fadeAlpha = remember(animationContentKey, rendered.text, animateStreamingText) {
-        Animatable(if (fadeRange == null) 1f else 0f)
-    }
     SideEffect {
         history.renderedText = rendered.text
         history.streaming = animateStreamingText
     }
-    LaunchedEffect(fadeAlpha, fadeRange) {
-        if (fadeRange != null) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // Static rows and updates with no new characters need no animation or coroutine.
+    val fadeModifier = if (fadeRange == null) Modifier else {
+        val fadeAlpha = remember(animationContentKey, rendered.text, animateStreamingText) {
+            Animatable(0f)
+        }
+        LaunchedEffect(fadeAlpha) {
             fadeAlpha.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
@@ -202,29 +209,29 @@ private fun SummaryMarkdownRenderedText(
                 ),
             )
         }
+        val fading by remember(fadeAlpha) { derivedStateOf { fadeAlpha.value < 1f } }
+        if (fading) Modifier
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithCache {
+                // Text may add link styles to its layout input. Match characters, not annotations.
+                val path = layout?.takeIf { it.layoutInput.text.text == rendered.text }
+                    ?.getPathForRange(fadeRange.first, fadeRange.last + 1)
+                onDrawWithContent {
+                    drawContent()
+                    // Read animation state only while drawing. Keep text, links and layout stable.
+                    if (path != null) drawPath(
+                        path, Color.Black, alpha = 1f - fadeAlpha.value, blendMode = BlendMode.DstOut,
+                    )
+                }
+            } else Modifier
     }
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val fading by remember(fadeAlpha) { derivedStateOf { fadeAlpha.value < 1f } }
-    val fadeModifier = if (fadeRange != null && fading) Modifier
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithCache {
-            // Text may add link styles to its layout input. Match characters, not annotations.
-            val path = layout?.takeIf { it.layoutInput.text.text == rendered.text }
-                ?.getPathForRange(fadeRange.first, fadeRange.last + 1)
-            onDrawWithContent {
-                drawContent()
-                // Read animation state only while drawing. Keep text, links and layout stable.
-                if (path != null) drawPath(
-                    path, Color.Black, alpha = 1f - fadeAlpha.value, blendMode = BlendMode.DstOut,
-                )
-            }
-        } else Modifier
     Text(
         onTextLayout = {
             layout = it
             onOverflowChanged?.invoke(it.hasVisualOverflow)
         },
         text = rendered,
+        softWrap = softWrap,
         modifier = modifier.then(fadeModifier),
         color = color,
         fontFamily = fontFamily,
@@ -249,15 +256,21 @@ internal data class SummaryMarkdownRow(
  */
 internal fun summaryMarkdownRows(markdown: String, streaming: Boolean = false): List<SummaryMarkdownRow> {
     if (markdown.length > MAX_FORMATTED_MARKDOWN_CHARS) return listOf(SummaryMarkdownRow("", markdown))
-    val lines = markdown.stripMarkdownHtmlComments().trimEnd().lines().dropWhile(String::isBlank)
+    val text = markdown.stripMarkdownHtmlComments().trimEnd()
+    if (text.isEmpty()) return emptyList()
+    val lines = text.lineSequence().iterator()
     val rows = mutableListOf<SummaryMarkdownRow>()
     val margins = mutableListOf<Int>()
     var inFence = false
     var blank = false
-    for ((index, source) in lines.withIndex()) {
-        val line = source.trimEnd()
+    var lineNumber = 0
+    while (lines.hasNext()) {
+        val line = lines.next().trimEnd()
+        if (lineNumber == 0 && line.isEmpty()) continue
+        lineNumber++
+        val lastLine = !lines.hasNext()
         val trimmed = line.trimStart()
-        val partial = streaming && index == lines.lastIndex
+        val partial = streaming && lastLine
         if (trimmed.startsWith("```")) {
             if (blank) rows.add(SummaryMarkdownRow("", ""))
             blank = false
@@ -276,7 +289,7 @@ internal fun summaryMarkdownRows(markdown: String, streaming: Boolean = false): 
         }
         val bullet = trimmed.markdownBulletItemContent()
         val numbered = trimmed.markdownNumberedItemContent()
-        val incomplete = (streaming || index > 0) && index == lines.lastIndex && trimmed in INCOMPLETE_BULLET_MARKERS
+        val incomplete = (streaming || lineNumber > 1) && lastLine && trimmed in INCOMPLETE_BULLET_MARKERS
         val listItem = bullet != null || numbered != null || incomplete
         if (blank) {
             // Retain paragraph breaks but compact provider-inserted blank lines within lists.

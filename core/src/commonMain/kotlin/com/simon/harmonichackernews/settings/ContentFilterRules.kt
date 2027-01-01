@@ -121,22 +121,16 @@ object DomainFilterHostPolicy {
         if (value.isEmpty() || value.length > MAX_INPUT_LENGTH ||
             value.any { it.isWhitespace() || it.code < 0x20 || it.code == 0x7f || it == '\\' }
         ) return null
-        val firstPathOrQuery = value.indexOfFirst { it == '/' || it == '?' || it == '#' }
-        val schemeSeparator = value.indexOf("://").takeIf {
-            it >= 0 && (firstPathOrQuery < 0 || it < firstPathOrQuery)
-        } ?: -1
-        val remainder = when {
-            schemeSeparator >= 0 -> {
-                val scheme = value.substring(0, schemeSeparator)
-                if (!scheme.equals("http", ignoreCase = true) &&
-                    !scheme.equals("https", ignoreCase = true)
-                ) return null
-                value.substring(schemeSeparator + 3)
-            }
-            value.startsWith("//") -> value.substring(2)
-            else -> value
+        val authorityStart = when {
+            value.startsWith("https://", ignoreCase = true) -> 8
+            value.startsWith("http://", ignoreCase = true) -> 7
+            value.startsWith("//") -> 2
+            else -> 0
         }
-        val authority = remainder.substringBefore('/').substringBefore('?').substringBefore('#')
+        var end = authorityStart
+        while (end < value.length && value[end] != '/' && value[end] != '?' && value[end] != '#') end++
+        // Unsupported schemes leave a colon with no port at the end of the authority.
+        val authority = value.substring(authorityStart, end)
         if (authority.isEmpty() || '@' in authority || '[' in authority || ']' in authority) return null
         val colon = authority.indexOf(':')
         val host = if (colon >= 0) {
@@ -150,13 +144,25 @@ object DomainFilterHostPolicy {
         } else {
             authority
         }
-        val decodedHost = Percent.decode(host)
+        val decodedHost = if ('%' in host) Percent.decode(host) else host
         val ascii = Idn.toAscii(decodedHost).getOrNull()?.lowercase() ?: return null
         val canonical = ascii.removeSuffix(".")
         if (canonical.isEmpty() || canonical.length > MAX_HOST_LENGTH) return null
-        val labels = canonical.split('.')
-        if (labels.any { !isValidLabel(it) }) return null
-        if (canonical.all { it in '0'..'9' || it == '.' } && !isIpv4(canonical)) return null
+        var start = 0
+        var numeric = true
+        for (index in 0..canonical.length) {
+            if (index == canonical.length || canonical[index] == '.') {
+                if (index - start !in 1..63 || canonical[start] == '-' || canonical[index - 1] == '-') return null
+                if (canonical.startsWith("xn--", start) && !isValidALabel(canonical.substring(start, index))) return null
+                start = index + 1
+            } else {
+                val c = canonical[index]
+                if (c in '0'..'9') continue
+                if (c !in 'a'..'z' && c != '-') return null
+                numeric = false
+            }
+        }
+        if (numeric && !isIpv4(canonical)) return null
         return canonical
     }
 
@@ -169,11 +175,7 @@ object DomainFilterHostPolicy {
         }
     }
 
-    private fun isValidLabel(label: String): Boolean {
-        if (label.length !in 1..63 || label.first() == '-' || label.last() == '-' ||
-            label.any { it !in 'a'..'z' && it !in '0'..'9' && it != '-' }
-        ) return false
-        if (!label.startsWith("xn--")) return true
+    private fun isValidALabel(label: String): Boolean {
         // The public WHATWG converter keeps invalid all-ASCII A-labels for web compatibility.
         // Decode and round-trip them explicitly so a saved rule always names a valid IDN label.
         val unicode = Idn.toUnicode(label)

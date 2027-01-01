@@ -2,6 +2,13 @@
 
 package com.simon.harmonichackernews.ui.comments
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import com.simon.harmonichackernews.settings.CommentsHeaderButton
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.offset
@@ -169,6 +176,9 @@ fun CommentsHeaderActions(
             CommentsHeaderButton.SIDE_BY_SIDE -> if (controller.sideBySideActive) "Exit side by side" else button.label
             CommentsHeaderButton.SUMMARIZE -> if (articleSummaryAvailable) button.label
                 else "Summarize discussion"
+            CommentsHeaderButton.COMMENTS_BY_OP -> story.by?.takeIf(String::isNotBlank)?.let { "Threads with $it" }
+                ?: "Threads with the author"
+            CommentsHeaderButton.COMMENTS_BY_ME -> "Threads with me"
             else -> button.label
         }
         val icon = commentVote?.icon ?: when {
@@ -452,9 +462,11 @@ private fun ShareMenu(
     onAction: (CommentsShareAction) -> Unit,
 ) {
     HarmonicDropdownMenu(expanded = expanded, onDismiss = onDismiss) {
-        @Composable fun action(label: String, id: CommentsShareAction) {
+        var title by remember { mutableStateOf(false) }
+        @Composable fun action(label: String, id: CommentsShareAction, icon: DrawableResource) {
             DropdownMenuItem(
                 text = { CommentsMenuText(label) },
+                leadingIcon = { Icon(painterResource(icon), null, Modifier.size(22.dp)) },
                 onClick = {
                     onDismiss()
                     onAction(id)
@@ -462,12 +474,23 @@ private fun ShareMenu(
             )
         }
         if (isLink) {
-            action("Article link", CommentsShareAction.ARTICLE)
-            action("Article link and title", CommentsShareAction.ARTICLE_WITH_TITLE)
+            action("Article", if (title) CommentsShareAction.ARTICLE_WITH_TITLE else CommentsShareAction.ARTICLE, Res.drawable.ic_public)
         }
-        action("HN link", CommentsShareAction.HN)
-        action("HN link and title", CommentsShareAction.HN_WITH_TITLE)
-        if (isLink) action("Article + HN link and title", CommentsShareAction.ARTICLE_AND_HN)
+        action("Discussion", if (title) CommentsShareAction.HN_WITH_TITLE else CommentsShareAction.HN, Res.drawable.ic_forum)
+        if (isLink) {
+            action("Both links", if (title) CommentsShareAction.ARTICLE_AND_HN else CommentsShareAction.BOTH_LINKS, Res.drawable.ic_link)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .toggleable(value = title, role = Role.Checkbox) { title = it }
+                .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = title, onCheckedChange = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            CommentsMenuText("Include title")
+        }
     }
 }
 
@@ -550,22 +573,6 @@ private fun MoreMenu(
                                 },
                             )
                         }
-                        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                        // Latest replies come from HN's flat reverse-chronological listing, so this
-                        // opens a review surface instead of reordering the loaded thread tree.
-                        DropdownMenuItem(
-                            text = { CommentsMenuText("Latest replies") },
-                            leadingIcon = {
-                                Icon(
-                                    painterResource(Res.drawable.ic_chevron_right), null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                            onClick = {
-                                onDismiss()
-                                controller.showLatestReplies()
-                            },
-                        )
                     }
 
                     MoreMenuPage.Archive -> {
@@ -600,7 +607,22 @@ private fun MoreMenu(
                                 },
                             )
                         }
-                        overflowActions.forEach { item ->
+                        @Composable fun latest() {
+                            if (controller.comments.size <= 2) return
+                            DropdownMenuItem(
+                                text = { CommentsMenuText("Latest replies") },
+                                leadingIcon = { Icon(painterResource(Res.drawable.ic_schedule), null) },
+                                onClick = {
+                                    onDismiss()
+                                    controller.showLatestReplies()
+                                },
+                            )
+                        }
+                        val lastDiscussion = overflowActions.indexOfLast {
+                            it.action == CommentsHeaderButton.SORT || it.action == CommentsHeaderButton.SEARCH
+                        }
+                        if (lastDiscussion < 0) latest()
+                        overflowActions.forEachIndexed { index, item ->
                             DropdownMenuItem(
                                 text = { CommentsMenuText(
                                     if (item.action == CommentsHeaderButton.SUMMARIZE) "Summarize article" else item.label,
@@ -618,10 +640,17 @@ private fun MoreMenu(
                                 enabled = item.enabled && !item.loading,
                                 onClick = { onAction(item.action) },
                             )
+                            if (index == lastDiscussion) latest()
                         }
                         if (storyDomain != null) {
                             DropdownMenuItem(
-                                text = { CommentsMenuText("More from $storyDomain") },
+                                text = {
+                                    val label = "More from $storyDomain"
+                                    HarmonicMenuText(
+                                        "More from " + storyDomain.withHostBreaks(),
+                                        Modifier.clearAndSetSemantics { text = AnnotatedString(label) },
+                                    )
+                                },
                                 leadingIcon = { Icon(painterResource(Res.drawable.ic_public), null) },
                                 onClick = {
                                     onDismiss()

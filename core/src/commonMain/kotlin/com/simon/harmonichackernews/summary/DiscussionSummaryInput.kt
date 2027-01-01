@@ -14,11 +14,17 @@ internal data class DiscussionSummaryInput(val text: String, val coverage: Discu
 
 private val placeholders = setOf("[deleted]", "[removed]", "[dead]", "[flagged]", "[delayed]")
 
-internal fun PortableCommentItem.mayHaveDiscussionText(): Boolean =
-    id > 0 && !text.isNullOrBlank() && text.orEmpty().trim().lowercase() !in placeholders
+private fun String.isPlaceholder(): Boolean =
+    startsWith('[') && endsWith(']') && lowercase() in placeholders
+
+internal fun PortableCommentItem.mayHaveDiscussionText(): Boolean {
+    if (id <= 0) return false
+    val content = text?.trim() ?: return false
+    return content.isNotEmpty() && !content.isPlaceholder()
+}
 
 internal data class DiscussionComment(val id: Int, val parent: Int, val text: String) {
-    fun encode() = """{"id":$id,"parent_id":$parent,"text":${JsonPrimitive(text)}}"""
+    fun encode(content: String = text) = """{"id":$id,"parent_id":$parent,"text":${JsonPrimitive(content)}}"""
 }
 
 /** Hash the readable thread in prompt order without retaining entire threads across visits. */
@@ -48,9 +54,27 @@ internal fun readableDiscussionComments(
         .mapNotNull {
             checkActive()
             val text = HtmlTextUtils.plainText(it.text).trim()
-            if (text.isEmpty() || text.lowercase() in placeholders || !seen.add(it.id)) null
+            if (text.isEmpty() || text.isPlaceholder() || !seen.add(it.id)) null
             else DiscussionComment(it.id, it.parent, text)
         }.toList()
+}
+
+internal fun sameDiscussionComments(
+    previous: List<PortableCommentItem>,
+    current: List<PortableCommentItem>,
+    checkActive: () -> Unit,
+): Boolean {
+    // Refreshes can replace every snapshot while only changing presentation state.
+    // The first item is the story. Its title and body are checked separately.
+    val sameRows = previous.size == current.size && (1 until current.size).all { index ->
+        checkActive()
+        val a = previous[index]
+        val b = current[index]
+        a.id == b.id && a.parent == b.parent && a.sortOrder == b.sortOrder && a.text == b.text
+    }
+    if (sameRows) return true
+    // Reordering the UI or editing markup can still leave the readable discussion unchanged.
+    return readableDiscussionComments(previous, checkActive) == readableDiscussionComments(current, checkActive)
 }
 
 internal fun prepareDiscussionSummary(
@@ -82,17 +106,21 @@ internal fun prepareDiscussionSummary(
     if (!entries.all { checkActive(); it.text.length <= limit && take(it.id, it.encode()) }) {
         chosen.clear()
         length = prefix.length + suffix.length
-        val byId = entries.associateBy { it.id }
+        val ids = entries.mapTo(HashSet(entries.size)) { it.id }
+        val clipLimit = (limit / 8).coerceIn(120, 1600)
+        // A lower bound only. Longer ids, the comma and JSON escaping can require more space.
+        val minimumRowLength = DiscussionComment(0, 0, "").encode().length
         fun takeRanked(entry: DiscussionComment, ceiling: Int = limit) {
             checkActive()
-            if (entry.id in chosen || (entry.parent in byId && entry.parent !in chosen)) return
-            val text = clip(entry.text, (limit / 8).coerceIn(120, 1600))
-            val row = entry.copy(text = text).encode()
-            if (take(entry.id, row, ceiling) && text != entry.text) shortened++
+            val available = ceiling - length - minimumRowLength
+            if (available < 0 || entry.id in chosen || (entry.parent in ids && entry.parent !in chosen)) return
+            val text = clip(entry.text, clipLimit)
+            if (text.length > available) return
+            if (take(entry.id, entry.encode(text), ceiling) && text != entry.text) shortened++
         }
         // Reserve some room for other top-level viewpoints, then spend the rest in the loaded thread order.
         val rootCeiling = length + (limit - length) / 3
-        entries.asSequence().filter { it.parent !in byId }.forEach { takeRanked(it, rootCeiling) }
+        entries.asSequence().filter { it.parent !in ids }.forEach { takeRanked(it, rootCeiling) }
         entries.forEach { takeRanked(it) }
     }
     if (chosen.isEmpty()) return null

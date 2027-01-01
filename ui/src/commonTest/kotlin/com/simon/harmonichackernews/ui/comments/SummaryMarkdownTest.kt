@@ -342,6 +342,27 @@ class SummaryMarkdownTest {
     }
 
     @Test
+    fun mixedLineEndingsKeepTheLastContentLineAsTheStreamingBoundary() {
+        val input = " \t\r\n\rIntro\r\n \r- first\n  - [x]\r\n\t"
+        val common = listOf(
+            SummaryMarkdownRow("", "Intro"),
+            SummaryMarkdownRow("", ""),
+            SummaryMarkdownRow("• ", "first"),
+        )
+        assertEquals(
+            common + SummaryMarkdownRow("☑ ", "", depth = 1),
+            summaryMarkdownRows(input, streaming = true),
+        )
+        assertEquals(
+            common + SummaryMarkdownRow("◦ ", "[x]", depth = 1),
+            summaryMarkdownRows(input),
+        )
+        // Leading whitespace alone does not turn a literal dash into a trailing list item.
+        assertEquals(listOf(SummaryMarkdownRow("", "-")), summaryMarkdownRows("\r\n \r -\n"))
+        assertTrue(summaryMarkdownRows("\t \r\n\r ", streaming = true).isEmpty())
+    }
+
+    @Test
     fun streamingFadeTargetsOnlyNewlyRenderedTextIncludingFinalChunk() {
         assertEquals(
             13..18,

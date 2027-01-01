@@ -1,10 +1,15 @@
 package com.simon.harmonichackernews.presentation
 
+import com.simon.harmonichackernews.utils.civilDateFromEpochDay
+
 data class StoryFrontDatePickerRequest(
     val initialDay: Long,
     val earliestDay: Long,
     val latestDay: Long,
-)
+) {
+    val years: IntRange get() = civilDateFromEpochDay(earliestDay / 86_400_000L).year.toInt()..
+        civilDateFromEpochDay(latestDay / 86_400_000L).year.toInt()
+}
 
 data class StoryScrollRequest(val serial: Int, val delta: LayoutDelta) {
     val dy: Int get() = delta.value

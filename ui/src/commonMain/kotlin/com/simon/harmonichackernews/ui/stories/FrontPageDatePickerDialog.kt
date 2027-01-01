@@ -6,6 +6,7 @@ package com.simon.harmonichackernews.ui.stories
 
 
 
+import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.resources.*
 
 import androidx.compose.foundation.rememberScrollState
@@ -13,7 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.ui.graphics.Color
 import com.simon.harmonichackernews.ui.settings.SettingsAlertDialog
 import androidx.compose.material3.Text
 import com.simon.harmonichackernews.ui.common.TextButton
@@ -43,6 +43,7 @@ internal fun FrontPageDatePickerDialog(
     }
     val state = rememberDatePickerState(
         initialSelectedDateMillis = request.initialDay,
+        yearRange = request.years,
         selectableDates = selectableDates,
     )
     SettingsAlertDialog(
@@ -50,12 +51,15 @@ internal fun FrontPageDatePickerDialog(
         scrollableContent = true,
         text = { FrontPageDatePickerContent(state) },
         onDismissRequest = onDismiss,
+        neutralButton = if (request.initialDay == request.latestDay) null else {
+            { TextButton(onClick = { onSelected(request.latestDay) }) { Text("Latest day") } }
+        },
         confirmButton = {
             TextButton(
                 onClick = { state.selectedDateMillis?.let(onSelected) },
                 enabled = state.selectedDateMillis != null,
             ) {
-                Text("OK")
+                Text("Show")
             }
         },
         dismissButton = {
@@ -73,10 +77,11 @@ private fun FrontPageDatePickerContent(
     DatePicker(
         state = state,
         modifier = Modifier.verticalScroll(rememberScrollState()),
-        colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
+        // The year grid paints over the calendar. It needs its own opaque backdrop.
+        colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         title = {
             Text(
-                text = "Select front page day",
+                text = "Choose a day",
                 modifier = Modifier.padding(start = 24.dp, top = 16.dp),
                 fontFamily = AppUiFontFamily,
                 fontWeight = FontWeight.Bold,

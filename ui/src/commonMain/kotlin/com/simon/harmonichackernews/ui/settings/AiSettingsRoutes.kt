@@ -40,6 +40,7 @@ fun AiSummaryTextDialog(
         allowEmpty = allowEmpty,
         showReset = showReset,
         asciiInput = setting == AiSummaryTextSetting.API_KEY,
+        obscureValue = setting == AiSummaryTextSetting.API_KEY,
         onSave = { savedValue ->
             if (!repository.setText(setting, savedValue)) {
                 return@AiSummaryTextDialog "Couldn't securely save API key"

@@ -2,7 +2,6 @@ package com.simon.harmonichackernews.ui.settings
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -122,16 +121,17 @@ fun AddBookmarksToFavoritesDialog(
     )
 
     SettingsAlertDialog(
+        animateResize = false,
         onDismissRequest = onDismiss,
         scrollableContent = true,
-        modifier = Modifier.animateContentSize(
-            animationSpec = tween(280, easing = FastOutSlowInEasing),
-        ),
         properties = DialogProperties(dismissOnClickOutside = finished),
         title = {
             AnimatedContent(
                 targetState = finished,
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                transitionSpec = {
+                    (fadeIn(tween(130, 70)) togetherWith fadeOut(tween(75)))
+                        .using(SizeTransform { _, _ -> tween(220) })
+                },
                 label = "bookmark favorite title",
             ) { done ->
                 SettingsDialogTitle(
@@ -144,11 +144,11 @@ fun AddBookmarksToFavoritesDialog(
                 targetState = finished,
                 modifier = Modifier.fillMaxWidth(),
                 transitionSpec = {
-                    (fadeIn(tween(200)) togetherWith fadeOut(tween(120))).using(
+                    (fadeIn(tween(135, 82)) togetherWith fadeOut(tween(80))).using(
                         SizeTransform(
-                            clip = false,
+                            clip = true,
                             sizeAnimationSpec = { _, _ ->
-                                tween(280, easing = FastOutSlowInEasing)
+                                tween(220, easing = FastOutSlowInEasing)
                             },
                         ),
                     )
@@ -164,7 +164,7 @@ fun AddBookmarksToFavoritesDialog(
                             text = if (items.isEmpty()) {
                                 "No bookmarks to add"
                             } else {
-                                "Adding bookmark ${currentIndex + 1} of ${items.size}"
+                                "Adding bookmark ${(currentIndex + 1).coerceAtMost(items.size)} of ${items.size}"
                             },
                             modifier = Modifier.fillMaxWidth(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

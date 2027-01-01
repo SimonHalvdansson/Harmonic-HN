@@ -1,5 +1,13 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.material3.SliderState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import com.simon.harmonichackernews.ui.theme.themeBackground
 
 import androidx.compose.foundation.BorderStroke
@@ -217,7 +225,7 @@ fun SettingRow(
             )
             .themeBackground { backgroundColor ?: settingsCardBackground }
             .settingsSearchTarget(title)
-            .alpha(if (enabled) 1f else 0.38f)
+            .rowAvailability(enabled)
             .then(
                 if (onClick != null) {
                     if (checkedState != null) {
@@ -258,22 +266,37 @@ fun SettingRow(
         ) {
             Text(
                 text = title,
+                modifier = if (LocalAnimateSummary.current) Modifier.animateContentSize(tween(185)) else Modifier,
                 color = { colors.onSurface },
                 fontFamily = AppUiFontFamily,
                 fontSize = 16.sp,
                 lineHeight = 20.sp,
             )
-            if (!summary.isNullOrBlank()) {
-                Text(
-                    text = summary,
-                    color = { summaryColor ?: colors.onSurfaceVariant },
-                    fontFamily = AppUiFontFamily,
-                    fontSize = summaryFontSizeSp.sp,
-                    lineHeight = summaryLineHeightSp.sp,
-                    maxLines = summaryMaxLines,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            val drawSummary: @Composable (String?) -> Unit = { value ->
+                if (!value.isNullOrBlank()) {
+                    Text(
+                        text = value,
+                        color = { summaryColor ?: colors.onSurfaceVariant },
+                        fontFamily = AppUiFontFamily,
+                        fontSize = summaryFontSizeSp.sp,
+                        lineHeight = summaryLineHeightSp.sp,
+                        maxLines = summaryMaxLines,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+            if (LocalAnimateSummary.current) {
+                AnimatedContent(
+                    targetState = summary,
+                    transitionSpec = {
+                        (fadeIn(tween(115, 50)) togetherWith fadeOut(tween(80)))
+                            .using(SizeTransform { _, _ -> tween(185) })
+                    },
+                    label = "Setting summary",
+                ) { caption ->
+                    drawSummary(caption)
+                }
+            } else drawSummary(summary)
         }
         trailing?.let {
             Spacer(
@@ -378,7 +401,7 @@ fun <T> SegmentedSetting(
             .fillMaxWidth()
             .themeBackground { containerColor ?: settingsCardBackground }
             .settingsSearchTarget(title)
-            .alpha(if (enabled) 1f else 0.38f)
+            .rowAvailability(enabled)
             .padding(contentPadding),
     ) {
         if (!title.isNullOrBlank()) {
@@ -551,6 +574,7 @@ internal fun TextSizeSetting(
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun SliderSetting(
     title: String,
     valueLabel: String,
@@ -562,14 +586,16 @@ fun SliderSetting(
     onValueChangeFinished: (() -> Unit)? = null,
     onReset: (() -> Unit)? = null,
     resetEnabled: Boolean = true,
+    animateReset: Boolean = false,
 ) {
+    var easing by remember { mutableStateOf(false) }
     val colors = HarmonicTheme.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .themeBackground { settingsCardBackground }
             .settingsSearchTarget(title)
-            .alpha(if (enabled) 1f else 0.38f)
+            .rowAvailability(enabled)
             .padding(
                 horizontal = HarmonicDimens.compose_settings_row_horizontal_padding,
                 vertical = 16.dp,
@@ -596,19 +622,22 @@ fun SliderSetting(
                 lineHeight = 20.sp,
             )
             if (onReset != null) {
-                androidx.compose.material3.IconButton(onClick = onReset, enabled = enabled && resetEnabled) {
+                androidx.compose.material3.IconButton(onClick = { easing = animateReset; onReset() }, enabled = enabled && resetEnabled) {
                     Icon(painterResource(Res.drawable.ic_refresh), "Reset ${title.lowercase()}", Modifier.size(20.dp))
                 }
             }
         }
+        val displayed by animateFloatAsState(value, if (easing) tween(195) else snap(), label = "Reset progress")
+        val state = remember(steps, valueRange, animateReset) {
+            SliderState(value, steps, valueRange).apply { shouldAutoSnap = !animateReset }
+        }
+        state.value = if (easing) displayed else value
         Slider(
-            value = value,
-            onValueChange = onValueChange,
+            state = state,
+            onValueChange = { easing = false; onValueChange(it) },
             onValueChangeFinished = onValueChangeFinished,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
             enabled = enabled,
-            valueRange = valueRange,
-            steps = steps,
         )
     }
 }
@@ -670,3 +699,13 @@ fun NavigationSwitchSettingRow(
         },
     )
 }
+
+@androidx.compose.runtime.Composable
+private fun Modifier.rowAvailability(enabled: Boolean): Modifier {
+    val opacity = animateFloatAsState(
+        if (enabled) 1f else 0.38f, animationSpec = tween(155), label = "Row availability",
+    )
+    return graphicsLayer { alpha = opacity.value }
+}
+
+internal val LocalAnimateSummary = androidx.compose.runtime.compositionLocalOf { false }

@@ -6,6 +6,17 @@ import kotlin.test.assertNull
 
 class BookmarkImportPolicyTest {
     @Test
+    fun aBackupRestoresTheSavedTimesAndPlainIdsDoNotReplaceTheCollection() {
+        val items = listOf(TimestampedItem(517, 1700000000000L), TimestampedItem(304, 1610000000000L))
+        val encoded = SavedItemCodec.encode(items)
+        assertEquals("517q1700000000000-304q1610000000000", encoded)
+        assertEquals(items, requireNotNull(BookmarkImportPolicy.apply(encoded, emptyList(), overwrite = true)).items)
+        for (replace in listOf(true, false)) {
+            assertNull(BookmarkImportPolicy.apply("517\n304", items, overwrite = replace))
+        }
+    }
+
+    @Test
     fun malformedSegmentsCannotCauseRepeatedScansOfTheRemainingDocument() {
         val input = "bad-".repeat(131_072) + "42q123"
         val result = BookmarkImportPolicy.apply(input, emptyList(), overwrite = true)

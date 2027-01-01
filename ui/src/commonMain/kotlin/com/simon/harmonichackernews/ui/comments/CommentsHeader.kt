@@ -2,6 +2,9 @@
 
 package com.simon.harmonichackernews.ui.comments
 
+import com.simon.harmonichackernews.resources.ic_comment
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.semantics.selected
 import com.simon.harmonichackernews.settings.UserTagColor
 
 import com.simon.harmonichackernews.settings.CommentsHeaderButton
@@ -262,6 +265,7 @@ fun CommentsHeader(
                     showInvert = settings.showInvert,
                     progress = { 1f - headerSheetProgress() },
                     showActions = sheetActionsInHeader,
+                    commentCount = story.descendants,
                     contentAlpha = { if (controller.sideBySideActive) {
                         0f
                     } else if (controller.predictiveBackActive) {
@@ -878,6 +882,7 @@ fun CommentsSheetControls(
     onBrowserBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     showActions: Boolean = true,
+    commentCount: Int? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val collapsedProgress = { if (showActions) progress().coerceIn(0f, 1f) else 0f }
@@ -934,7 +939,7 @@ fun CommentsSheetControls(
                 onAction(CommentsSheetAction.REFRESH)
             }
             if (!sideBySideAvailable) {
-                SheetButtonSlot(Res.drawable.ic_arrow_upward, "Show comments") {
+                SheetButtonSlot(Res.drawable.ic_comment, "Show comments") {
                     onAction(CommentsSheetAction.EXPAND)
                 }
             }
@@ -945,7 +950,8 @@ fun CommentsSheetControls(
                 visible = readerModeAvailable,
                 icon = Res.drawable.ic_book_ribbon,
                 description = if (readerModeEnabled) "Reader mode on" else "Reader mode",
-                tint = if (readerModeEnabled) colors.secondary else colors.onSurfaceVariant,
+                tint = if (readerModeEnabled) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                checked = readerModeEnabled,
                 onClick = { onAction(CommentsSheetAction.READER) },
             )
             AnimatedSheetButtonSlot(
@@ -973,11 +979,11 @@ internal fun CommentsBrowserActionRail(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        SheetButtonContent(Res.drawable.ic_arrow_back, "Back", colors.onSurfaceVariant, onBrowserBack)
+        SheetButtonContent(Res.drawable.ic_arrow_back, "Back", colors.onSurfaceVariant, onClick = onBrowserBack)
         SheetButtonContent(Res.drawable.ic_refresh, "Refresh website", colors.onSurfaceVariant) {
             onAction(CommentsSheetAction.REFRESH)
         }
-        SheetButtonContent(Res.drawable.ic_arrow_upward, "Show comments", colors.onSurfaceVariant) {
+        SheetButtonContent(Res.drawable.ic_comment, "Show comments", colors.onSurfaceVariant) {
             onAction(CommentsSheetAction.EXPAND)
         }
         SheetButtonContent(Res.drawable.ic_public, "Open in browser", colors.onSurfaceVariant) {
@@ -994,7 +1000,8 @@ internal fun CommentsBrowserActionRail(
             SheetButtonContent(
                 Res.drawable.ic_book_ribbon,
                 if (readerModeEnabled) "Reader mode on" else "Reader mode",
-                if (readerModeEnabled) colors.secondary else colors.onSurfaceVariant,
+                if (readerModeEnabled) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                checked = readerModeEnabled,
             ) { onAction(CommentsSheetAction.READER) }
         }
         androidx.compose.animation.AnimatedVisibility(
@@ -1012,6 +1019,32 @@ internal fun CommentsBrowserActionRail(
 }
 
 @Composable
+private fun RowScope.ShowCommentsSlot(count: Int?, onClick: () -> Unit) {
+    val description = "Show comments"
+    BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        val brief = when {
+            count == null || count < 0 -> ""
+            count < 1000 -> count.toString()
+            else -> "${count / 1000}k+"
+        }
+        val label = brief.isNotEmpty() && maxWidth >= 56.dp && LocalDensity.current.fontScale <= 1.12f
+        HarmonicTooltip(description) {
+            IconButton(onClick = onClick, modifier = Modifier.size(CommentsSheetButtonSize)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Icon(painterResource(Res.drawable.ic_comment), description, Modifier.size(if (label) 20.dp else 24.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (label) Text(
+                        brief, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = "$count comments" },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun RowScope.SheetButtonSlot(
     icon: DrawableResource,
     description: String,
@@ -1019,7 +1052,7 @@ private fun RowScope.SheetButtonSlot(
     onClick: () -> Unit,
 ) {
     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-        SheetButtonContent(icon, description, tint, onClick)
+        SheetButtonContent(icon, description, tint, onClick = onClick)
     }
 }
 
@@ -1028,14 +1061,23 @@ private fun SheetButtonContent(
     icon: DrawableResource,
     description: String,
     tint: Color,
+    checked: Boolean? = null,
     onClick: () -> Unit,
 ) {
     HarmonicTooltip(description) {
-        IconButton(onClick = onClick, modifier = Modifier.size(CommentsSheetButtonSize)) {
+        IconButton(onClick = onClick, modifier = Modifier.size(CommentsSheetButtonSize)
+            .then(if (checked == null) Modifier else Modifier.semantics { selected = checked })) {
+            val selection = if (checked == null) Modifier else {
+                val fill by animateColorAsState(
+                    if (checked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                    tween(160), label = "Reader mode background",
+                )
+                Modifier.background(fill, RoundedCornerShape(18.dp)).padding(horizontal = 11.dp, vertical = 5.dp)
+            }
             Icon(
                 painter = painterResource(icon),
                 contentDescription = description,
-                modifier = Modifier.size(24.dp),
+                modifier = selection.size(24.dp),
                 tint = tint,
             )
         }
@@ -1048,6 +1090,7 @@ private fun RowScope.AnimatedSheetButtonSlot(
     icon: DrawableResource,
     description: String,
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    checked: Boolean? = null,
     onClick: () -> Unit,
 ) {
     val slotWeight by animateFloatAsState(
@@ -1061,7 +1104,7 @@ private fun RowScope.AnimatedSheetButtonSlot(
             enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.8f),
             exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.8f),
         ) {
-            SheetButtonContent(icon, description, tint, onClick)
+            SheetButtonContent(icon, description, tint, checked, onClick)
         }
     }
 }

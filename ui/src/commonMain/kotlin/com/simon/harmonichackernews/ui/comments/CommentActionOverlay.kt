@@ -633,7 +633,8 @@ private fun CommentActionCardContent(
             }
         }
 
-        translation?.notice?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+        val retryTranslation = translationRetry(translationKey, translations)
+        translation?.notice?.let { TranslationNotice(it, retryTranslation) }
 
         CommentActionTarget(
             element = CommentActionTargetElement.Body,

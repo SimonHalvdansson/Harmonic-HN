@@ -63,6 +63,9 @@ internal fun rememberSettingsSearchFocus(title: String?, list: LazyListState): S
         var lastIndex = -1
         while (focus.row?.isAttached != true) {
             withFrameNanos { }
+            // The previous jump can attach the requested row during this frame.
+            // Check again before moving it offscreen and using stale coordinates.
+            if (focus.row?.isAttached == true) break
             val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: break
             if (last == lastIndex || last >= list.layoutInfo.totalItemsCount - 1) break
             lastIndex = last

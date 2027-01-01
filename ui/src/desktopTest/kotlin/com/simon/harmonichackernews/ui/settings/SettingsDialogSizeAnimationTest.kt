@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
@@ -145,6 +147,73 @@ class SettingsDialogSizeAnimationTest {
         }
     }
 
+    @Test
+    fun removingVariableHeightRowsKeepsTheFollowingRowFullyVisible() = SwingUtilities.invokeAndWait {
+        val names = mutableStateOf(listOf("short", "wrapped", "last"))
+        val harness = Harness {
+            val rows = rememberSettingsRows(names.value, 280) { it }
+            LazyColumn(Modifier.width(240.dp).testTag("card")) {
+                items(rows, key = { it.item }) { row ->
+                    Box(row.modifier().width(240.dp).height(if (row.item == "wrapped") 92.dp else 56.dp)
+                        .testTag(row.item))
+                }
+            }
+        }
+        try {
+            harness.frames()
+            assertEquals(204f, harness.cardBounds().height)
+            names.value = listOf("short", "last")
+            val heights = List(22) {
+                harness.frames(1)
+                val last = harness.bounds("last")
+                val card = harness.cardBounds()
+                assertEquals(56f, last.height, "The lazy viewport must follow the last row")
+                assertEquals(card.bottom, last.bottom)
+                card.height
+            }
+            assertTrue(heights.any { it > 112f && it < 204f })
+            assertTrue(heights.zipWithNext().all { (before, after) -> before >= after })
+            assertEquals(112f, heights.last())
+
+            // Reverse an exit, then remove a different row before the first has settled.
+            names.value = listOf("last")
+            harness.frames(7)
+            names.value = listOf("short", "last")
+            harness.frames(3)
+            names.value = listOf("short")
+            harness.frames(25)
+            assertEquals(56f, harness.cardBounds().height)
+            assertEquals(56f, harness.bounds("short").height)
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test
+    fun disabledMotionReplacesAListWithItsEmptyMessageWithoutLeavingSpace() = SwingUtilities.invokeAndWait {
+        val entries = mutableStateOf(listOf("one", "two"))
+        val harness = Harness(motionScale = 0f) {
+            val rows = rememberSettingsRows(entries.value.ifEmpty { listOf(null) }, 220) { it }
+            LazyColumn(Modifier.width(200.dp).testTag("card")) {
+                items(rows, key = { it.item ?: "empty" }) { row ->
+                    Box(row.modifier().width(200.dp).height(if (row.item == null) 72.dp else 48.dp))
+                }
+            }
+        }
+        try {
+            harness.frames()
+            assertEquals(96f, harness.cardBounds().height)
+            entries.value = emptyList()
+            harness.frames(4)
+            assertEquals(72f, harness.cardBounds().height)
+            entries.value = listOf("new")
+            harness.frames(4)
+            assertEquals(48f, harness.cardBounds().height)
+        } finally {
+            harness.close()
+        }
+    }
+
     private class Harness(motionScale: Float = 1f, content: @Composable () -> Unit) {
         private var time = 0L
         private val durationScale = object : MotionDurationScale { override val scaleFactor = motionScale }
@@ -165,8 +234,10 @@ class SettingsDialogSizeAnimationTest {
             scene.constraints = Constraints(maxWidth = width, maxHeight = height)
         }
 
-        fun cardBounds(): Rect = scene.semanticsOwners.flatMap { descendants(it.unmergedRootSemanticsNode) }
-            .single { it.config.getOrNull(SemanticsProperties.TestTag) == "card" }.boundsInRoot
+        fun cardBounds(): Rect = bounds("card")
+
+        fun bounds(tag: String): Rect = scene.semanticsOwners.flatMap { descendants(it.unmergedRootSemanticsNode) }
+            .single { it.config.getOrNull(SemanticsProperties.TestTag) == tag }.boundsInRoot
 
         fun close() = scene.close()
 

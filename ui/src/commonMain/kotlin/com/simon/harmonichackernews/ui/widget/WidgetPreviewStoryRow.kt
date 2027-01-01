@@ -91,7 +91,10 @@ fun WidgetPreviewStoryRow(
             AnimatedContent(
                 configuration.previewImageMode,
                 modifier = Modifier.fillMaxWidth().clip(shape).background(background),
-                transitionSpec = { (fadeIn(tween(220)) togetherWith fadeOut(tween(220))).using(SizeTransform(clip = false)) },
+                transitionSpec = {
+                    (fadeIn(tween(120, delayMillis = 45)) togetherWith fadeOut(tween(74)))
+                        .using(SizeTransform { _, _ -> tween(193) })
+                },
                 label = "Widget image mode",
             ) { mode ->
                 val medium = mode == StoryPreviewMode.MEDIUM && wideEnoughForImages

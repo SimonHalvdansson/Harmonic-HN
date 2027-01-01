@@ -126,6 +126,9 @@ fun SettingsAlertDialog(
     properties: DialogProperties = DialogProperties(),
     scrollableContent: Boolean = false,
     compactSpacing: Boolean = false,
+    // Turn this off when the content already animates its own height.
+    animateResize: Boolean = true,
+    compactActions: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     foreground: (@Composable BoxScope.() -> Unit)? = null,
 ) {
@@ -156,6 +159,8 @@ fun SettingsAlertDialog(
                     dismissOnClickOutside = properties.dismissOnClickOutside,
                     scrollableContent = scrollableContent,
                     compactSpacing = compactSpacing,
+                    animateResize = animateResize,
+                    compactActions = compactActions,
                     foreground = foreground,
                     containerColor = containerColor,
                     dialogMaxWidth = dialogMaxWidth,
@@ -181,6 +186,8 @@ private fun SettingsAlertDialogLayout(
     dismissOnClickOutside: Boolean = true,
     scrollableContent: Boolean = false,
     compactSpacing: Boolean = false,
+    animateResize: Boolean = true,
+    compactActions: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     foreground: (@Composable BoxScope.() -> Unit)? = null,
     dialogMaxWidth: Dp,
@@ -216,10 +223,14 @@ private fun SettingsAlertDialogLayout(
             val shortWindow = maxHeight < 300.dp * fontScale
             val verticalMargin = if (shortWindow) 4.dp else HarmonicDimens.compose_settings_dialog_vertical_margin
             val availableHeight = (maxHeight - verticalMargin * 2).coerceAtLeast(0.dp)
+            val tight = compactActions && minOf(dialogMaxWidth, maxWidth) < 280.dp * fontScale
             val inlineActions = shortWindow && scrollableContent && showButtons && title != null &&
                 minOf(maxWidth, dialogMaxWidth) >= 560.dp * fontScale
             val compactHeight = !inlineActions && availableHeight < 128.dp * fontScale && (title != null || showButtons)
             val compactBodyHeight = (availableHeight * 0.65f).coerceAtLeast(64.dp)
+            // For regular cards resize the body itself, keeping the action row on its bottom edge.
+            // Preserve full-card scrolling when the window is too short for separate controls.
+            val animateBody = animateResize && text != null && showButtons && !inlineActions && !compactHeight
             Surface(
                 modifier = modifier
                     .widthIn(max = dialogMaxWidth)
@@ -237,7 +248,7 @@ private fun SettingsAlertDialogLayout(
             ) {
                 Box(
                     Modifier.testTag("settings-dialog-animated-content")
-                        .animateSettingsDialogContentSize(),
+                        .then(if (!animateResize || animateBody) Modifier else Modifier.animateSettingsDialogContentSize()),
                     propagateMinConstraints = true,
                 ) {
                     Spacer(Modifier.matchParentSize().sharedHazeDialogBackground(
@@ -290,6 +301,7 @@ private fun SettingsAlertDialogLayout(
                                             Modifier
                                         },
                                     )
+                                    .then(if (animateBody) Modifier.animateSettingsDialogContentSize() else Modifier)
                                     .padding(
                                         start = if (edgeToEdgeContent) {
                                             0.dp
@@ -318,7 +330,7 @@ private fun SettingsAlertDialogLayout(
                             val actionsModifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
-                                    horizontal = HarmonicDimens.compose_settings_dialog_content_padding,
+                                horizontal = if (tight) 12.dp else HarmonicDimens.compose_settings_dialog_content_padding,
                                     vertical = if (shortWindow) 0.dp else if (compactSpacing) 6.dp else HarmonicDimens.compose_settings_dialog_action_vertical_padding,
                                 )
                             // Measure each complete action against the available row width before
@@ -326,7 +338,7 @@ private fun SettingsAlertDialogLayout(
                             // pixels even when the dialog is wide enough to miss a width heuristic.
                             FlowRow(
                                 modifier = actionsModifier,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                horizontalArrangement = Arrangement.spacedBy(if (tight) 2.dp else 8.dp, Alignment.End),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 neutralButton?.invoke()
@@ -366,13 +378,14 @@ fun SettingsDialogTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    compact: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     TextButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        contentPadding = PaddingValues(horizontal = 24.dp),
+        contentPadding = PaddingValues(horizontal = if (compact && LocalDensity.current.fontScale >= 1.25f) 9.dp else 24.dp),
         content = content,
     )
 }

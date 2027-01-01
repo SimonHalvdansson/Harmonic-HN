@@ -45,9 +45,9 @@ fun EditorSubmission.validate(
 ): EditorValidation {
     val titleTooLong = title.length > titleMaxLength
     val canSubmit = if (type == EditorType.POST) {
-        title.isNotEmpty() && !titleTooLong && (url.isNotEmpty() || text.isNotEmpty())
+        title.isNotBlank() && !titleTooLong && (url.isNotBlank() || text.isNotBlank())
     } else {
-        comment.isNotEmpty()
+        comment.isNotBlank()
     }
     return EditorValidation(canSubmit = canSubmit, titleTooLong = titleTooLong)
 }

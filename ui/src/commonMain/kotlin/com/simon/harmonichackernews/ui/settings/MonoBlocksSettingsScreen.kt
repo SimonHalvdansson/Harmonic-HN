@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
@@ -20,8 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -142,20 +141,15 @@ fun MonoBlocksSettingsRoute(repository: AppSettingsRepository, onBack: () -> Uni
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MonoBlockPreview(example: MonoExample, style: CommentRowStyle) {
-    val motion = MaterialTheme.motionScheme
-    val slide = motion.defaultSpatialSpec<IntOffset>()
-    val resize = motion.defaultSpatialSpec<IntSize>()
-    val enterFade = motion.defaultEffectsSpec<Float>()
-    val exitFade = motion.fastEffectsSpec<Float>()
     val forward = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     val slideDistance = with(LocalDensity.current) { 24.dp.roundToPx() } * forward
     AnimatedContent(
         targetState = example to style.scrollMonoBlocks,
         transitionSpec = {
             val direction = targetState.first.ordinal.compareTo(initialState.first.ordinal)
-            val enter = slideInHorizontally(slide) { direction * slideDistance } + fadeIn(enterFade)
-            val exit = slideOutHorizontally(slide) { -direction * slideDistance } + fadeOut(exitFade)
-            (enter togetherWith exit).using(SizeTransform { _, _ -> resize })
+            val enter = fadeIn(tween(130, delayMillis = 52)) + slideInHorizontally(tween(200)) { direction * slideDistance / 3 }
+            val exit = fadeOut(tween(85)) + slideOutHorizontally(tween(95)) { -direction * slideDistance / 4 }
+            (enter togetherWith exit).using(SizeTransform { _, _ -> tween(225) })
         },
         label = "code block preview",
     ) { (visibleExample, scrollBlocks) ->

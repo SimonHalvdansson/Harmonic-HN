@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.content
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -66,13 +68,17 @@ internal fun MonoBlockContent(
                 val overflows = scroll.maxValue in 1 until Int.MAX_VALUE
                 // Draw into the existing paragraph gap. Padding inside the viewport would
                 // cause blocks that just fit to start scrolling when the tint is enabled.
-                val background = if (tintBackground && overflows) {
+                val background = if (overflows) {
+                    val opacity = animateFloatAsState(
+                        if (tintBackground) 1f else 0f, tween(180), label = "Scrollable block tint",
+                    )
                     val tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
                     Modifier.drawBehind {
+                        if (opacity.value <= 0f) return@drawBehind
                         val inset = 4.dp.toPx()
                         val topInset = if (index == 0) 0f else inset
                         drawRoundRect(
-                            color = tint,
+                            color = tint, alpha = opacity.value,
                             topLeft = Offset(-inset, -topInset),
                             size = Size(size.width + 2 * inset, size.height + topInset + inset),
                             cornerRadius = CornerRadius(8.dp.toPx()),
@@ -84,13 +90,13 @@ internal fun MonoBlockContent(
                 }
                 val indicator = scroll.scrollIndicatorState
                 if (indicator != null && overflows) {
-                    val color = MaterialTheme.colorScheme.onSurfaceVariant
+                    val color = MaterialTheme.colorScheme.primary
                     Spacer(
                         Modifier.fillMaxWidth().height(2.dp).nonInteractiveScrollbar(
                             state = indicator,
                             orientation = Orientation.Horizontal,
-                            thumbColor = color.copy(alpha = 0.42f),
-                            trackColor = color.copy(alpha = 0.09f),
+                            thumbColor = color.copy(alpha = 0.76f),
+                            trackColor = color.copy(alpha = 0.16f),
                             thickness = 2.dp,
                             thumbMaxLengthFraction = 1f,
                             isFadeEnabled = false,

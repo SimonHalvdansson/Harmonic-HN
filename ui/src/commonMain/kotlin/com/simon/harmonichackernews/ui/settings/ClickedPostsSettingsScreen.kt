@@ -69,9 +69,8 @@ fun ClickedPostsSettingsRoute(
         StoryRowStyleContext(model.points, model.commentCount, isRead = false),
     ).copy(clickedOpacity = displayedOpacity.roundToInt())
     val hasBackground = style.hasBackground || style.tintCard
-    val baseAlpha = storyContentAlpha(true, HarmonicTheme.isDark, style.tintCard)
     val adjustedAlpha = storyContentAlpha(true, HarmonicTheme.isDark, style.tintCard, style.clickedOpacity)
-    val multiplier = (adjustedAlpha / baseAlpha * 100).roundToInt()
+    val opacity = (adjustedAlpha * 100).roundToInt()
     SettingsPage(
         title = "Grayed-out appearance", showNavigation = true, onBack = onBack,
         contentVersion = settings.hashCode(),
@@ -93,7 +92,7 @@ fun ClickedPostsSettingsRoute(
         item {
             SettingsCategory("Appearance") {
                 SliderSetting(
-                    title = "Opacity multiplier", valueLabel = "$multiplier%",
+                    title = "Read post opacity", valueLabel = "$opacity%",
                     value = displayedOpacity, valueRange = -100f..100f,
                     steps = 0, enabled = true,
                     onValueChange = {

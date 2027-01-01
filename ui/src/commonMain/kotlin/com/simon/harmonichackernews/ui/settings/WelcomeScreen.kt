@@ -1,5 +1,8 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.updateTransition
@@ -136,6 +139,14 @@ internal fun WelcomeScreenContent(
     entranceTime: State<Double> = rememberWelcomeAnimationTime(),
     launcherIcon: @Composable () -> Unit,
 ) {
+    val reveal = if (!styleChooser) entranceTime else remember(entranceTime) {
+        androidx.compose.runtime.derivedStateOf {
+            val t = entranceTime.value
+            // Speed up only the entrance on a return visit. Continue at normal speed
+            // after the first 1440 ms of the illustration, without restarting its clock.
+            if (t < 0) t else minOf(t * 1.6, t + 540.0)
+        }
+    }
     var preset by rememberSaveable(initialPreset) { mutableStateOf(initialPreset) }
     val layoutDirection = LocalLayoutDirection.current
 
@@ -149,19 +160,26 @@ internal fun WelcomeScreenContent(
         containerColor = Color.Transparent,
         floatingActionButtonPosition = FabPosition.Center,
         floatingActionButton = {
-            WelcomeActionButton(
-                preset = preset,
-                styleChooser = styleChooser,
-                hazeState = hazeState,
-                onClick = { onApplyPreset(preset) },
-                modifier = Modifier.widthIn(min = 180.dp, max = 320.dp)
-                    .onSizeChanged { actionHeight = with(density) { it.height.toDp() } }
-                    .welcomeEntrance(entranceTime, order = 3),
-            )
+            val active by remember(reveal) {
+                androidx.compose.runtime.derivedStateOf {
+                    WelcomeHeaderMotion.contentAlpha(reveal.value, 3) >= 0.30f
+                }
+            }
+            if (!styleChooser || active) {
+                WelcomeActionButton(
+                    preset = preset,
+                    styleChooser = styleChooser,
+                    hazeState = hazeState,
+                    onClick = { onApplyPreset(preset) },
+                    modifier = Modifier.widthIn(min = 180.dp, max = 320.dp)
+                        .onSizeChanged { actionHeight = with(density) { it.height.toDp() } }
+                        .welcomeEntrance(reveal, order = 3),
+                )
+            }
         },
     ) { insets ->
         BoxWithConstraints(Modifier.fillMaxSize().sharedHazeSource(hazeState), contentAlignment = Alignment.TopCenter) {
-            WelcomeBackground(entranceTime, Modifier.matchParentSize())
+            WelcomeBackground(reveal, Modifier.matchParentSize())
             val topSpacing = if (maxWidth >= 600.dp) 48.dp else 24.dp
             LazyColumn(
                 modifier = Modifier.fillMaxSize()
@@ -178,7 +196,7 @@ internal fun WelcomeScreenContent(
                     Column(Modifier.widthIn(max = 560.dp).fillMaxWidth()
                         .testTag("welcome-content-column").padding(horizontal = 16.dp)) {
                         WelcomeAnimatedHeader(
-                            time = entranceTime,
+                            time = reveal,
                             title = if (styleChooser) "Choose your style" else "Welcome to Harmonic",
                             subtitle = if (styleChooser) {
                                 "Preview how stories and comments will look."
@@ -194,7 +212,7 @@ internal fun WelcomeScreenContent(
                         preset = preset,
                         storyPreferences = storyPreferences,
                         commentPreferences = commentPreferences,
-                        entranceTime = entranceTime,
+                        entranceTime = reveal,
                     )
                 }
                 item {
@@ -204,8 +222,42 @@ internal fun WelcomeScreenContent(
                         onSelect = { preset = it },
                         modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
                             .padding(horizontal = 16.dp).padding(top = 16.dp)
-                            .welcomeEntrance(entranceTime, order = 2).testTag("welcome-presets"),
+                            .welcomeEntrance(reveal, order = 2).testTag("welcome-presets"),
                     )
+                    // Reserve the tallest caption, including at large text sizes, so switching a
+                    // preset never changes the scroll range below the user's finger.
+                    Layout(
+                        modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
+                            .welcomeEntrance(reveal, order = 2),
+                        content = {
+                            WelcomePreset.entries.forEach { candidate ->
+                                val alpha = animateFloatAsState(
+                                    if (candidate == preset) 1f else 0f,
+                                    animationSpec = if (candidate == preset) tween(120, 60) else tween(70),
+                                    label = "Style caption",
+                                )
+                                Text(
+                                    text = when (candidate) {
+                                        WelcomePreset.Glass -> "Translucent controls and photo backdrops"
+                                        WelcomePreset.Expressive -> "Tinted cards and rounded text"
+                                        WelcomePreset.Simple -> "A compact list without image previews"
+                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontFamily = AppUiFontFamily,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = (if (candidate == preset) Modifier else Modifier.clearAndSetSemantics { })
+                                        .graphicsLayer { this.alpha = alpha.value },
+                                )
+                            }
+                        },
+                    ) { children, constraints ->
+                        val captions = children.map { it.measure(constraints.copy(minHeight = 0)) }
+                        layout(constraints.maxWidth, captions.maxOf { it.height }) {
+                            captions.forEach { it.placeRelative(0, 0) }
+                        }
+                    }
                 }
 
             }
@@ -381,13 +433,15 @@ private fun WelcomePresetSelector(
         fontFamily = AppHeadlineFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp,
     )
     val widths = WelcomePreset.entries.map { candidate ->
-        with(LocalDensity.current) { measurer.measure(candidate.name, labelStyle).size.width.toDp() + 18.dp }
+        with(LocalDensity.current) { measurer.measure(candidate.name, labelStyle).size.width.toDp() + 43.dp }
     }
     val button: @Composable (WelcomePreset, Modifier) -> Unit = { candidate, size ->
         HarmonicFilterButton(
             label = candidate.name, selected = preset == candidate, position = candidate.ordinal,
             colors = colors, onClick = { onSelect(candidate) }, modifier = size,
             fontFamily = if (candidate.cards) AppHeadlineFontFamily else AppUiFontFamily,
+            icon = Res.drawable.ic_check,
+            showIcon = preset == candidate,
             animateSelection = true,
         )
     }

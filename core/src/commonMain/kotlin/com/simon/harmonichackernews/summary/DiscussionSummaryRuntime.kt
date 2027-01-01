@@ -186,8 +186,7 @@ class DiscussionSummaryRuntime(
         val original = requestedSource ?: return
         val samePost = original.title == title && original.body == body
         val sameSource = samePost && (original.comments === comments || withContext(preparationDispatcher) {
-            val previous = readableDiscussionComments(original.comments) { ensureActive() }
-            previous == readableDiscussionComments(comments) { ensureActive() }
+            sameDiscussionComments(original.comments, comments) { ensureActive() }
         })
         if (!sameSource && requestedSource === original) reset()
     }

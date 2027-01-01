@@ -492,6 +492,18 @@
         }
     }
 
+    function readingTime(article) {
+        var text = getText(article);
+        // Count ideographs separately so mixed text works without a word segmenter.
+        var ideographs = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/g;
+        var words = (text.replace(ideographs, " ").match(/\S+/g) || []).length;
+        var characters = (text.match(ideographs) || []).length;
+        // Skip estimates when whitespace is a poor guide to word boundaries.
+        if (!characters && text.length > words * 24) return "";
+        var minutes = Math.ceil(words / 220 + characters / 400);
+        return minutes > 0 ? minutes + " min read" : "";
+    }
+
     function findByline(article) {
         var selectors = [
             "[rel='author']",
@@ -936,7 +948,9 @@
 
             var title = extractedArticle.title || findTitle(extractedArticle.root);
             var site = (extractedArticle.siteName || location.hostname || "").replace(/^www\./, "");
-            var meta = extractedArticle.byline ? extractedArticle.byline : site;
+            var byline = extractedArticle.byline && extractedArticle.byline.toLowerCase() !== site.toLowerCase()
+                ? extractedArticle.byline : "";
+            var meta = [byline, readingTime(extractedArticle.root)].filter(Boolean).join(" · ");
             var originalTitle = document.title;
 
             window[STATE_KEY] = {
