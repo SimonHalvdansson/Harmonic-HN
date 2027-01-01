@@ -16,12 +16,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,13 +53,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.resources.HarmonicDimens
 import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_auto_awesome
+import com.simon.harmonichackernews.resources.ic_check
 import com.simon.harmonichackernews.resources.ic_close
 import com.simon.harmonichackernews.resources.ic_delete
 import com.simon.harmonichackernews.resources.ic_file_download
@@ -77,6 +79,7 @@ import com.simon.harmonichackernews.summary.LocalModelPresentation
 import com.simon.harmonichackernews.summary.LocalModelPresentationAction
 import com.simon.harmonichackernews.summary.LocalModelRuntime
 import com.simon.harmonichackernews.summary.LocalModelService
+import com.simon.harmonichackernews.summary.LocalModelTransferState
 import com.simon.harmonichackernews.summary.formatDecimalBytes
 import com.simon.harmonichackernews.ui.common.OutlinedButton
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
@@ -88,6 +91,7 @@ data class LocalModelRowUiState(
     val model: LocalModelDefinition,
     val presentation: LocalModelPresentation,
     val baseModelName: String? = null,
+    val transferState: LocalModelTransferState? = null,
 )
 
 @Composable
@@ -142,6 +146,7 @@ fun LocalModelsRoute(
                     presentation.copy(summary = managedModelStatus)
                 } else presentation
             },
+            transferState = managerState.statuses[definition.id]?.state,
             baseModelName = nanoBaseModelName.takeIf {
                 !definition.downloadable
             },
@@ -253,6 +258,16 @@ fun LocalModelsPanel(
                 animationSpec = tween(durationMillis = 240),
                 label = "Downloadable models caret rotation",
             )
+            val active = if (!expanded) downloadableRows.filter {
+                it.presentation.action == LocalModelPresentationAction.CANCEL_DOWNLOAD
+            } else emptyList()
+            val activity = when (active.size) {
+                0 -> null
+                1 -> active.single().let { row ->
+                    listOfNotNull(row.model.displayName, row.visibleStatus()).joinToString(" · ")
+                }
+                else -> "${active.size} downloads in progress"
+            }
             if (nanoRow != null) SettingsDivider()
             SettingRow(
                 title = "Downloadable models",
@@ -261,6 +276,22 @@ fun LocalModelsPanel(
                 iconModifier = Modifier.graphicsLayer { rotationZ = caretRotation },
                 onClick = { expansionChoice = !expanded },
             )
+            if (activity != null) {
+                Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 12.dp)) {
+                    val value = active.singleOrNull()?.presentation?.progress
+                    if (value != null) {
+                        LinearProgressIndicator(progress = { value }, modifier = Modifier.fillMaxWidth())
+                    }
+                    Text(
+                        activity,
+                        modifier = Modifier.padding(top = 5.dp),
+                        fontFamily = AppUiFontFamily,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             // This transition owns the height; an outer size animation trails it with an empty gap.
             AnimatedVisibility(
                 visible = expanded,
@@ -304,10 +335,10 @@ private fun ExternalModelFileSetting(
 ) {
     val file = state.externalFile
     OutlinedButton(onClick = onChoose, modifier = Modifier.padding(top = 8.dp)) {
-        Text(if (file == null) "Choose model file" else "Change model file")
+        Text(if (file == null) "Choose .litertlm file" else "Change model file")
     }
     if (file == null) {
-        Text("Use a .litertlm file already on this device.", style = MaterialTheme.typography.bodySmall)
+        Text("Use a compatible model you already have on this device.", style = MaterialTheme.typography.bodySmall)
         return
     }
     val selected = state.selectedModelId == ExternalModelFile.ID
@@ -334,7 +365,19 @@ private fun ExternalModelFileSetting(
             status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
-    TextButton(onClick = onForget) { Text("Unlink file") }
+    var checkUnlink by rememberSaveable(file.location) { mutableStateOf(false) }
+    TextButton(onClick = { checkUnlink = true }) { Text("Unlink file") }
+    if (checkUnlink) {
+        MessageActionDialog(
+            title = "Unlink model file?",
+            message = "Harmonic will stop using ${file.name}. The file stays on your device.",
+            positiveLabel = "Unlink",
+            negativeLabel = "Cancel",
+            onPositive = { checkUnlink = false; onForget() },
+            onNegative = { checkUnlink = false },
+            onDismiss = { checkUnlink = false },
+        )
+    }
 }
 
 @Composable
@@ -450,6 +493,16 @@ private fun LocalModelCard(
     onAction: (String, LocalModelPresentationAction) -> Unit,
 ) {
     val presentation = row.presentation
+    val resumeAction = if (presentation.enabled &&
+        presentation.action == LocalModelPresentationAction.DOWNLOAD_MODEL
+    ) when (row.transferState) {
+        LocalModelTransferState.PARTIALLY_DOWNLOADED -> "Resume"
+        LocalModelTransferState.FAILED -> "Retry"
+        else -> null
+    } else null
+    val canDelete = presentation.enabled &&
+        presentation.action == LocalModelPresentationAction.DELETE_MODEL
+    var confirming by rememberSaveable(row.model.id, canDelete) { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     val backgroundColor by animateColorAsState(
         targetValue = if (presentation.selected) {
@@ -470,7 +523,10 @@ private fun LocalModelCard(
         label = "local model card outline",
     )
     val status = row.visibleStatus()
-    val showIndeterminateProgress = status?.let {
+    val pausedForNetwork = row.transferState == LocalModelTransferState.WAITING &&
+        presentation.action == LocalModelPresentationAction.CANCEL_DOWNLOAD &&
+        status?.startsWith("Waiting") == true
+    val showIndeterminateProgress = !pausedForNetwork && status?.let {
         it.startsWith("Waiting") || it.startsWith("Preparing")
     } == true
     val cardModifier = Modifier
@@ -481,7 +537,8 @@ private fun LocalModelCard(
         .border(if (presentation.selected) 2.dp else 1.dp, outlineColor, shape)
         .then(
             if (presentation.selectable) {
-                Modifier.clickable(
+                Modifier.selectable(
+                    selected = presentation.selected,
                     role = Role.RadioButton,
                     onClick = { onModelSelected(row.model.id) },
                 )
@@ -529,8 +586,6 @@ private fun LocalModelCard(
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     lineHeight = 18.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 if (!presentation.enabled) {
                     Text(
@@ -540,14 +595,12 @@ private fun LocalModelCard(
                         fontFamily = AppUiFontFamily,
                         fontSize = 11.sp,
                         lineHeight = 14.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 } else if (row.model.downloadable) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.padding(top = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         LocalModelTag(
                             text = row.model.quantization,
@@ -561,10 +614,10 @@ private fun LocalModelCard(
                         )
                     }
                 } else {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.padding(top = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         LocalModelTag(
                             text = row.baseModelName.orEmpty(),
@@ -579,9 +632,47 @@ private fun LocalModelCard(
                     }
                 }
             }
-            LocalModelTrailingAction(row = row, onAction = onAction)
+            if (presentation.selected) {
+                Icon(
+                    painterResource(Res.drawable.ic_check),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+            if (resumeAction == null) {
+                LocalModelTrailingAction(row = row, onAction = { id, requested ->
+                    if (requested == LocalModelPresentationAction.DELETE_MODEL) {
+                        if (canDelete) confirming = true
+                    } else {
+                        onAction(id, requested)
+                    }
+                })
+            } else {
+                TextButton(
+                    modifier = Modifier.semantics { contentDescription = "$resumeAction ${row.model.displayName}" },
+                    onClick = { onAction(row.model.id, LocalModelPresentationAction.DOWNLOAD_MODEL) },
+                ) {
+                    Text(resumeAction)
+                }
+            }
         }
 
+        if (confirming && canDelete) {
+            Column(Modifier.fillMaxWidth().padding(start = 14.dp, top = 6.dp, end = 6.dp)) {
+                Text(
+                    "Delete ${row.model.displayName} (${formatDecimalBytes(row.model.sizeBytes)}) from this device?",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { confirming = false }) { Text("Keep") }
+                    TextButton(onClick = {
+                        confirming = false
+                        onAction(row.model.id, LocalModelPresentationAction.DELETE_MODEL)
+                    }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        }
         val progress = presentation.progress
         val animatedProgress by animateFloatAsState(
             targetValue = progress ?: 0f,
