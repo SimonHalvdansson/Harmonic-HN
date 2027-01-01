@@ -1,5 +1,8 @@
 package com.simon.harmonichackernews.ui.reader
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -56,8 +59,8 @@ fun ReadAloudMiniPlayer(
     CapturedAnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = expandVertically(animationSpec = tween(300), expandFrom = Alignment.Bottom),
-        exit = shrinkVertically(animationSpec = tween(240), shrinkTowards = Alignment.Bottom),
+        enter = expandVertically(animationSpec = tween(255), expandFrom = Alignment.Top),
+        exit = shrinkVertically(animationSpec = tween(205), shrinkTowards = Alignment.Top),
     ) {
         // No alpha on this surface: native browser content must never show through the player.
         Surface(color = MaterialTheme.colorScheme.cardBackground) {
@@ -88,27 +91,43 @@ fun ReadAloudMiniPlayer(
                     BoxWithConstraints(Modifier.weight(1f).padding(start = 8.dp, end = 4.dp)) {
                         val narrow = maxWidth < 154.dp * LocalDensity.current.fontScale
                         Column {
-                        Text(
-                            state.title.ifBlank { "Read aloud" },
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
-                        )
-                        val status = if (state.playing) "Reading" else "Paused"
-                        val left = (state.durationSeconds - state.positionSeconds).coerceAtLeast(0)
-                        val progressText = when {
-                            expanded || left == 0 -> "Sentence ${state.index + 1} of ${state.count}"
-                            left < 60 -> "<1 min left"
-                            else -> "~${(left + 30) / 60} min left"
+                            Text(
+                                state.title.ifBlank { "Read aloud" },
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
+                            )
+                            val status = if (state.playing) "Reading" else "Paused"
+                            AnimatedContent(
+                                targetState = expanded to state.error,
+                                transitionSpec = {
+                                    if (initialState.second != targetState.second) {
+                                        (fadeIn(tween(125, 55)) togetherWith fadeOut(tween(75)))
+                                            .using(SizeTransform { _, _ -> tween(175) })
+                                    } else {
+                                        (fadeIn(tween(135, 60)) togetherWith fadeOut(tween(90)))
+                                            .using(SizeTransform { _, _ -> tween(if (targetState.first) 240 else 200) })
+                                    }
+                                },
+                                label = "Playback detail",
+                            ) { (details, error) ->
+                            val left = (state.durationSeconds - state.positionSeconds).coerceAtLeast(0)
+                            val progressText = when {
+                                    details || left == 0 -> "Sentence ${state.index + 1} of ${state.count}"
+                                left < 60 -> "<1 min left"
+                                else -> "~${(left + 30) / 60} min left"
+                            }
+                            Text(
+                                    error ?: when {
+                                        narrow && details -> status
+                                    narrow -> "$status\n$progressText"
+                                    else -> "$status · $progressText"
+                                },
+                                    maxLines = if (narrow || error != null) 2 else 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            }
                         }
-                        Text(
-                            state.error ?: when {
-                                narrow && expanded -> status
-                                narrow -> "$status\n$progressText"
-                                else -> "$status · $progressText"
-                            },
-                            maxLines = if (narrow || state.error != null) 2 else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
-                            color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                     }
                     val buttonColor by animateColorAsState(
                         if (state.playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
@@ -167,8 +186,16 @@ private fun SeekControls(state: ReadAloudState, seek: (Int) -> Unit) {
     var drag by remember(state.url) { mutableStateOf<Float?>(null) }
     val position = drag?.roundToInt() ?: state.positionSeconds
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) {
+        var last by remember(state.url) { mutableIntStateOf(position) }
+        val discrete = remember(position) { kotlin.math.abs(position - last) > 1 && drag == null }
+        SideEffect { last = position }
+        val drawn by animateFloatAsState(
+            targetValue = position.toFloat(),
+            animationSpec = if (discrete) tween(240) else snap(),
+            label = "Discrete seek",
+        )
         Slider(
-            value = (drag ?: position.toFloat()).coerceIn(0f, duration.toFloat()),
+            value = (drag ?: drawn).coerceIn(0f, duration.toFloat()),
             onValueChange = { drag = it },
             onValueChangeFinished = { drag?.let { seek(it.roundToInt()) }; drag = null },
             valueRange = 0f..duration.toFloat(),

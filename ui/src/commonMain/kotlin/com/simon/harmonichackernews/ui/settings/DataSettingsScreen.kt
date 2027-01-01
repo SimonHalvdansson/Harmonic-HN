@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -111,142 +112,144 @@ fun DataSettingsScreen(
             }
         )
     }
-    SettingsPage(
-        title = stringResource(Res.string.settings_section_data),
-        showNavigation = showNavigation,
-        onBack = onBack,
-        contentVersion = contentVersion,
-    ) {
-        item {
-            SettingsCategory("Bookmarks") {
-                SwitchSettingRow(
-                    title = "Enable bookmarks",
-                    icon = Res.drawable.ic_bookmark,
-                    checked = state.bookmarksEnabled,
-                    onCheckedChange = onBookmarksEnabledChanged,
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Add all bookmarks to HN favorites",
-                    summary = when {
-                        !hasBookmarks -> "No bookmarks"
-                        !state.loggedIn -> "Login needed"
-                        else -> formatBookmarkCount(state.bookmarkCount)
-                    },
-                    icon = Res.drawable.ic_star,
-                    enabled = state.bookmarksEnabled && hasBookmarks && state.loggedIn,
-                    onClick = { onAction(DataSettingsAction.AddBookmarksToFavorites) },
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Export bookmarks",
-                    summary = if (hasBookmarks) {
-                        "Save IDs and dates for ${formatBookmarkCount(state.bookmarkCount)} in a Harmonic .txt file"
-                    } else {
-                        "No bookmarks"
-                    },
-                    icon = Res.drawable.ic_bookmark,
-                    enabled = state.bookmarksEnabled && hasBookmarks,
-                    onClick = { onAction(DataSettingsAction.ExportBookmarks) },
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Import bookmarks",
-                    summary = "From a Harmonic bookmark file",
-                    icon = Res.drawable.ic_bookmark_filled,
-                    enabled = state.bookmarksEnabled,
-                    onClick = { onAction(DataSettingsAction.ImportBookmarks) },
-                )
-            }
-        }
-        item {
-            SettingsCategory("Storage") {
-                SettingRow(
-                    title = "Export reading history",
-                    summary = if (state.historyCount > 0) "Save IDs, recorded times and HN links as CSV" else "No reading history",
-                    icon = Res.drawable.ic_system_update_alt,
-                    enabled = state.historyCount > 0,
-                    onClick = { onAction(DataSettingsAction.ExportReadingHistory) },
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Clear reading history (${state.historyCount})",
-                    icon = Res.drawable.ic_close,
-                    enabled = state.historyCount > 0,
-                    onClick = { clearRequest = DataSettingsAction.ClearHistory },
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Clear hidden posts (${state.hiddenPostCount})",
-                    summary = "Make all hidden posts visible again",
-                    icon = Res.drawable.ic_visibility_off,
-                    enabled = state.hiddenPostCount > 0,
-                    onClick = { clearRequest = DataSettingsAction.ClearHiddenPosts },
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Clear post cache (${state.postCacheCount})",
-                    summary = "Includes saved link previews",
-                    icon = Res.drawable.ic_cached,
-                    onClick = { onAction(DataSettingsAction.ClearPostCache) },
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Clear tint cache (${state.tintCacheCount})",
-                    icon = Res.drawable.ic_palette,
-                    enabled = state.tintCacheCount > 0,
-                    onClick = { onAction(DataSettingsAction.ClearTintCache) },
-                )
-                state.aiModelBytes?.let { bytes ->
+    CompositionLocalProvider(LocalAnimateSummary provides true) {
+        SettingsPage(
+            title = stringResource(Res.string.settings_section_data),
+            showNavigation = showNavigation,
+            onBack = onBack,
+            contentVersion = contentVersion,
+        ) {
+            item {
+                SettingsCategory("Bookmarks") {
+                    SwitchSettingRow(
+                        title = "Enable bookmarks",
+                        icon = Res.drawable.ic_bookmark,
+                        checked = state.bookmarksEnabled,
+                        onCheckedChange = onBookmarksEnabledChanged,
+                    )
                     SettingsDivider()
                     SettingRow(
-                        title = "Delete AI models (${formatDecimalBytes(bytes)})",
-                        icon = Res.drawable.ic_auto_awesome,
-                        enabled = bytes > 0L,
-                        onClick = { onAction(DataSettingsAction.ClearAiModels) },
+                        title = "Add all bookmarks to HN favorites",
+                        summary = when {
+                            !hasBookmarks -> "No bookmarks"
+                            !state.loggedIn -> "Login needed"
+                            else -> formatBookmarkCount(state.bookmarkCount)
+                        },
+                        icon = Res.drawable.ic_star,
+                        enabled = state.bookmarksEnabled && hasBookmarks && state.loggedIn,
+                        onClick = { onAction(DataSettingsAction.AddBookmarksToFavorites) },
+                    )
+                    SettingsDivider()
+                    SettingRow(
+                        title = "Export bookmarks",
+                        summary = if (hasBookmarks) {
+                            "Save IDs and dates for ${formatBookmarkCount(state.bookmarkCount)} in a Harmonic .txt file"
+                        } else {
+                            "No bookmarks"
+                        },
+                        icon = Res.drawable.ic_bookmark,
+                        enabled = state.bookmarksEnabled && hasBookmarks,
+                        onClick = { onAction(DataSettingsAction.ExportBookmarks) },
+                    )
+                    SettingsDivider()
+                    SettingRow(
+                        title = "Import bookmarks",
+                        summary = "From a Harmonic bookmark file",
+                        icon = Res.drawable.ic_bookmark_filled,
+                        enabled = state.bookmarksEnabled,
+                        onClick = { onAction(DataSettingsAction.ImportBookmarks) },
                     )
                 }
             }
-        }
-        item {
-            SettingsCategory("Settings") {
-                SettingRow(
-                    title = "Export settings",
-                    summary = "Save as JSON",
-                    icon = Res.drawable.ic_system_update_alt,
-                    onClick = { onAction(DataSettingsAction.ExportSettings) },
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Import settings",
-                    summary = "Restore from JSON",
-                    icon = Res.drawable.ic_settings,
-                    onClick = { onAction(DataSettingsAction.ImportSettings) },
-                )
-                SettingsDivider()
-                SettingRow(
-                    title = "Reset all settings",
-                    icon = Res.drawable.ic_refresh,
-                    onClick = { onAction(DataSettingsAction.ResetSettings) },
-                )
-            }
-        }
-        item {
-            SettingsCategory("Other") {
-                if (showAppLinkSettings) {
+            item {
+                SettingsCategory("Storage") {
                     SettingRow(
-                        title = "Open Hacker News links in Harmonic",
-                        icon = Res.drawable.ic_web_asset,
-                        onClick = { onAction(DataSettingsAction.OpenLinksSettings) },
+                        title = "Export reading history",
+                        summary = if (state.historyCount > 0) "Save IDs, recorded times and HN links as CSV" else "No reading history",
+                        icon = Res.drawable.ic_system_update_alt,
+                        enabled = state.historyCount > 0,
+                        onClick = { onAction(DataSettingsAction.ExportReadingHistory) },
                     )
                     SettingsDivider()
+                    SettingRow(
+                        title = "Clear reading history (${state.historyCount})",
+                        icon = Res.drawable.ic_close,
+                        enabled = state.historyCount > 0,
+                        onClick = { clearRequest = DataSettingsAction.ClearHistory },
+                    )
+                    SettingsDivider()
+                    SettingRow(
+                        title = "Clear hidden posts (${state.hiddenPostCount})",
+                        summary = "Make all hidden posts visible again",
+                        icon = Res.drawable.ic_visibility_off,
+                        enabled = state.hiddenPostCount > 0,
+                        onClick = { clearRequest = DataSettingsAction.ClearHiddenPosts },
+                    )
+                    SettingsDivider()
+                    SettingRow(
+                        title = "Clear post cache (${state.postCacheCount})",
+                        summary = "Includes saved link previews",
+                        icon = Res.drawable.ic_cached,
+                        onClick = { onAction(DataSettingsAction.ClearPostCache) },
+                    )
+                    SettingsDivider()
+                    SettingRow(
+                        title = "Clear tint cache (${state.tintCacheCount})",
+                        icon = Res.drawable.ic_palette,
+                        enabled = state.tintCacheCount > 0,
+                        onClick = { onAction(DataSettingsAction.ClearTintCache) },
+                    )
+                    state.aiModelBytes?.let { bytes ->
+                        SettingsDivider()
+                        SettingRow(
+                            title = "Delete AI models (${formatDecimalBytes(bytes)})",
+                            icon = Res.drawable.ic_auto_awesome,
+                            enabled = bytes > 0L,
+                            onClick = { onAction(DataSettingsAction.ClearAiModels) },
+                        )
+                    }
                 }
-                SwitchSettingRow(
-                    title = "Show update changelogs",
-                    icon = Res.drawable.ic_system_update_alt,
-                    checked = state.showChangelog,
-                    onCheckedChange = onShowChangelogChanged,
-                )
+            }
+            item {
+                SettingsCategory("Settings") {
+                    SettingRow(
+                        title = "Export settings",
+                        summary = "Save as JSON",
+                        icon = Res.drawable.ic_system_update_alt,
+                        onClick = { onAction(DataSettingsAction.ExportSettings) },
+                    )
+                    SettingsDivider()
+                    SettingRow(
+                        title = "Import settings",
+                        summary = "Restore from JSON",
+                        icon = Res.drawable.ic_settings,
+                        onClick = { onAction(DataSettingsAction.ImportSettings) },
+                    )
+                    SettingsDivider()
+                    SettingRow(
+                        title = "Reset all settings",
+                        icon = Res.drawable.ic_refresh,
+                        onClick = { onAction(DataSettingsAction.ResetSettings) },
+                    )
+                }
+            }
+            item {
+                SettingsCategory("Other") {
+                    if (showAppLinkSettings) {
+                        SettingRow(
+                            title = "Open Hacker News links in Harmonic",
+                            icon = Res.drawable.ic_web_asset,
+                            onClick = { onAction(DataSettingsAction.OpenLinksSettings) },
+                        )
+                        SettingsDivider()
+                    }
+                    SwitchSettingRow(
+                        title = "Show update changelogs",
+                        icon = Res.drawable.ic_system_update_alt,
+                        checked = state.showChangelog,
+                        onCheckedChange = onShowChangelogChanged,
+                    )
+                }
             }
         }
     }

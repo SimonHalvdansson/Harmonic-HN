@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import com.simon.harmonichackernews.data.LinkPreviewType
 import com.simon.harmonichackernews.resources.Res
@@ -140,19 +141,21 @@ fun WebLinksSettingsScreen(
         item {
             SettingsCategory("Browser and links") {
                 if (capabilities.integratedWebView && capabilities.readerMode) {
-                    NavigationSwitchSettingRow(
-                        title = "Reader mode",
-                        summary = when {
-                            !state.integratedWebView -> "Requires the in-app browser"
-                            !state.readerModeEnabled -> "Choose how articles look"
-                            else -> "${state.readerModeFontLabel} · ${state.readerModeFontSize}px"
-                        },
-                        icon = Res.drawable.ic_book_ribbon,
-                        enabled = state.integratedWebView,
-                        onClick = onReaderModeRequested,
-                        checked = state.readerModeEnabled,
-                        onCheckedChange = { onBooleanChanged(WebLinksBooleanSetting.ReaderModeEnabled, it) },
-                    )
+                    CompositionLocalProvider(LocalAnimateSummary provides true) {
+                        NavigationSwitchSettingRow(
+                            title = "Reader mode",
+                            summary = when {
+                                !state.integratedWebView -> "Requires the in-app browser"
+                                !state.readerModeEnabled -> "Choose how articles look"
+                                else -> "${state.readerModeFontLabel} · ${state.readerModeFontSize}px"
+                            },
+                            icon = Res.drawable.ic_book_ribbon,
+                            enabled = state.integratedWebView,
+                            onClick = onReaderModeRequested,
+                            checked = state.readerModeEnabled,
+                            onCheckedChange = { onBooleanChanged(WebLinksBooleanSetting.ReaderModeEnabled, it) },
+                        )
+                    }
                     SettingsDivider()
                 }
                 BooleanSettingRow(
@@ -180,14 +183,16 @@ fun WebLinksSettingsScreen(
                     enabled = !state.integratedWebView || !capabilities.integratedWebView,
                 )
                 SettingsDivider()
-                BooleanSettingRow(
-                    title = "Redirect Twitter/X to Nitter",
-                    summary = if (!state.redirectNitter) "Choose a server after enabling redirects." else null,
-                    icon = Res.drawable.ic_shuffle,
-                    checked = state.redirectNitter,
-                    setting = WebLinksBooleanSetting.RedirectNitter,
-                    onBooleanChanged = onBooleanChanged,
-                )
+                CompositionLocalProvider(LocalAnimateSummary provides true) {
+                    BooleanSettingRow(
+                        title = "Redirect Twitter/X to Nitter",
+                        summary = if (!state.redirectNitter) "Choose a server after enabling redirects." else null,
+                        icon = Res.drawable.ic_shuffle,
+                        checked = state.redirectNitter,
+                        setting = WebLinksBooleanSetting.RedirectNitter,
+                        onBooleanChanged = onBooleanChanged,
+                    )
+                }
                 SettingsDivider()
                 SettingRow(
                     title = "Nitter instance URL",
