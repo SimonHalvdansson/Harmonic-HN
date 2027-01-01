@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.runtime.key
 import com.simon.harmonichackernews.resources.ic_chevron_right
 import com.simon.harmonichackernews.settings.UserTagColor
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
@@ -137,18 +139,18 @@ fun FiltersTagsSettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     transitionSpec = {
                         (
-                            fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
-                                fadeOut(tween(120))
+                            fadeIn(tween(135, delayMillis = 96)) togetherWith
+                            fadeOut(tween(75))
                         ).using(
                             SizeTransform(
-                                clip = false,
+                                clip = true,
                                 sizeAnimationSpec = { _, _ ->
-                                    tween(240, easing = FastOutSlowInEasing)
+                                    tween(214, easing = FastOutSlowInEasing)
                                 },
                             ),
                         )
                     },
-                    contentKey = { tags -> tags.joinToString { "${it.username}:${it.tag}:${it.color}" } },
+                    contentKey = { tags -> tags.isEmpty() },
                     label = "tagged users",
                 ) { tags ->
                     Column(Modifier.fillMaxWidth()) {
@@ -161,37 +163,46 @@ fun FiltersTagsSettingsScreen(
                                 onClick = null,
                             )
                         } else {
-                            tags.forEachIndexed { index, entry ->
-                                SettingRow(
-                                    title = entry.username,
-                                    summary = entry.tag,
-                                    summaryColor = userTagColor(entry.color),
-                                    icon = Res.drawable.ic_person,
-                                    onClick = { onProfileRequested(entry.username) },
-                                    trailing = {
-                                        Row {
-                                            IconButton(
-                                                onClick = { onTagEditRequested(entry.username) },
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(Res.drawable.ic_edit),
-                                                    contentDescription = "Edit tag",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = { onTagDeleteRequested(entry.username) },
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(Res.drawable.ic_delete),
-                                                    contentDescription = "Delete tag",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
-                                    },
-                                )
-                                if (index != tags.lastIndex) SettingsDivider()
+                            val rows = rememberSettingsRows(tags, 180) { it.username }
+                            rows.forEachIndexed { index, row ->
+                                val entry = row.item
+                                key(entry.username) {
+                                    Column(row.modifier().fillMaxWidth().animateContentSize(tween(190))) {
+                                        SettingRow(
+                                            title = entry.username,
+                                            enabled = row.present,
+                                            summary = entry.tag,
+                                            summaryColor = userTagColor(entry.color),
+                                            icon = Res.drawable.ic_person,
+                                            onClick = { onProfileRequested(entry.username) },
+                                            trailing = {
+                                                Row {
+                                                    IconButton(
+                                                        onClick = { onTagEditRequested(entry.username) },
+                                                        enabled = row.present,
+                                                    ) {
+                                                        Icon(
+                                                            painter = painterResource(Res.drawable.ic_edit),
+                                                            contentDescription = "Edit tag",
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        )
+                                                    }
+                                                    IconButton(
+                                                        onClick = { onTagDeleteRequested(entry.username) },
+                                                        enabled = row.present,
+                                                    ) {
+                                                        Icon(
+                                                            painter = painterResource(Res.drawable.ic_delete),
+                                                            contentDescription = "Delete tag",
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                        )
+                                        if (index < rows.lastIndex) SettingsDivider()
+                                    }
+                                }
                             }
                         }
                     }

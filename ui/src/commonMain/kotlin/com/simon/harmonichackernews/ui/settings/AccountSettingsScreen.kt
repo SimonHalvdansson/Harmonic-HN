@@ -1,5 +1,8 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -352,11 +355,17 @@ fun AccountSettingsScreen(
                     AnimatedContent(
                         targetState = AccountActivityContent(visible, unreadOnly, emptyTitle, description, filtered.size, showAll),
                         transitionSpec = {
-                            (fadeIn(tween(180)) togetherWith fadeOut(tween(120)))
-                                .using(SizeTransform(clip = true) { _, _ -> tween(260) })
+                            if (initialState.entries.isEmpty() != targetState.entries.isEmpty()) {
+                                (fadeIn(tween(155, 85)) + slideInVertically(tween(180, 55)) { it / 17 } togetherWith fadeOut(tween(105)))
+                                    .using(SizeTransform { _, _ -> tween(235) })
+                            } else {
+                                (fadeIn(tween(180)) togetherWith fadeOut(tween(120)))
+                                    .using(SizeTransform { _, _ -> tween(260) })
+                            }
                         },
                         contentAlignment = Alignment.TopStart,
                         modifier = Modifier.fillMaxWidth().themeBackground { settingsCardBackground }.testTag("account-activity-content"),
+                        contentKey = { it.entries.isEmpty() },
                         label = "account activity filter",
                     ) { content ->
                         Column(Modifier.fillMaxWidth()) {
@@ -371,11 +380,29 @@ fun AccountSettingsScreen(
                                     }
                                 }
                             }
-                            content.entries.forEachIndexed { index, entry ->
-                                if (index > 0) SettingsDivider()
-                                AccountActivityRow(entry, activity.mutedDiscussions.any { it.id == entry.reply.discussionId }, nowMillis, avatarOptions,
-                                    onOpen = { onOpenReply(entry) },
-                                    onMute = { muted -> onMute(entry.reply.discussionId, entry.reply.storyTitle.ifBlank { "Discussion ${entry.reply.discussionId}" }, muted) })
+                            if (content.entries.isNotEmpty()) {
+                                val duration = if (content.showAll) 240 else 205
+                                val rows = rememberSettingsRows(content.entries, duration) { it.reply.id }
+                                rows.forEachIndexed { index, row ->
+                                    val entry = row.item
+                                    key(entry.reply.id) {
+                                        Column(row.modifier()) {
+                                            if (index > 0) SettingsDivider()
+                                            AccountActivityRow(
+                                                entry, activity.mutedDiscussions.any { it.id == entry.reply.discussionId },
+                                                nowMillis, avatarOptions,
+                                                onOpen = { if (row.present) onOpenReply(entry) },
+                                                onMute = { muted ->
+                                                    if (row.present) onMute(
+                                                        entry.reply.discussionId,
+                                                        entry.reply.storyTitle.ifBlank { "Discussion ${entry.reply.discussionId}" },
+                                                        muted,
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             if (content.count > 5) {
                                 SettingsDivider()
@@ -420,12 +447,14 @@ fun AccountSettingsScreen(
             }
             item(key = "account-background") {
                 SettingsCategory("Background checking") {
-                    SwitchSettingRow("Check automatically", summary = if (state.enabled) {
-                        "${state.checkFrequency.label} · ${if (preferences.wifiOnly) "Wi-Fi only" else "Any connection"}" +
-                            "\n${preferences.hoursLabel}${if (preferences.limitedHours) " · Local time" else ""}"
-                    } else "Check now is always available", icon = Res.drawable.ic_refresh,
-                        checked = state.enabled || state.operation == NotificationSettingsOperation.Enabling,
-                        enabled = state.backgroundSupported && !busy, onCheckedChange = onEnabledChanged)
+                    CompositionLocalProvider(LocalAnimateSummary provides true) {
+                        SwitchSettingRow("Check automatically", summary = if (state.enabled) {
+                            "${state.checkFrequency.label} · ${if (preferences.wifiOnly) "Wi-Fi only" else "Any connection"}" +
+                                "\n${preferences.hoursLabel}${if (preferences.limitedHours) " · Local time" else ""}"
+                        } else "Check now is always available", icon = Res.drawable.ic_refresh,
+                            checked = state.enabled || state.operation == NotificationSettingsOperation.Enabling,
+                            enabled = state.backgroundSupported && !busy, onCheckedChange = onEnabledChanged)
+                    }
                     SettingsDivider()
                     SettingRow("Background check frequency", summary = state.checkFrequency.label, icon = Res.drawable.ic_schedule,
                         enabled = state.backgroundSupported && !busy, onClick = { dialog = "frequency" })
@@ -468,17 +497,29 @@ fun AccountSettingsScreen(
         })
         "muted" -> SettingsAlertDialog(
             onDismissRequest = { dialog = null }, title = { SettingsDialogTitle("Muted discussions") },
+            animateResize = false,
+            scrollableContent = true,
             text = {
-                if (activity.mutedDiscussions.isEmpty()) Text("Use a discussion's activity menu to mute its alerts. Its replies will still appear in your activity.")
-                else LazyColumn(Modifier.heightIn(max = 400.dp)) {
-                    items(activity.mutedDiscussions, key = { it.id }) { discussion ->
+                val discussions = activity.mutedDiscussions.ifEmpty { listOf(null) }
+                val rows = rememberSettingsRows(discussions, 280) { it?.id }
+                LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                    items(rows, key = { it.item?.id ?: "empty" }) { row ->
+                        val discussion = row.item
+                        if (discussion == null) {
+                            Text(
+                                "Use a discussion's activity menu to mute its alerts. Its replies will still appear in your activity.",
+                                modifier = row.modifier(),
+                            )
+                            return@items
+                        }
                         Row(
-                            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            row.modifier().fillMaxWidth()
+                                .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(discussion.title, Modifier.weight(1f), fontFamily = AppUiFontFamily)
-                            TextButton(onClick = { onMute(discussion.id, discussion.title, false) }) {
+                            TextButton(enabled = row.present, onClick = { onMute(discussion.id, discussion.title, false) }) {
                                 Text("Unmute", fontFamily = AppUiFontFamily)
                             }
                         }
@@ -499,10 +540,13 @@ private data class AccountActivityContent(
 private fun AccountActivityRow(entry: AccountActivityEntry, muted: Boolean, now: Long, avatarOptions: UserAvatarOptions, onOpen: () -> Unit, onMute: (Boolean) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     val reply = entry.reply
-    val status = if (!entry.read) {
-        Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.07f))
-            .semantics { stateDescription = "Unread" }
-    } else Modifier
+    val tint by animateColorAsState(
+        MaterialTheme.colorScheme.primary.copy(alpha = if (entry.read) 0f else 0.07f),
+        tween(190), label = "Unread reply tint",
+    )
+    val status = Modifier.background(tint).then(
+        if (entry.read) Modifier else Modifier.semantics { stateDescription = "Unread" }
+    )
     Row(
         modifier = Modifier.fillMaxWidth()
             .testTag("account-activity-${reply.id}")
@@ -514,10 +558,19 @@ private fun AccountActivityRow(entry: AccountActivityEntry, muted: Boolean, now:
     ) {
         UserAvatar(reply.by, Modifier.size(28.dp).testTag("account-avatar-${reply.id}"), avatarOptions)
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!entry.read) Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AnimatedVisibility(
+                    visible = !entry.read,
+                    enter = fadeIn(tween(120)) + expandHorizontally(tween(170)),
+                    exit = fadeOut(tween(85)) + shrinkHorizontally(tween(165)),
+                ) {
+                    Box(Modifier.width(12.dp)) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                    }
+                }
                 Text(reply.by, fontFamily = AppUiFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 17.sp,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(6.dp))
                 if (reply.time > 0) AccountText(RelativeTimeFormatter.format(reply.time.toLong(), now), 12)
             }
             AccountText(if (reply.kind == AccountActivityKind.Reply) "Replied to your comment" else "Commented on your submission", 12)

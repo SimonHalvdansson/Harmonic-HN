@@ -2,8 +2,21 @@
 
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -196,6 +209,7 @@ private fun PreloadPolicyDialog(
     val options = WebViewPreloadMode.entries
 
     SettingsAlertDialog(
+        animateResize = false,
         onDismissRequest = onDismiss,
         title = { SettingsDialogTitle(title) },
         edgeToEdgeContent = true,
@@ -234,7 +248,13 @@ private fun PreloadPolicyDialog(
                         }
                     }
                 }
-                if (enabled) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = enabled,
+                    enter = expandVertically(tween(210), expandFrom = Alignment.Top) +
+                        fadeIn(tween(125, delayMillis = 60)),
+                    exit = shrinkVertically(tween(175), shrinkTowards = Alignment.Top) +
+                        fadeOut(tween(90)),
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -294,6 +314,7 @@ fun StringListEditorDialog(
     val focusRequester = remember { FocusRequester() }
     val dismissal = remember { SettingsDialogDismissState() }
     fun dismiss() = dismissal.request(onDismiss)
+    var justAdded by remember { mutableStateOf(emptyList<String>()) }
     val suggestions = suggestedItems.filter { suggestion ->
         items.none { it.equals(suggestion, ignoreCase = true) }
     }
@@ -305,6 +326,7 @@ fun StringListEditorDialog(
     fun updateItems(updated: List<String>) {
         if (dismissal.isClosing) return
         items = updated
+        justAdded = emptyList()
         onItemsChanged(updated)
     }
 
@@ -313,6 +335,7 @@ fun StringListEditorDialog(
         val toAdd = newEditorItems(items, parseInput(rawValue))
         if (toAdd.isNotEmpty()) {
             updateItems(items + toAdd)
+            justAdded = toAdd
             if (rawValue == input) {
                 input = ""
             }
@@ -320,6 +343,7 @@ fun StringListEditorDialog(
     }
 
     SettingsAlertDialog(
+        animateResize = false,
         onDismissRequest = ::dismiss,
         properties = DialogProperties(dismissOnClickOutside = true),
         scrollableContent = true,
@@ -328,164 +352,171 @@ fun StringListEditorDialog(
             com.simon.harmonichackernews.ui.common.PlatformDisableDialogWindowAnimations()
             CompleteSettingsDialogDismissal(dismissal)
             RequestSettingsDialogFocus(focusRequester, enabled = !dismissal.isClosing)
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                Text(
-                    text = subtitle,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontFamily = AppUiFontFamily,
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    TextField(
-                        value = input,
-                        onValueChange = { if (!dismissal.isClosing) input = it },
-                        modifier = Modifier.weight(1f).focusRequester(focusRequester),
-                        label = { Text(inputLabel) },
-                        shape = TextFieldDefaults.roundedShape,
-                        colors = harmonicTextFieldColors(),
-                        isError = invalid,
-                        supportingText = if (invalid) {
-                            { Text(emptyInputError) }
-                        } else null,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = if (disableSuggestions) {
-                                KeyboardType.Ascii
-                            } else {
-                                KeyboardType.Text
-                            },
-                            autoCorrectEnabled = !disableSuggestions,
-                            imeAction = ImeAction.Done,
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { addValues(input) }),
-                    )
-                    OutlinedIconButton(
-                        onClick = { addValues(input) },
-                        enabled = canAdd && !dismissal.isClosing,
-                        modifier = Modifier
-                            .padding(start = 10.dp, top = 4.dp)
-                            .size(48.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_add),
-                            contentDescription = "Add",
-                            tint = if (canAdd) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                            },
+            BoxWithConstraints {
+                val showConfirmation = maxHeight < 300.dp * LocalDensity.current.fontScale && justAdded.isNotEmpty()
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
+                        Text(
+                            text = subtitle,
+                            modifier = Modifier
+                                .then(if (showConfirmation) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { } else Modifier)
+                                .padding(top = 4.dp, bottom = 14.dp),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontFamily = AppUiFontFamily,
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
                         )
-                    }
-                }
-
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("filter-list")
-                        .heightIn(max = 224.dp),
-                ) {
-                    if (items.isEmpty()) {
-                        item(key = "empty-list-message", contentType = "empty-list-message") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(72.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = emptyMessage,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontFamily = AppUiFontFamily,
-                                    fontSize = 15.sp,
-                                )
-                            }
+                        if (showConfirmation) {
+                            val opacity = remember(justAdded) { Animatable(0.4f) }
+                            LaunchedEffect(justAdded) { opacity.animateTo(1f, tween(145)) }
+                            Text(
+                                "Added " + justAdded.size + "\n" + justAdded.take(2).joinToString("\n"),
+                                modifier = Modifier.padding(top = 4.dp, bottom = 14.dp)
+                                    .graphicsLayer { alpha = opacity.value }
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                                color = MaterialTheme.colorScheme.primary,
+                                fontFamily = AppUiFontFamily,
+                                maxLines = 3,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                fontSize = 14.sp, lineHeight = 18.sp,
+                            )
                         }
-                    } else {
-                        items(items, key = { it.lowercase() }, contentType = { "editable-string" }) { item ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .animateItem(
-                                        fadeInSpec = tween(160),
-                                        placementSpec = tween(
-                                            durationMillis = 220,
-                                            easing = FastOutSlowInEasing,
-                                        ),
-                                        // Retained exit layers enlarge a wrap-content lazy list's
-                                        // measured viewport. Let the enclosing size animation own
-                                        // removal so the dialog can start shrinking immediately.
-                                        fadeOutSpec = null,
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = item,
-                                    modifier = Modifier.weight(1f),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontFamily = AppUiFontFamily,
-                                    fontSize = 16.sp,
-                                    lineHeight = 20.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                onItemProfileRequested?.let { openProfile ->
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().animateContentSize(tween(185)).padding(bottom = 10.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        TextField(
+                            value = input,
+                            onValueChange = { if (!dismissal.isClosing) { input = it; justAdded = emptyList() } },
+                            modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                            label = { Text(inputLabel) },
+                            shape = TextFieldDefaults.roundedShape,
+                            colors = harmonicTextFieldColors(),
+                            isError = invalid,
+                            supportingText = if (invalid) {
+                                { Text(emptyInputError) }
+                            } else null,
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = if (disableSuggestions) {
+                                    KeyboardType.Ascii
+                                } else {
+                                    KeyboardType.Text
+                                },
+                                autoCorrectEnabled = !disableSuggestions,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { addValues(input) }),
+                        )
+                        OutlinedIconButton(
+                            onClick = { addValues(input) },
+                            enabled = canAdd && !dismissal.isClosing,
+                            modifier = Modifier
+                                .padding(start = 10.dp, top = 4.dp)
+                                .size(48.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_add),
+                                contentDescription = "Add",
+                                tint = if (canAdd) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                },
+                            )
+                        }
+                    }
+
+                    val rows = rememberSettingsRows(items.ifEmpty { listOf(null) }, 195) { it?.lowercase() }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("filter-list")
+                            .heightIn(max = 224.dp),
+                    ) {
+                        items(rows, key = { it.item?.let { value -> "entry:${value.lowercase()}" } ?: "empty" }) { row ->
+                            val item = row.item
+                            if (item == null) {
+                                Box(
+                                    modifier = row.modifier().fillMaxWidth().height(72.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = emptyMessage,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontFamily = AppUiFontFamily,
+                                        fontSize = 15.sp,
+                                    )
+                                }
+                                return@items
+                            }
+                                Row(
+                                modifier = row.modifier().fillMaxWidth().heightIn(min = 48.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = item,
+                                        modifier = Modifier.weight(1f),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontFamily = AppUiFontFamily,
+                                        fontSize = 16.sp,
+                                        lineHeight = 20.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    onItemProfileRequested?.let { openProfile ->
+                                        IconButton(
+                                            onClick = { openProfile(item) },
+                                        enabled = row.present && !dismissal.isClosing,
+                                            modifier = Modifier.size(48.dp),
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(Res.drawable.ic_person),
+                                                contentDescription = "View profile for $item",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
                                     IconButton(
-                                        onClick = { openProfile(item) },
-                                        enabled = !dismissal.isClosing,
+                                        onClick = { updateItems(items.filterNot { it == item }) },
+                                    enabled = row.present && !dismissal.isClosing,
                                         modifier = Modifier.size(48.dp),
                                     ) {
                                         Icon(
-                                            painter = painterResource(Res.drawable.ic_person),
-                                            contentDescription = "View profile for $item",
+                                            painter = painterResource(Res.drawable.ic_close),
+                                            contentDescription = "Remove $item",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
-                                IconButton(
-                                    onClick = { updateItems(items.filterNot { it == item }) },
-                                    enabled = !dismissal.isClosing,
-                                    modifier = Modifier.size(48.dp),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(Res.drawable.ic_close),
-                                        contentDescription = "Remove $item",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        }
+                    }
+
+                    if (suggestions.isNotEmpty()) {
+                        Column(Modifier.animateContentSize(tween(195))) {
+                            Text(
+                                text = suggestionsLabel,
+                                modifier = Modifier.padding(top = 18.dp),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontFamily = AppUiFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                            )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                suggestions.forEach { suggestion ->
+                                    AssistChip(
+                                        onClick = { addValues(suggestion) },
+                                        enabled = !dismissal.isClosing,
+                                        label = { Text(suggestion) },
                                     )
                                 }
-                            }
                         }
                     }
                 }
-
-                if (suggestions.isNotEmpty()) {
-                    Column {
-                        Text(
-                            text = suggestionsLabel,
-                            modifier = Modifier.padding(top = 18.dp),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontFamily = AppUiFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                        )
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            suggestions.forEach { suggestion ->
-                                AssistChip(
-                                    onClick = { addValues(suggestion) },
-                                    enabled = !dismissal.isClosing,
-                                    label = { Text(suggestion) },
-                                )
-                            }
-                        }
-                    }
                 }
             }
         },
