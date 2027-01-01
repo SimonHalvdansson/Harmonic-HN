@@ -2,6 +2,12 @@
 
 package com.simon.harmonichackernews.ui.comments
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.clipToBounds
 import com.simon.harmonichackernews.ui.common.statusBarScrollToTop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
@@ -9,7 +15,6 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -228,8 +233,16 @@ internal fun AskSurface(
                 },
                 composer = { modifier ->
                     Column(modifier.fillMaxWidth()) {
-                        if (state.omittedTurns > 0) {
-                            val dropped = state.omittedTurns
+                        AnimatedVisibility(
+                            visible = state.omittedTurns > 0,
+                            enter = expandVertically(tween(210), expandFrom = Alignment.Bottom) +
+                                fadeIn(tween(135, delayMillis = 50)),
+                            exit = shrinkVertically(tween(155), shrinkTowards = Alignment.Bottom) +
+                                fadeOut(tween(85)),
+                        ) {
+                            var lastCount by remember { mutableStateOf(state.omittedTurns) }
+                            if (state.omittedTurns > 0) SideEffect { lastCount = state.omittedTurns }
+                            val dropped = state.omittedTurns.takeIf { it > 0 } ?: lastCount
                             val label = if (dropped == 1) "The first exchange is" else "The first $dropped exchanges are"
                             Row(
                                 Modifier.padding(horizontal = 22.dp, vertical = 3.dp)
@@ -353,7 +366,16 @@ internal fun AskSurface(
                                 ) {
                                     val tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     Icon(painterResource(Res.drawable.ic_info), null, Modifier.size(17.dp), tint)
-                                    Text(notice, color = tint, fontSize = 13.sp, lineHeight = 18.sp)
+                                    AnimatedContent(
+                                        targetState = notice,
+                                        transitionSpec = {
+                                            (fadeIn(tween(125, 65)) togetherWith fadeOut(tween(85)))
+                                                .using(SizeTransform { _, _ -> tween(185) })
+                                        },
+                                        label = "Article scope",
+                                    ) { scope ->
+                                        Text(scope, color = tint, fontSize = 13.sp, lineHeight = 18.sp)
+                                    }
                                 }
                             }
                             AnimatedVisibility(
@@ -393,34 +415,44 @@ internal fun AskSurface(
                                         enter = fadeIn(tween(220)) + expandVertically(tween(300, easing = AskEasing)),
                                         exit = fadeOut(tween(150)) + shrinkVertically(tween(220)),
                                     ) {
-                                        Column(Modifier.animateContentSize(tween(300, easing = AskEasing)),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            if (state.suggestedQuestions.isEmpty()) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    HarmonicLoadingIndicator(modifier = Modifier.size(18.dp))
-                                                    Text("Finding more questions…", fontSize = 13.sp,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
-                                            } else {
-                                                state.suggestedQuestions.forEachIndexed { index, question ->
-                                                    key(question) {
-                                                        DiscussionQuestionButton(
-                                                            question = question,
-                                                            show = show,
-                                                            index = index,
-                                                            enabled = !resetting,
-                                                            fontFamily = typography.family,
-                                                            generated = true,
-                                                            shared = sharedQuestions,
-                                                            visibility = questionVisibility,
-                                                            morph = questionMorph?.takeIf { it.question == question },
-                                                            backdrop = color,
-                                                            onClick = { sendSuggestion(question) },
-                                                        )
+                                        AnimatedContent(
+                                            targetState = state.suggestedQuestions,
+                                            transitionSpec = {
+                                                (fadeIn(tween(145, 55)) togetherWith fadeOut(tween(75)))
+                                                    .using(SizeTransform { _, _ -> tween(215) })
+                                            },
+                                            modifier = Modifier.fillMaxWidth().clipToBounds(),
+                                            label = "Generated suggestions",
+                                        ) { items ->
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                if (items.isEmpty()) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        HarmonicLoadingIndicator(modifier = Modifier.size(18.dp))
+                                                        Text("Finding more questions…", fontSize = 13.sp,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                } else {
+                                                    items.forEachIndexed { index, question ->
+                                                        key(question) {
+                                                            DiscussionQuestionButton(
+                                                                question = question,
+                                                                show = show,
+                                                                index = index,
+                                                                enabled = !resetting,
+                                                                fontFamily = typography.family,
+                                                                generated = true,
+                                                                quickReveal = true,
+                                                                shared = sharedQuestions,
+                                                                visibility = questionVisibility,
+                                                                morph = questionMorph?.takeIf { it.question == question },
+                                                                backdrop = color,
+                                                                onClick = { sendSuggestion(question) },
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -490,30 +522,47 @@ internal fun AskSurface(
                     }
                     item(key = "status", contentType = "ask-status") {
                         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                            if (state.running && state.turns.lastOrNull()?.answer.isNullOrBlank()) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    HarmonicLoadingIndicator(modifier = Modifier.size(18.dp))
-                                    Text("Thinking…", Modifier.padding(start = 10.dp),
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                        fontSize = 13.sp)
-                                }
+                            val thinking = state.running && state.turns.lastOrNull()?.answer.isNullOrBlank()
+                            val errorCard = state.error?.let {
+                                discussionErrorPresentation(it, state.contextLimitReached, state.inputTooLarge)
                             }
-                            state.error?.let { error ->
-                                val presentation = discussionErrorPresentation(error, state.contextLimitReached, state.inputTooLarge)
-                                AskErrorCard(
-                                    presentation = presentation,
-                                    enabled = !resetting,
-                                    onAction = {
-                                        when (presentation.action) {
-                                            DiscussionErrorAction.OpenSettings -> {
-                                                keyboard?.hide()
-                                                dependencies.navigation.openSettings(SettingsSection.AiSummary.route)
+                            AnimatedContent(
+                                targetState = thinking to errorCard,
+                                transitionSpec = {
+                                    if (initialState.second == null && targetState.second == null) {
+                                        (EnterTransition.None togetherWith ExitTransition.None).using(null)
+                                    } else {
+                                        (fadeIn(tween(145, 60)) togetherWith fadeOut(tween(85)))
+                                            .using(SizeTransform { _, _ -> tween(210) })
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = "Ask recovery",
+                            ) { (showThinking, presentation) ->
+                                if (showThinking) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        HarmonicLoadingIndicator(modifier = Modifier.size(18.dp))
+                                        Text("Thinking…", Modifier.padding(start = 10.dp),
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                            fontSize = 13.sp)
+                                    }
+                                }
+                                if (presentation != null) {
+                                    AskErrorCard(
+                                        presentation = presentation,
+                                        enabled = !resetting && !state.running && presentation == errorCard,
+                                        onAction = {
+                                            when (presentation.action) {
+                                                DiscussionErrorAction.OpenSettings -> {
+                                                    keyboard?.hide()
+                                                    dependencies.navigation.openSettings(SettingsSection.AiSummary.route)
+                                                }
+                                                DiscussionErrorAction.Reset -> confirmClear = true
+                                                DiscussionErrorAction.Retry -> discussion.retry()
                                             }
-                                            DiscussionErrorAction.Reset -> confirmClear = true
-                                            DiscussionErrorAction.Retry -> discussion.retry()
-                                        }
-                                    },
-                                )
+                                        },
+                                    )
+                                }
                             }
                             AnimatedVisibility(
                                 visible = state.turns.isNotEmpty() && !state.running &&
@@ -527,13 +576,18 @@ internal fun AskSurface(
                                     // Retain the expanded list until its exit transition completes.
                                     var expandedQuestions by remember { mutableStateOf(false) }
                                     val outgoing = questionMorph?.takeIf { state.running || it.inFlight }?.outgoingQuestions ?: remainingQuestions
-                                    (if (expandedQuestions) outgoing else outgoing.take(1)).forEachIndexed { index, question ->
+                                    val chevron = animateFloatAsState(
+                                        if (expandedQuestions) 180f else 0f, tween(210), label = "Questions chevron"
+                                    )
+                                    @Composable
+                                    fun FollowUp(index: Int, question: String) {
                                         key(question) {
                                             DiscussionQuestionButton(
                                                 question = question,
                                                 show = suggestionsVisible && controller.askOpen,
                                                 index = index,
-                                                enabled = !resetting && !state.running,
+                                                quickReveal = index > 0,
+                                                enabled = !resetting && !state.running && (index == 0 || expandedQuestions),
                                                 fontFamily = typography.family,
                                                 generated = question !in questions,
                                                 shared = sharedQuestions,
@@ -542,6 +596,18 @@ internal fun AskSurface(
                                                 backdrop = color,
                                                 onClick = { sendSuggestion(question) },
                                             )
+                                        }
+                                    }
+                                    Column {
+                                        outgoing.firstOrNull()?.let { FollowUp(0, it) }
+                                        AnimatedVisibility(
+                                            visible = expandedQuestions,
+                                            enter = expandVertically(tween(235), expandFrom = Alignment.Top) + fadeIn(tween(150, 48)),
+                                            exit = shrinkVertically(tween(195), shrinkTowards = Alignment.Top) + fadeOut(tween(100)),
+                                        ) {
+                                            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                outgoing.drop(1).forEachIndexed { index, question -> FollowUp(index + 1, question) }
+                                            }
                                         }
                                     }
                                     if (outgoing.size > 1) {
@@ -565,7 +631,7 @@ internal fun AskSurface(
                                             )
                                             Icon(
                                                 painterResource(Res.drawable.ic_keyboard_arrow_down), contentDescription = null,
-                                                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = if (expandedQuestions) 180f else 0f },
+                                                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = chevron.value },
                                                 tint = MaterialTheme.colorScheme.primary,
                                             )
                                         }
@@ -599,8 +665,9 @@ private fun DiscussionQuestionButton(
     onClick: () -> Unit,
     generated: Boolean = false,
     onRevealed: () -> Unit = {},
+    quickReveal: Boolean = false,
 ) {
-    val entrance = remember(question) { Animatable(0f) }
+    val entrance = remember(question) { Animatable(if (quickReveal) 1f else 0f) }
     val currentOnRevealed by rememberUpdatedState(onRevealed)
     LaunchedEffect(show) {
         if (show) {

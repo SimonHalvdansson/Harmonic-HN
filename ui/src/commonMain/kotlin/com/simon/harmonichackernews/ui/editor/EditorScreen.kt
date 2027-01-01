@@ -1,5 +1,13 @@
 package com.simon.harmonichackernews.ui.editor
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.SpanStyle
@@ -245,12 +253,16 @@ fun EditorScreen(
         }
         // Leave several lines for writing, including space for the field label and padding.
         val reservedReplyHeight = with(density) { 96.sp.toDp() } + 48.dp
+        val availableHeight = maxHeight - topBarHeight - if (compactToolbar) 0.dp else 94.dp
+        val minimumPreviewHeight = with(density) { 56.dp + 56.sp.toDp() }
+        val previewFraction = ((availableHeight - reservedReplyHeight - minimumPreviewHeight) / 116.dp)
+            .coerceIn(0f, 1f)
         val previewHeight = replyPreviewHeight(
-            availableHeight = maxHeight - topBarHeight - if (compactToolbar) 0.dp else 94.dp,
+            availableHeight = availableHeight,
             preferredPreviewHeight = preferredPreviewHeight,
             reservedReplyHeight = reservedReplyHeight,
-            minimumPreviewHeight = with(density) { 56.dp + 56.sp.toDp() },
-        )
+            minimumPreviewHeight = minimumPreviewHeight,
+        ) * previewFraction
         Column(Modifier.fillMaxSize()) {
             ComposeEditorTopBar(
                 type = type,
@@ -288,12 +300,14 @@ fun EditorScreen(
                 } else {
                     Column(Modifier.weight(1f).fillMaxWidth()) {
                         if (type == EditorType.COMMENT_REPLY && previewHeight > 0.dp) {
-                            ReplyPreview(
-                                parentText = parentText.orEmpty(),
-                                onOpenLink = onOpenLink,
-                                previewHeight = previewHeight,
-                                scrollState = previewScrollState,
-                            )
+                            Box(Modifier.graphicsLayer { alpha = (previewFraction * 1.9f).coerceAtMost(1f) }) {
+                                ReplyPreview(
+                                    parentText = parentText.orEmpty(),
+                                    onOpenLink = onOpenLink,
+                                    previewHeight = previewHeight,
+                                    scrollState = previewScrollState,
+                                )
+                            }
                         }
                         CommentField(
                             state = comment,
@@ -597,18 +611,22 @@ private fun PostFields(
                 label = { Text("Title") },
                 supportingText = {
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        if (titleTooLong) {
-                            Text(
-                                text = "Title must be $titleMaxLength characters or less",
-                                modifier = Modifier.weight(1f),
-                            )
-                        } else {
-                            val hint = when {
-                                title.text.isBlank() && (url.text.isNotBlank() || text.text.isNotBlank()) -> "Add a title"
-                                url.text.isBlank() && text.text.isBlank() -> "Add a URL or write text"
-                                else -> ""
-                            }
-                            Text(hint, Modifier.weight(1f).padding(end = 8.dp))
+                        val hint = when {
+                            titleTooLong -> "Title must be $titleMaxLength characters or less"
+                            title.text.isBlank() && (url.text.isNotBlank() || text.text.isNotBlank()) -> "Add a title"
+                            url.text.isBlank() && text.text.isBlank() -> "Add a URL or write text"
+                            else -> ""
+                        }
+                        AnimatedContent(
+                            targetState = hint,
+                            modifier = Modifier.weight(1f),
+                            transitionSpec = {
+                                (fadeIn(tween(100, 40)) togetherWith fadeOut(tween(70)))
+                                    .using(SizeTransform { _, _ -> tween(160) })
+                            },
+                            label = "Post guidance",
+                        ) { label ->
+                            Text(label, Modifier.padding(end = 8.dp))
                         }
                         Text("${title.text.length}/$titleMaxLength")
                     }
@@ -653,7 +671,16 @@ private fun PostFields(
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp)
                     .onFocusChanged { onFieldFocusChange(EditorDraftField.TEXT, it.isFocused) }
                     .testTag("compose_editor_text"),
-                label = { Text(if (url.text.isNotBlank()) "Text (optional)" else "Text") },
+                label = {
+                    Row {
+                        Text("Text")
+                        AnimatedVisibility(
+                            visible = url.text.isNotBlank(),
+                            enter = fadeIn(tween(135, 30)) + expandHorizontally(tween(175), expandFrom = Alignment.Start),
+                            exit = fadeOut(tween(85)) + shrinkHorizontally(tween(145), shrinkTowards = Alignment.Start),
+                        ) { Text(" (optional)") }
+                    }
+                },
                 textStyle = editorTextStyle,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
@@ -775,7 +802,11 @@ private fun FormattingButton(
                 painter = painterResource(icon),
                 contentDescription = description,
                 modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = animateFloatAsState(
+                        if (enabled) 1f else 0.38f, tween(135), label = "Formatting availability",
+                    ).value,
+                ),
             )
         }
     }
@@ -833,7 +864,8 @@ private fun SubmitButton(
             AnimatedContent(
                 targetState = submitting,
                 transitionSpec = {
-                    fadeIn(tween(160)).togetherWith(fadeOut(tween(120)))
+                    (fadeIn(tween(106, 62)) + scaleIn(tween(146, 40), .72f)) togetherWith
+                    (fadeOut(tween(70)) + scaleOut(tween(92), .78f))
                 },
                 contentAlignment = Alignment.Center,
                 label = "editor submitting",
