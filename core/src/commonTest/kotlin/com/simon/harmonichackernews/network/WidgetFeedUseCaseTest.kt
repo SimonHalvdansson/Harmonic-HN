@@ -158,10 +158,14 @@ class WidgetFeedUseCaseTest {
         val widgets = WidgetConfigurationService(store, InMemoryKeyValueStore(), FakeRepository(emptyList(), emptyMap()))
         assertEquals(WidgetConfiguration(StoryType.BEST_STORIES, visibleStoryCount = 20), widgets.configuration(1))
         val configured = WidgetConfiguration(StoryType.UNSLOP, "unslop.news", 24, StoryPreviewMode.MEDIUM, DisplayStyle.OUTLINED, true)
+        assertTrue(widgets.hasConfiguration(1))
+        assertFalse(widgets.hasConfiguration(2))
         widgets.save(2, configured)
+        assertTrue(widgets.hasConfiguration(2))
         assertEquals(configured, widgets.configuration(2))
         assertEquals(StoryPreviewMode.OFF, widgets.configuration(1).previewImageMode)
         widgets.clear(2)
+        assertFalse(widgets.hasConfiguration(2))
         assertEquals(WidgetConfiguration(), widgets.configuration(2))
     }
 

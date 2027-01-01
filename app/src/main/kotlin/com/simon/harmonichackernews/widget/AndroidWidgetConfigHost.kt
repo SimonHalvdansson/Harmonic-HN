@@ -33,6 +33,7 @@ object AndroidWidgetConfigHost {
         activity: ComponentActivity,
         initialConfiguration: WidgetConfiguration,
         listener: Listener,
+        editing: Boolean = false,
     ) {
         val composeView = ComposeView(activity).apply {
             id = R.id.widget_config_compose
@@ -61,6 +62,7 @@ object AndroidWidgetConfigHost {
                             val story = app.userSettings.story
                             WidgetConfigScreen(
                                 initialConfiguration = initialConfiguration,
+                                editing = editing,
                                 frontpages = StoryTypeMenuPolicy.frontpages(story.additionalFrontpages, story.frontpageOrder),
                                 onConfirm = listener::onConfirm,
                                 paletteTintConfigKey = story.paletteTintConfigKey,
