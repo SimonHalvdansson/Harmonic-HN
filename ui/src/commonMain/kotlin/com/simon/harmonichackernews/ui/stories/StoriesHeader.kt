@@ -546,6 +546,9 @@ private fun MainHeader(
         onTypeSelected = onTypeSelected,
         showRefreshMenuItem = showRefreshMenuItem,
         refreshing = controller.presentation.refreshing,
+        onOpenFilters = if (controller.canFilterNewStories && !controller.newStoriesFilter.active) {
+            controller::showNewStoriesFilterDialog
+        } else null,
         onSearch = controller.listener::onOpenSearch,
         onRefresh = controller::refresh,
         modifier = modifier,
@@ -575,6 +578,7 @@ internal fun FrontpageHeaderControls(
     showRefreshMenuItem: Boolean = false,
     refreshing: Boolean = false,
     onSearch: () -> Unit = {},
+    onOpenFilters: (() -> Unit)? = null,
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier,
     forceDropdown: Boolean = false,
@@ -612,8 +616,11 @@ internal fun FrontpageHeaderControls(
         val showRefreshButton = showRefreshMenuItem &&
             maxWidth.value >= titleWidth + 24f + 32f +
                 (1 + (if (searchInHeader) 1 else 0) + (if (moreInHeader) 1 else 0)) * 48f
+        val hasFilterSpace = onOpenFilters != null && !showRefreshButton &&
+            maxWidth.value >= titleWidth * .85f + 56f +
+                (1 + (if (searchInHeader) 1 else 0) + (if (moreInHeader) 1 else 0)) * 48f
         val sizing = storyHeaderSizing(
-            maxWidth.value - (if (showRefreshButton) 48f else 0f),
+            maxWidth.value - (if (showRefreshButton || hasFilterSpace) 48f else 0f),
             titleWidth + 1f,
             minimumSize / preferredSize,
             searchInHeader = searchInHeader,
@@ -709,6 +716,11 @@ internal fun FrontpageHeaderControls(
                         onTypeSelected(typeLabels.indexOf(type.label))
                     },
                 )
+            }
+            if (hasFilterSpace) HarmonicTooltip("Filter stories") {
+                IconButton(onClick = onOpenFilters) {
+                    Icon(painterResource(Res.drawable.ic_filter_list), "Filter stories", tint = iconColor)
+                }
             }
             if (searchInHeader && !sizing.searchInMenu) HarmonicTooltip("Search") {
                 IconButton(

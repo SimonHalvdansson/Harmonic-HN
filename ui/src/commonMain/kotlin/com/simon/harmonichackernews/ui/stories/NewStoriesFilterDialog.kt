@@ -3,6 +3,7 @@ package com.simon.harmonichackernews.ui.stories
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,11 +26,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.presentation.NewStoriesFilter
 import com.simon.harmonichackernews.resources.*
 import com.simon.harmonichackernews.ui.common.TextButton
@@ -58,20 +63,18 @@ internal fun NewStoriesFilterDialog(
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Text(
-                    "Show stories that meet both minimums. Only applies to New stories.",
+                    "Stories must meet both minimums. These filters last for this session.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                     fontFamily = AppUiFontFamily,
                 )
                 ThresholdSlider("Minimum points", points, { points = it })
                 ThresholdSlider("Minimum comments", comments, { comments = it })
-                TextButton(
-                    onClick = { onApply(NewStoriesFilter()) },
-                    enabled = initial.active || points > 0 || comments > 0,
-                ) {
-                    Icon(painterResource(Res.drawable.ic_close), null, Modifier.size(18.dp))
-                    Text("Clear filters", Modifier.padding(start = 8.dp), fontFamily = AppUiFontFamily)
-                }
+            }
+        },
+        neutralButton = {
+            TextButton(onClick = { points = 0; comments = 0 }, enabled = points > 0 || comments > 0) {
+                Text("Reset", fontFamily = AppUiFontFamily)
             }
         },
         dismissButton = {
@@ -99,9 +102,8 @@ private fun ThresholdSlider(label: String, value: Int, onValueChange: (Int) -> U
             )
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                color = if (value > 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             ) {
                 Text(
                     valueLabel, Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -110,6 +112,10 @@ private fun ThresholdSlider(label: String, value: Int, onValueChange: (Int) -> U
                 )
             }
         }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val detailed = maxWidth >= 246.dp * LocalDensity.current.fontScale
+            val inset = if (detailed) (maxWidth / 16 - 2.dp).coerceAtLeast(0.dp) else 0.dp
+            Column {
         Slider(
             value = thresholds.indexOf(value).coerceAtLeast(0).toFloat(),
             onValueChange = { onValueChange(thresholds[it.roundToInt()]) },
@@ -122,14 +128,28 @@ private fun ThresholdSlider(label: String, value: Int, onValueChange: (Int) -> U
                 inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
                 inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ),
-            modifier = Modifier.fillMaxWidth().semantics {
+            modifier = Modifier.fillMaxWidth().padding(horizontal = inset).semantics {
                 contentDescription = label
                 stateDescription = if (value == 0) "Any" else "At least $value"
             },
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (detailed) Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
+            thresholds.forEach { option ->
+                Text(
+                    text = if (option == 0) "Any" else option.toString(),
+                    modifier = Modifier.weight(1f),
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    fontFamily = AppUiFontFamily,
+                    fontWeight = if (option == value) FontWeight.ExtraBold else FontWeight.Normal,
+                    color = if (option == value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Any", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("${thresholds.last()}+", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+            }
         }
     }
 }
