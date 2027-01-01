@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -226,6 +227,7 @@ fun AccountSettingsScreen(
     var unreadOnly by rememberSaveable(username) { mutableStateOf(false) }
     var showAll by rememberSaveable(username) { mutableStateOf(false) }
     val activity = state.activity
+    val unreadCount = remember(activity.entries) { activity.entries.count { !it.read } }
     val preferences = activity.alerts
     val filtered = remember(activity.entries, unreadOnly) { activity.entries.filter { !unreadOnly || !it.read } }
     val visible = if (showAll) filtered else filtered.take(5)
@@ -280,7 +282,7 @@ fun AccountSettingsScreen(
                                     HarmonicLoadingIndicator(Modifier.size(18.dp), color = LocalContentColor.current)
                                     Spacer(Modifier.width(8.dp))
                                 } else ActionIcon(Res.drawable.ic_refresh)
-                                Text("Check now", fontFamily = AppUiFontFamily)
+                                Text(if (state.operation == NotificationSettingsOperation.Checking) "Checking…" else "Check now", fontFamily = AppUiFontFamily)
                             }
                             OutlinedButton(onClick = onLogout, enabled = !accountActionBusy,
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -324,16 +326,16 @@ fun AccountSettingsScreen(
                 }
             }
             item(key = "recent-activity") {
-                SettingsCategory("Recent activity") {
-                    Row(Modifier.fillMaxWidth().themeBackground { settingsCardBackground }.settingsSearchTarget("Recent activity")
-                        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SettingsCategory(if (unreadCount > 0) "Recent activity · $unreadCount unread" else "Recent activity") {
+                    FlowRow(Modifier.fillMaxWidth().themeBackground { settingsCardBackground }.settingsSearchTarget("Recent activity")
+                        .padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             val colors = harmonicFilterButtonColors()
                             HarmonicFilterButton("All", !unreadOnly, 0, colors, { unreadOnly = false }, Modifier.widthIn(min = 64.dp), lastPosition = 1)
                             HarmonicFilterButton("Unread", unreadOnly, 1, colors, { unreadOnly = true }, Modifier.widthIn(min = 80.dp), lastPosition = 1)
                         }
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = onMarkAllRead, enabled = activity.entries.any { !it.read }, modifier = Modifier.testTag("account-mark-all-read")) {
+                        TextButton(onClick = onMarkAllRead, enabled = unreadCount > 0, modifier = Modifier.testTag("account-mark-all-read")) {
                             Text("Mark all read", fontFamily = AppUiFontFamily)
                         }
                     }
@@ -470,9 +472,15 @@ fun AccountSettingsScreen(
                 if (activity.mutedDiscussions.isEmpty()) Text("Use a discussion's activity menu to mute its alerts. Its replies will still appear in your activity.")
                 else LazyColumn(Modifier.heightIn(max = 400.dp)) {
                     items(activity.mutedDiscussions, key = { it.id }) { discussion ->
-                        Column(Modifier.padding(vertical = 8.dp)) {
-                            Text(discussion.title, fontFamily = AppUiFontFamily)
-                            TextButton(onClick = { onMute(discussion.id, discussion.title, false) }) { Text("Unmute") }
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(discussion.title, Modifier.weight(1f), fontFamily = AppUiFontFamily)
+                            TextButton(onClick = { onMute(discussion.id, discussion.title, false) }) {
+                                Text("Unmute", fontFamily = AppUiFontFamily)
+                            }
                         }
                     }
                 }
@@ -491,8 +499,19 @@ private data class AccountActivityContent(
 private fun AccountActivityRow(entry: AccountActivityEntry, muted: Boolean, now: Long, avatarOptions: UserAvatarOptions, onOpen: () -> Unit, onMute: (Boolean) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     val reply = entry.reply
-    Row(Modifier.fillMaxWidth().testTag("account-activity-${reply.id}").themeBackground { settingsCardBackground }.clickable(onClick = onOpen).padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val status = if (!entry.read) {
+        Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.07f))
+            .semantics { stateDescription = "Unread" }
+    } else Modifier
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .testTag("account-activity-${reply.id}")
+            .themeBackground { settingsCardBackground }
+            .then(status)
+            .clickable(onClick = onOpen)
+            .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         UserAvatar(reply.by, Modifier.size(28.dp).testTag("account-avatar-${reply.id}"), avatarOptions)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -518,7 +537,11 @@ private fun AccountActivityRow(entry: AccountActivityEntry, muted: Boolean, now:
             ) {
                 Column(Modifier.testTag("account-muted-${reply.id}")) {
                     Spacer(Modifier.height(6.dp))
-                    AccountText("Discussion muted", 12)
+                    TextButton(onClick = { onMute(false) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        Icon(painterResource(Res.drawable.ic_notifications_off), null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Muted · Unmute", fontFamily = AppUiFontFamily, fontSize = 13.sp)
+                    }
                 }
             }
         }
@@ -546,7 +569,9 @@ private fun AccountCheckingHoursDialog(preferences: AccountAlertPreferences, onD
         val minute = parts[1].toIntOrNull() ?: return null
         return if (hour in 0..23 && minute in 0..59) hour * 60 + minute else null
     }
-    val valid = parse(start) != null && parse(end) != null && parse(start) != parse(end)
+    val first = parse(start)
+    val last = parse(end)
+    val valid = first != null && last != null && first != last
     SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { SettingsDialogTitle("Checking hours") },
@@ -555,15 +580,37 @@ private fun AccountCheckingHoursDialog(preferences: AccountAlertPreferences, onD
             TextField(
                 value = start, onValueChange = { start = it },
                 shape = TextFieldDefaults.roundedShape, colors = harmonicTextFieldColors(),
-                label = { Text("From (HH:mm)") }, singleLine = true, isError = parse(start) == null,
+                label = { Text("From (HH:mm)") }, singleLine = true, isError = first == null,
             )
             TextField(
                 value = end, onValueChange = { end = it },
                 shape = TextFieldDefaults.roundedShape, colors = harmonicTextFieldColors(),
-                label = { Text("Until (HH:mm)") }, singleLine = true, isError = parse(end) == null || parse(start) == parse(end),
+                label = { Text("Until (HH:mm)") }, singleLine = true, isError = last == null || first == last,
+            )
+            val line = when {
+                first == null || last == null -> "Use times between 00:00 and 23:59."
+                first == last -> "Start and end times must differ."
+                else -> {
+                    val mins = (last - first + 24 * 60) % (24 * 60)
+                    val length = listOfNotNull(
+                        if (mins / 60 > 0) "${mins / 60}h" else null,
+                        if (mins % 60 > 0) "${mins % 60}m" else null,
+                    ).joinToString(" ")
+                    if (first > last) "$length · Ends the next day" else "$length per day"
+                }
+            }
+            Text(
+                line, fontFamily = AppUiFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                color = if (valid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
         } },
-        confirmButton = { SettingsDialogTextButton(onClick = { onSelected(requireNotNull(parse(start)), requireNotNull(parse(end))) }, enabled = valid) { Text("Save") } },
+        confirmButton = {
+            SettingsDialogTextButton(
+                onClick = { if (valid) onSelected(first, last) },
+                enabled = valid,
+            ) { Text("Save") }
+        },
         dismissButton = { SettingsDialogTextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
