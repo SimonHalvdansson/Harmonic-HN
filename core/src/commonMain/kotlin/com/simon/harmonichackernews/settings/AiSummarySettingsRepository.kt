@@ -84,7 +84,7 @@ data class AiSummarySettingsSnapshot(
         explicitlyEnabled && configurationComplete(localConfigurationReady)
 
     val apiKeyPreview: String
-        get() = if (apiKey.isBlank()) "Not set" else apiKey.take(8) + "…"
+        get() = if (apiKey.isBlank()) "Not set" else "Key saved"
 }
 
 data class AiBaseUrlUpdate(

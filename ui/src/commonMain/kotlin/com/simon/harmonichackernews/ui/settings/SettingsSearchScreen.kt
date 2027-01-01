@@ -1,5 +1,10 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -11,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,16 +34,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simon.harmonichackernews.platform.accountOrNull
 import com.simon.harmonichackernews.resources.*
+import com.simon.harmonichackernews.resources.ic_chevron_right
 import com.simon.harmonichackernews.settings.AiSummaryMode
 import com.simon.harmonichackernews.settings.SettingsSearchEntry
 import com.simon.harmonichackernews.settings.SettingsSearchIndex
@@ -241,13 +252,17 @@ internal fun SettingsSearchScreen(
                 placeholder = { Text(stringResource(Res.string.settings_search_title)) },
                 // Keep the field's layout, but draw one persistent icon above both text layers.
                 leadingIcon = { Spacer(Modifier.size(48.dp)) },
-                trailingIcon = if (state.searchQuery.isNotEmpty()) {
-                    {
+                trailingIcon = {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = state.searchQuery.isNotEmpty(),
+                        enter = fadeIn(tween(110)) + scaleIn(tween(150), initialScale = 0.76f),
+                        exit = fadeOut(tween(85)) + scaleOut(tween(105), targetScale = 0.86f),
+                    ) {
                         IconButton(onClick = { changeQuery(""); focusRequester.requestFocus() }) {
                             Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.settings_search_clear))
                         }
                     }
-                } else null,
+                },
                 modifier = Modifier.fillMaxWidth().height(SettingsSearchBarHeight)
                     .graphicsLayer { alpha = (motion.expansion() / 0.4f).coerceIn(0f, 1f) }
                     .focusRequester(focusRequester)
@@ -285,7 +300,16 @@ internal fun SettingsSearchScreen(
                 12.dp.toPx()) * (1f - motion.expansion())
         }) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            SettingsSearchResults(queryEmpty, displayed, listState) { entry ->
+            SettingsSearchResults(
+                queryEmpty, displayed, listState,
+                examples = if (queryEmpty && displayed.isEmpty()) remember(index) {
+                    listOf("Font", "Dark mode", "Glass", "Hidden comments").filter { index.search(it).isNotEmpty() }
+                } else emptyList(),
+                fallbackQuery = if (!queryEmpty && displayed.isEmpty()) remember(index, state.searchQuery) {
+                    index.shorterQuery(state.searchQuery)
+                } else null,
+                onSuggestion = { changeQuery(it); focusRequester.requestFocus() },
+            ) { entry ->
                 hideKeyboard()
                 navigation.openSearchResult(entry)
             }
@@ -293,15 +317,24 @@ internal fun SettingsSearchScreen(
     }
 }
 
-private data class SearchResultsContent(val queryEmpty: Boolean, val entries: List<SettingsSearchEntry>) {
+private data class SearchResultsContent(
+    val queryEmpty: Boolean,
+    val entries: List<SettingsSearchEntry>,
+    val examples: List<String>,
+    val fallbackQuery: String?,
+) {
     // Keep one lazy list alive while filtering, so stable entry keys can animate placement.
-    val kind: Int get() = if (entries.isNotEmpty()) 0 else if (queryEmpty) 1 else 2
+    val kind: Int get() = when {
+        entries.isNotEmpty() -> if (queryEmpty) 3 else 0
+        queryEmpty -> 1
+        else -> 2
+    }
 }
 
 private fun LazyItemScope.searchResultMotion() = Modifier.animateItem(
-    fadeInSpec = tween(180),
-    placementSpec = tween(260, easing = FastOutSlowInEasing),
-    fadeOutSpec = tween(120),
+    fadeInSpec = tween(120),
+    placementSpec = null,
+    fadeOutSpec = null,
 )
 
 @Composable
@@ -309,12 +342,15 @@ internal fun SettingsSearchResults(
     queryEmpty: Boolean,
     entries: List<SettingsSearchEntry>,
     listState: LazyListState,
+    examples: List<String> = emptyList(),
+    fallbackQuery: String? = null,
+    onSuggestion: ((String) -> Unit)? = null,
     onResultClick: (SettingsSearchEntry) -> Unit,
 ) {
     val recentTitle = stringResource(Res.string.settings_search_recent)
     val enterOffset = with(LocalDensity.current) { 12.dp.roundToPx() }
     AnimatedContent(
-        targetState = SearchResultsContent(queryEmpty, entries),
+        targetState = SearchResultsContent(queryEmpty, entries, examples, fallbackQuery),
         contentKey = { it.kind },
         modifier = Modifier.fillMaxSize(),
         transitionSpec = {
@@ -327,7 +363,8 @@ internal fun SettingsSearchResults(
     ) { content ->
         if (content.entries.isEmpty()) {
             Column(
-                Modifier.fillMaxSize().padding(horizontal = 32.dp).testTag("settings-search-list-empty"),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 20.dp).testTag("settings-search-list-empty"),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -342,17 +379,53 @@ internal fun SettingsSearchResults(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                Text(
-                    stringResource(if (content.queryEmpty) Res.string.settings_search_hint_detail else Res.string.settings_search_empty_detail),
-                    Modifier.padding(top = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontFamily = AppUiFontFamily, fontSize = 14.sp, lineHeight = 20.sp,
-                    textAlign = TextAlign.Center,
-                )
+                if (content.queryEmpty && content.examples.isNotEmpty() && onSuggestion != null) {
+                    Text(
+                        "Search by name or try an example",
+                        Modifier.padding(top = 8.dp, bottom = 12.dp),
+                        fontFamily = AppUiFontFamily, fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    ) {
+                        content.examples.forEach { word ->
+                            SuggestionChip(label = { Text(word) }, onClick = { onSuggestion(word) })
+                        }
+                    }
+                } else {
+                    Text(
+                        stringResource(if (content.queryEmpty) Res.string.settings_search_hint_detail else Res.string.settings_search_empty_detail),
+                        Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontFamily = AppUiFontFamily, fontSize = 14.sp, lineHeight = 20.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    val fallbackQuery = content.fallbackQuery
+                    if (!content.queryEmpty && onSuggestion != null) {
+                        val label = if (fallbackQuery != null) "Search for “$fallbackQuery”"
+                        else stringResource(Res.string.settings_search_clear)
+                        OutlinedButton(
+                            onClick = { onSuggestion(fallbackQuery.orEmpty()) },
+                            modifier = Modifier.padding(top = 16.dp),
+                        ) {
+                            AnimatedContent(
+                                targetState = label,
+                                transitionSpec = {
+                                    (fadeIn(tween(95, 70)) togetherWith fadeOut(tween(70)))
+                                        .using(SizeTransform { _, _ -> tween(165) })
+                                },
+                                contentAlignment = Alignment.Center,
+                                label = "Search recovery",
+                            ) { text -> Text(text, textAlign = TextAlign.Center) }
+                        }
+                    }
+                }
             }
         } else {
             LazyColumn(
-                Modifier.fillMaxSize(), state = listState,
+                Modifier.fillMaxSize(), state = if (content.queryEmpty) rememberLazyListState() else listState,
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 if (!content.queryEmpty) item(key = "search-result-count") {
@@ -375,7 +448,15 @@ internal fun SettingsSearchResults(
                             row(key = entry.id) {
                                 SettingRow(
                                     title = entry.title,
-                                    summary = entry.path.joinToString(" › "),
+                                    summary = settingsSearchLocation(entry, recent = content.queryEmpty),
+                                    trailing = if (entry.settingTitle == null) {
+                                        {
+                                            Icon(
+                                                painterResource(Res.drawable.ic_chevron_right), null,
+                                                Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    } else null,
                                     icon = null,
                                     onClick = { onResultClick(entry) },
                                 )
@@ -386,4 +467,20 @@ internal fun SettingsSearchResults(
             }
         }
     }
+}
+
+internal fun settingsSearchLocation(entry: SettingsSearchEntry, recent: Boolean): String? {
+    val trail = entry.path
+        .filterIndexed { index, label -> index == 0 || label != entry.path[index - 1] }
+        .drop(if (recent) 0 else 1)
+        .dropLastWhile { it == entry.title }
+    return trail.takeIf { it.isNotEmpty() }?.joinToString(" › ")
+}
+
+internal fun SettingsSearchIndex.shorterQuery(query: String): String? {
+    val text = query.trim()
+    val boundary = text.indexOfLast { it.isWhitespace() }
+    if (boundary < 0) return null
+    val shorter = text.take(boundary).trimEnd()
+    return shorter.takeIf { it.length in 1..24 && search(it).isNotEmpty() }
 }

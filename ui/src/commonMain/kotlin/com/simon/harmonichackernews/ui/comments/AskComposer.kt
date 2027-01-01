@@ -1,6 +1,12 @@
 package com.simon.harmonichackernews.ui.comments
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -70,11 +76,13 @@ internal fun AskComposer(
         else MaterialTheme.colorScheme.surfaceContainerHigh
     val accent = MaterialTheme.colorScheme.primary
     val actionBackground by animateColorAsState(
-        if (actionEnabled) accent else accent.copy(alpha = 0.25f),
+        if (running && enabled) MaterialTheme.colorScheme.errorContainer
+        else if (actionEnabled) accent else accent.copy(alpha = 0.25f),
         tween(140), label = "Chat action background",
     )
     val actionForeground by animateColorAsState(
-        if (actionEnabled) MaterialTheme.colorScheme.onPrimary
+        if (running && enabled) MaterialTheme.colorScheme.onErrorContainer
+        else if (actionEnabled) MaterialTheme.colorScheme.onPrimary
             else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         tween(140), label = "Chat action foreground",
     )
@@ -96,10 +104,12 @@ internal fun AskComposer(
             onValueChange = onDraftChanged,
             enabled = enabled,
             placeholder = {
-                Text(if (hasTurns) "Ask a follow-up…" else "Ask a question…",
+                Text(if (running) "Draft a follow-up…" else if (hasTurns) "Ask a follow-up…" else "Ask a question…",
                     modifier = Modifier.padding(start = 2.dp))
             },
-            modifier = Modifier.weight(1f).onPreviewKeyEvent { event ->
+            modifier = Modifier.weight(1f)
+                .animateContentSize(tween(125), alignment = Alignment.BottomStart)
+                .onPreviewKeyEvent { event ->
                 if ((event.key == Key.Enter || event.key == Key.NumPadEnter) && !event.isShiftPressed) {
                     if (event.type == KeyEventType.KeyDown && canSend) onSend()
                     true
@@ -144,7 +154,14 @@ internal fun AskComposer(
                 disabledContentColor = actionForeground,
             ),
         ) {
-            Crossfade(running, animationSpec = tween(120), label = "Chat action icon") { showStop ->
+            AnimatedContent(
+                targetState = running,
+                transitionSpec = {
+                    (scaleIn(tween(125, 40), 0.65f) + fadeIn(tween(90, 40))) togetherWith
+                    (scaleOut(tween(100), 0.7f) + fadeOut(tween(70)))
+                },
+                label = "Chat action icon",
+            ) { showStop ->
                 Icon(
                     painterResource(if (showStop) Res.drawable.ic_stop else Res.drawable.ic_arrow_upward),
                     contentDescription = null,

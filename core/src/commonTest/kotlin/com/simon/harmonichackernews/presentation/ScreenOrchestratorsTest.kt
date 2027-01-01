@@ -274,6 +274,21 @@ class ScreenOrchestratorsTest {
     }
 
     @Test
+    fun sharesEveryTargetWithOrWithoutTheTitle() {
+        val hn = "https://news.ycombinator.com/item?id=123"
+        val url = "https://example.com"
+        val values = mapOf(
+            CommentsShareAction.ARTICLE to url, CommentsShareAction.HN to hn,
+            CommentsShareAction.ARTICLE_WITH_TITLE to "Post title | $url",
+            CommentsShareAction.HN_WITH_TITLE to "Post title | $hn",
+            CommentsShareAction.BOTH_LINKS to "$url\n$hn",
+            CommentsShareAction.ARTICLE_AND_HN to "Post title | $url\n\n---\n\nHacker News Comments | $hn",
+        )
+        assertEquals(CommentsShareAction.entries.toSet(), values.keys)
+        values.forEach { (action, expected) -> assertEquals(expected, CommentsUiOrchestrator.share(action, story()).text) }
+    }
+
+    @Test
     fun storyShareTextMatchesExistingAndroidFormatting() {
         val story = story()
         assertEquals(

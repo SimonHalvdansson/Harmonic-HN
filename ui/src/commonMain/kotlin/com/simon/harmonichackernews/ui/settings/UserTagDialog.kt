@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,49 +62,55 @@ fun UserTagDialog(
     fun dismissTag() = dismissal.request(onDismiss)
 
     SettingsAlertDialog(
+        animateResize = false,
         onDismissRequest = ::dismissTag,
         modifier = Modifier.testTag("user-tag-dialog"),
         title = { SettingsDialogTitle("Set tag") },
         scrollableContent = true,
+        compactSpacing = true,
         text = {
             // A native enter/exit window animation competes with the animated IME insets.
             PlatformDisableDialogWindowAnimations()
             CompleteSettingsDialogDismissal(dismissal)
             if (!dismissal.isClosing) RequestSettingsDialogFocus(focusRequester)
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                TextField(
-                    value = tagValue,
-                    onValueChange = { if (!dismissal.isClosing) tagValue = it },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).focusRequester(focusRequester),
-                    label = { Text("Tag") },
-                    shape = TextFieldDefaults.roundedShape,
-                    colors = harmonicTextFieldColors(),
-                    trailingIcon = {
-                        if (tag.isNotEmpty()) {
-                            IconButton(
-                                enabled = !dismissal.isClosing,
-                                onClick = { tagValue = TextFieldValue(""); focusRequester.requestFocus() },
-                            ) {
-                                Icon(painterResource(Res.drawable.ic_close), contentDescription = "Clear tag")
+            BoxWithConstraints {
+                val tight = maxHeight < 290.dp * LocalDensity.current.fontScale
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 12.dp),
+                ) {
+                    TextField(
+                        value = tagValue,
+                        onValueChange = { if (!dismissal.isClosing) tagValue = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).focusRequester(focusRequester),
+                        label = { Text("Tag") },
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = harmonicTextFieldColors(),
+                        trailingIcon = {
+                            if (tag.isNotEmpty()) {
+                                IconButton(
+                                    enabled = !dismissal.isClosing,
+                                    onClick = { tagValue = TextFieldValue(""); focusRequester.requestFocus() },
+                                ) {
+                                    Icon(painterResource(Res.drawable.ic_close), contentDescription = "Clear tag")
+                                }
                             }
-                        }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { saveTag() }),
-                )
-                Column {
-                    Text("Color", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    UserTagColorChoices(
-                        selectedColor = selectedColor,
-                        enabled = !dismissal.isClosing,
-                        onSelected = { colorValue = it.storageValue },
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { saveTag() }),
                     )
+                    if (tight) UserTagPreview(userName, tag, selectedColor, compact = true)
+                    Column {
+                        Text("Color", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        UserTagColorChoices(
+                            selectedColor = selectedColor,
+                            enabled = !dismissal.isClosing,
+                            onSelected = { colorValue = it.storageValue },
+                        )
+                    }
+                    if (!tight) UserTagPreview(userName, tag, selectedColor)
                 }
-                UserTagPreview(userName, tag, selectedColor)
             }
         },
         dismissButton = {

@@ -5,6 +5,9 @@
 
 package com.simon.harmonichackernews.ui.stories
 
+import androidx.compose.animation.Crossfade
+import com.simon.harmonichackernews.settings.UserAvatarOptions
+import androidx.compose.runtime.SideEffect
 import com.simon.harmonichackernews.data.ReadSource
 
 
@@ -83,7 +86,6 @@ import com.simon.harmonichackernews.categorization.ArticleCategoryPreferences
 import com.simon.harmonichackernews.categorization.ArticleCategoryRuntime
 import com.simon.harmonichackernews.categorization.ArticleCategoryRuntimeState
 import com.simon.harmonichackernews.categorization.ArticleCategorySettings
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.Modifier
@@ -183,6 +185,7 @@ internal fun StoriesList(
     categorySettings: ArticleCategorySettings? = null,
     categoryRuntimeService: ArticleCategoryRuntime? = null,
     userTags: com.simon.harmonichackernews.settings.UserTagsRepository? = null,
+    savedCommentAvatar: UserAvatarOptions? = null,
 ) {
     val authorTags = userTags?.updates?.collectAsStateWithLifecycle(
         initialValue = remember(userTags) { userTags.current() },
@@ -240,6 +243,15 @@ internal fun StoriesList(
     val pullToRefreshState = rememberPullToRefreshState()
     val startInset = with(density) { controller.presentation.contentInsetStartPx.toDp() }
     val headerHeight = remember(searchMode) { MeasuredHeaderState() }
+    val undo = remember(listState, controller.presentation.selectedTypeIndex, controller.mainListGeneration) {
+        FirstRowUndo()
+    }
+    if (!searchMode) SideEffect {
+        if (undo.onFirstChanged(stories.firstOrNull()?.id, !listState.canScrollBackward && !listState.isScrollInProgress)) {
+            // The previous item 2 must not become the scroll anchor when item 1 returns.
+            listState.requestScrollToItem(0)
+        }
+    }
     val contentPadding = remember(startInset, bottomPadding, controller.presentation.showRefreshPrompt, headerHeight, density) {
         MeasuredHeaderPadding(
             PaddingValues(start = startInset,
@@ -389,15 +401,18 @@ internal fun StoriesList(
                                 Modifier.fillMaxWidth().padding(20.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (controller.presentation.loadMoreLoading) {
-                                    HarmonicLoadingIndicator(modifier = Modifier.size(40.dp))
-                                } else {
-                                    OutlinedButton(
-                                        onClick = controller.listener::onLoadMore,
-                                    ) {
-                                        Icon(painterResource(Res.drawable.ic_add), contentDescription = null)
-                                        Text("Load more", Modifier.padding(start = 8.dp))
+                                val busy = controller.presentation.loadMoreLoading
+                                OutlinedButton(
+                                    onClick = controller.listener::onLoadMore,
+                                    enabled = !busy,
+                                ) {
+                                    Crossfade(busy, animationSpec = tween(130), label = "Next page") { loading ->
+                                        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                                            if (loading) HarmonicLoadingIndicator(modifier = Modifier.size(19.dp))
+                                            else Icon(painterResource(Res.drawable.ic_add), contentDescription = null)
+                                        }
                                     }
+                                    Text("Load more", Modifier.padding(start = 8.dp))
                                 }
                             }
                         }
@@ -440,6 +455,7 @@ internal fun StoriesList(
                                 controller.updateStoryItemHeight(story.id, size.height)
                             }
                             SavedCommentStoryRow(
+                                avatar = savedCommentAvatar,
                                 story = story,
                                 settings = settings,
                                 onStory = {
@@ -555,7 +571,10 @@ internal fun StoriesList(
                                 }
                             SwipeToHideStory(
                                 enabled = controller.canHidePosts && !searchMode && !story.isFrontpageLink,
-                                onHide = { controller.listener.onHidePost(story) },
+                                onHide = {
+                                    undo.hide(story.id, !searchMode && index == 0 && !listState.canScrollBackward)
+                                    controller.listener.onHidePost(story)
+                                },
                             ) {
                                 StoryRow(
                                     storyId = story.id,
@@ -783,6 +802,7 @@ private fun StoryLoadingItem(
 
 @Composable
 private fun SavedCommentStoryRow(
+    avatar: UserAvatarOptions?,
     story: StoryListItemSnapshot,
     settings: StoryDisplaySettings,
     onStory: () -> Unit,
@@ -792,6 +812,8 @@ private fun SavedCommentStoryRow(
 ) {
     val links = LocalHarmonicUiDependencies.current.links
     CommentFeedItem(
+        author = story.author,
+        avatar = avatar,
         rootStoryTitle = story.presentation.rootStory?.title,
         timeText = timeText,
         html = story.text.orEmpty(),
@@ -802,4 +824,27 @@ private fun SavedCommentStoryRow(
         onRepliesClick = onReplies,
         modifier = modifier,
     )
+}
+
+/** Only correct the first row's reinsertion if we have stayed at the start throughout. */
+internal class FirstRowUndo {
+    private var pending: Int? = null
+    private var removed = false
+
+    fun hide(id: Int, atStart: Boolean) {
+        pending = id.takeIf { atStart }
+        removed = false
+    }
+
+    fun onFirstChanged(id: Int?, atStart: Boolean): Boolean {
+        val wanted = pending ?: return false
+        if (!atStart) {
+            pending = null
+            return false
+        }
+        if (id != wanted) removed = true
+        if (!removed || id != wanted) return false
+        pending = null
+        return true
+    }
 }

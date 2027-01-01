@@ -82,7 +82,7 @@ internal fun StoryTypeChips(
                                 tint = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
                             )
                             Text(
-                                text = label,
+                                text = if (label == StoryType.FRONT.label) StoryType.FRONT.menuLabel else label,
                                 modifier = Modifier.weight(1f, fill = false),
                                 fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,

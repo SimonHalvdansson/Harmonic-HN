@@ -239,8 +239,14 @@ class AiSummarySettingsRepositoryTest {
         val credentials = TestCredentialStore()
         val repository = AiSummarySettingsRepository(TestKeyValueStore(), credentials, emptyFlow())
 
-        assertTrue(repository.setText(AiSummaryTextSetting.API_KEY, "secret"))
-        assertEquals("secret", repository.snapshot().apiKey)
+        assertEquals("Not set", repository.snapshot().apiKeyPreview)
+        for (value in listOf("secret", "example-key-much-longer-than-a-preview")) {
+            assertTrue(repository.setText(AiSummaryTextSetting.API_KEY, value))
+            assertEquals("Key saved", repository.snapshot().apiKeyPreview)
+            assertEquals(value, repository.snapshot().apiKey)
+        }
+        assertTrue(repository.setText(AiSummaryTextSetting.API_KEY, ""))
+        assertEquals("Not set", repository.snapshot().apiKeyPreview)
         assertNull(credentials.read("unrelated"))
     }
 

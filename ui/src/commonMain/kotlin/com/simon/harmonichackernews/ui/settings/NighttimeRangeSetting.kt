@@ -2,6 +2,11 @@
 
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -14,9 +19,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_keyboard_arrow_down
 import com.simon.harmonichackernews.resources.ic_schedule
@@ -25,6 +35,7 @@ import com.simon.harmonichackernews.settings.ThemeSelectionPolicy
 import com.simon.harmonichackernews.settings.NighttimeSchedule
 import com.simon.harmonichackernews.ui.common.Button
 import com.simon.harmonichackernews.ui.common.TextButton
+import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.themeBackground
 import org.jetbrains.compose.resources.painterResource
@@ -40,11 +51,14 @@ internal fun NighttimeRangeSetting(
     var expanded by rememberSaveable(enabled) { mutableStateOf(false) }
     // A new opening starts a fresh draft even if the closing animation is still running.
     var editSession by rememberSaveable { mutableIntStateOf(0) }
-    val rotation by animateFloatAsState(if (expanded) 180f else 0f, tween(240), label = "Timed range caret")
+    var draft by remember(editSession, is24Hour) { mutableStateOf(schedule) }
+    val shown = if (expanded) draft else schedule
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f, tween(if (expanded) 255 else 195), label = "Timed range caret")
     Column(Modifier.fillMaxWidth().themeBackground { settingsCardBackground }) {
         SettingRow(
             title = "Timed range",
-            summary = ThemeSelectionPolicy.formatSchedule(schedule, is24Hour),
+            summary = ThemeSelectionPolicy.formatSchedule(shown, is24Hour).replace(" - ", " – ") +
+                if (shown.durationMinutes == 0 && !expanded) " · Never active" else "",
             icon = Res.drawable.ic_schedule,
             enabled = enabled,
             onClick = {
@@ -63,12 +77,13 @@ internal fun NighttimeRangeSetting(
         )
         if (enabled) AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(tween(240), expandFrom = Alignment.Top),
-            exit = shrinkVertically(tween(240), shrinkTowards = Alignment.Top),
+            enter = expandVertically(tween(255), expandFrom = Alignment.Top) + fadeIn(tween(145, 60)),
+            exit = shrinkVertically(tween(195), shrinkTowards = Alignment.Top) + fadeOut(tween(110)),
         ) {
             key(editSession, is24Hour) {
                 NighttimeRangeEditor(
                     schedule, is24Hour,
+                    onDraft = { draft = it },
                     onCancel = { expanded = false },
                     onSave = {
                         expanded = false
@@ -82,15 +97,19 @@ internal fun NighttimeRangeSetting(
 }
 
 @Composable
-private fun NighttimeRangeEditor(
+internal fun NighttimeRangeEditor(
     schedule: NighttimeSchedule,
     is24Hour: Boolean,
+    onDraft: (NighttimeSchedule) -> Unit,
     onCancel: () -> Unit,
     onSave: (NighttimeSchedule) -> Unit,
 ) {
     val start = rememberTimePickerState(schedule.fromHour, schedule.fromMinute, is24Hour)
     val end = rememberTimePickerState(schedule.toHour, schedule.toMinute, is24Hour)
     var editingEnd by rememberSaveable { mutableStateOf(false) }
+    val selected = NighttimeSchedule(start.hour, start.minute, end.hour, end.minute)
+    val active = selected.durationMinutes > 0
+    LaunchedEffect(selected) { onDraft(selected) }
     Column(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -102,18 +121,74 @@ private fun NighttimeRangeEditor(
             onSelected = { editingEnd = it },
         )
         Spacer(Modifier.height(12.dp))
-        key(editingEnd) {
-            TimeScroll(state = if (editingEnd) end else start, shapes = TimePickerDefaults.shapes())
+        val local = LocalDensity.current
+        AnimatedContent(
+            targetState = editingEnd,
+            transitionSpec = {
+                (fadeIn(tween(120, 65)) togetherWith fadeOut(tween(80))).using(null)
+            }, contentAlignment = Alignment.Center, label = "Edit range endpoint",
+        ) { until ->
+            // The Material numeric cells have a fixed height. Keep Android’s
+            // non-linear font scaling where the large clock numerals already fit.
+            val clock = if (with(local) { 56.sp.toDp() } > 63.dp) {
+                Density(local.density, 1.06f)
+            } else local
+            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val target = if (is24Hour) 219f else 284f
+                val wanted = (target - maxWidth.value).coerceIn(0f, 28f).dp
+                val fit = ((maxWidth + wanted).value / target).coerceIn(0.5f, 1f)
+                val measure = Density(clock.density * fit, clock.fontScale)
+                Box(Modifier.layout { measurable, constraints ->
+                        val allowance = wanted.roundToPx()
+                        val content = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + allowance))
+                        layout(constraints.maxWidth, content.height) {
+                            content.placeRelative((constraints.maxWidth - content.width) / 2, 0)
+                        }
+                }) {
+                    CompositionLocalProvider(LocalDensity provides measure) {
+                        TimeScroll(state = if (until) end else start, shapes = TimePickerDefaults.shapes())
+                    }
+                }
+            }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        ) {
-            TextButton(onClick = onCancel) { Text("Cancel") }
-            Button(onClick = { onSave(NighttimeSchedule(start.hour, start.minute, end.hour, end.minute)) }) {
-                Text("Save")
+        @Composable fun duration(modifier: Modifier, align: TextAlign) {
+            Text(selected.durationLabel(), modifier,
+                color = if (active) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp,
+                textAlign = align, fontFamily = AppUiFontFamily)
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            val stack = maxWidth < 318.dp * local.fontScale.coerceAtLeast(1f)
+            Column {
+                if (stack) duration(Modifier.fillMaxWidth().padding(vertical = 6.dp), TextAlign.Center)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    if (!stack) duration(Modifier.weight(1f).padding(start = 4.dp), TextAlign.Start)
+                    TextButton(onClick = onCancel) { Text("Cancel") }
+                    Button(onClick = { if (active) onSave(selected) }, enabled = active) {
+                        Text("Save")
+                    }
+                }
             }
         }
     }
+}
+
+internal val NighttimeSchedule.durationMinutes: Int
+    get() = (endMinutes - startMinutes + 24 * 60) % (24 * 60)
+
+internal fun NighttimeSchedule.durationLabel(): String {
+    val length = durationMinutes
+    if (length == 0) return "Choose different times"
+    val hours = length / 60
+    val minutes = length % 60
+    val duration = when {
+        hours == 0 -> "${minutes}m"
+        minutes == 0 -> "${hours}h"
+        else -> "${hours}h ${minutes}m"
+    }
+    return if (endMinutes < startMinutes) "$duration overnight" else duration
 }

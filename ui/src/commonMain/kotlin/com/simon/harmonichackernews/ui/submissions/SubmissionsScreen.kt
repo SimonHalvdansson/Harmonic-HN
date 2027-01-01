@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.submissions
 
+import androidx.compose.ui.text.style.TextAlign
 import com.simon.harmonichackernews.ui.common.statusBarScrollToTop
 import com.simon.harmonichackernews.ui.common.rememberFeedPeekHeader
 import androidx.compose.material3.MaterialTheme
@@ -10,8 +11,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -208,6 +207,7 @@ fun SubmissionsScreen(
                 canLoadMore = state.canLoadMore,
                 loadedSuccessfully = state.loadedSuccessfully,
                 loading = state.loading,
+                refreshing = state.refreshing && pullToRefreshEnabled,
                 loadingFailed = state.loadingFailed,
                 emptyText = state.emptyText,
                 displaySettings = displaySettings,
@@ -222,12 +222,12 @@ fun SubmissionsScreen(
             )
         }
 
-        if (state.showInitialLoading) {
-            HarmonicLoadingIndicator(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(42.dp),
-            )
+        AnimatedVisibility(
+            visible = state.showInitialLoading,
+            modifier = Modifier.align(Alignment.Center),
+            enter = fadeIn(tween(125, 65)), exit = fadeOut(tween(75)),
+        ) {
+            HarmonicLoadingIndicator(modifier = Modifier.size(42.dp))
         }
     }
 
@@ -271,6 +271,7 @@ private fun BoxScope.SubmissionsList(
     loadedSuccessfully: Boolean,
     loading: Boolean,
     loadingFailed: Boolean,
+    refreshing: Boolean,
     emptyText: String,
     displaySettings: StoryDisplaySettings,
     contentVersion: Int,
@@ -325,7 +326,8 @@ private fun BoxScope.SubmissionsList(
         contentPadding = PaddingValues(bottom = navigationBottom),
     ) {
         item(key = "header", contentType = "header") {
-            Spacer(Modifier.height(with(density) { headerHeightPx.toDp() }))
+            // Keep the header as the first visible item until its measured height is available.
+            Spacer(Modifier.height(with(density) { headerHeightPx.coerceAtLeast(1).toDp() }))
         }
 
         if (loadedSuccessfully && !loading && !loadingFailed && submissions.isEmpty()) {
@@ -346,7 +348,7 @@ private fun BoxScope.SubmissionsList(
         ) { story ->
             Box(
                 modifier = Modifier
-                    .animateItem()
+                    .animateItem(fadeInSpec = tween(140, 55), placementSpec = null, fadeOutSpec = tween(75))
                     .padding(horizontal = sideMargin),
             ) {
                 if (story.isComment) {
@@ -382,41 +384,63 @@ private fun BoxScope.SubmissionsList(
             }
         }
 
-        // Keep errors after the rows so a failed request cannot shift their saved indices.
-        if (loadingFailed && !loading) {
-            item(key = "error", contentType = "error") {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        "Couldn't load submissions",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontFamily = AppUiFontFamily,
-                    )
-                    OutlinedButton(
-                        onClick = { onIntent(SubmissionsIntent.Retry) },
-                        modifier = Modifier.padding(top = 8.dp),
-                    ) {
-                        Text("Retry")
-                    }
-                }
-            }
-        }
-
+        // Use a single footer so that a fast failure cannot slide the button through the error.
         item(key = "load-more", contentType = "load-more") {
-            AnimatedVisibility(
-                visible = canLoadMore && !loadingFailed,
-                modifier = Modifier.animateItem(),
-                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-            ) {
-                LoadMoreButton(
-                    loading = loading,
-                    onClick = { onIntent(SubmissionsIntent.LoadMore) },
-                    modifier = Modifier
-                        .padding(horizontal = sideMargin),
-                )
+            val state = when {
+                loadingFailed && !loading -> SubmissionsFooter.Error
+                canLoadMore && !loadingFailed && !refreshing -> SubmissionsFooter.LoadMore
+                else -> SubmissionsFooter.Hidden
+            }
+            AnimatedContent(
+                targetState = state,
+                contentAlignment = Alignment.TopCenter,
+                transitionSpec = {
+                    val showError = targetState == SubmissionsFooter.Error
+                    (fadeIn(if (showError) tween(130, 72) else tween(115, 85)) togetherWith fadeOut(tween(75)))
+                        .using(SizeTransform { _, _ -> tween(175) })
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = "Submissions footer",
+            ) { status ->
+                if (status == SubmissionsFooter.Error) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val kind = when (selectedFilter) {
+                            SubmissionFilter.STORIES -> "stories"
+                            SubmissionFilter.COMMENTS -> "comments"
+                            SubmissionFilter.BOTH -> "submissions"
+                        }
+                        Text(
+                            if (submissions.isEmpty()) "Couldn’t load $kind" else "Couldn’t update $kind",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontFamily = AppUiFontFamily,
+                            textAlign = TextAlign.Center,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        OutlinedButton(
+                            onClick = { onIntent(SubmissionsIntent.Retry) }, enabled = state == status,
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) {
+                            Text("Retry")
+                        }
+                    }
+                } else if (status == SubmissionsFooter.LoadMore) {
+                    LoadMoreButton(
+                        loading = loading || state != status,
+                        label = when (selectedFilter) {
+                            SubmissionFilter.STORIES -> "More stories"
+                            SubmissionFilter.COMMENTS -> "More comments"
+                            SubmissionFilter.BOTH -> "Load more"
+                        },
+                        onClick = { onIntent(SubmissionsIntent.LoadMore) },
+                        modifier = Modifier
+                            .padding(horizontal = sideMargin),
+                    )
+                } else {
+                    androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(0.dp))
+                }
             }
         }
     }
@@ -543,8 +567,8 @@ private fun SubmissionsHeader(
             modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = expandedAlpha() },
             contentAlignment = Alignment.TopStart,
             transitionSpec = {
-                (fadeIn(tween(200)) togetherWith fadeOut(tween(200)))
-                    .using(SizeTransform(clip = false) { _, _ -> tween(200) })
+                (fadeIn(tween(135)) togetherWith fadeOut(tween(100)))
+                    .using(null)
             },
             label = "submission counts",
         ) { animatedSummary ->
@@ -563,7 +587,10 @@ private fun SubmissionsHeader(
                 }
             }
         }
-        if (showFilter) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showFilter,
+            enter = fadeIn(tween(165)), exit = fadeOut(tween(75)),
+        ) {
             BoxWithConstraints(Modifier.fillMaxWidth()
                 .padding(start = if (reserveBackButtonSpace) backButtonClearance() else 0.dp)
                 .onSizeChanged { onFilterMeasured(it.height) }) {
@@ -657,6 +684,7 @@ private fun SubmissionFilterButton(
 @Composable
 private fun LoadMoreButton(
     loading: Boolean,
+    label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -667,25 +695,21 @@ private fun LoadMoreButton(
             .height(56.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(targetState = loading, label = "submissions load more") { isLoading ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                if (isLoading) {
-                    HarmonicLoadingIndicator(modifier = Modifier.size(32.dp))
-                } else {
-                    OutlinedButton(
-                        onClick = onClick,
-                        modifier = Modifier.height(56.dp),
-                    ) {
-                        Icon(painterResource(Res.drawable.ic_add), contentDescription = null)
-                        Text(
-                            text = "Load more",
-                            modifier = Modifier.padding(start = 8.dp),
-                            fontFamily = AppUiFontFamily,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+        OutlinedButton(
+            onClick = onClick,
+            enabled = !loading,
+            modifier = Modifier.height(56.dp),
+        ) {
+            Crossfade(loading, animationSpec = tween(130), label = "Submissions progress") { pending ->
+                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                    if (pending) HarmonicLoadingIndicator(modifier = Modifier.size(20.dp))
+                    else Icon(painterResource(Res.drawable.ic_add), contentDescription = null)
                 }
             }
+            Text(
+                text = label, modifier = Modifier.padding(start = 8.dp),
+                fontFamily = AppUiFontFamily, fontWeight = FontWeight.Bold,
+            )
         }
     }
 }
@@ -762,3 +786,5 @@ internal fun SubmissionStoryRow(
         onFaviconTintExtracted = { recordTint(StoryResourceTintKind.FAVICON, model.faviconUrl, it) },
     )
 }
+
+private enum class SubmissionsFooter { Hidden, LoadMore, Error }

@@ -134,6 +134,28 @@ class ContentFilterRulesTest {
     }
 
     @Test
+    fun onlyTheLeadingSchemeAndAuthorityAffectDomainMatching() {
+        val expected = "docs.xn--bcher-kva.example"
+        for (input in listOf(
+            "hTtPs://docs.b%C3%BCcher.example.:443/a",
+            "//DOCS.XN--BCHER-KVA.example?next=https://a:b@invalid.test",
+            "docs.bücher.example:0#ftp://example.org",
+            "docs.bücher.example/path://second.example",
+        )) {
+            assertEquals(expected, DomainFilterHostPolicy.normalize(input), input)
+        }
+        for (input in listOf(
+            "file://docs.example.org", "https:////docs.example.org", "docs.example.org:#x",
+            "https://docs.%2Dname.example", "https://docs.name%2D.example",
+            "docs%2E%2Eorg", "docs.xn--a.org", "docs." + "a".repeat(64) + ".org",
+        )) {
+            assertNull(DomainFilterHostPolicy.normalize(input), input)
+        }
+        val label = "b".repeat(63)
+        assertEquals("a.$label.org", DomainFilterHostPolicy.normalize("//a.$label.org./"))
+    }
+
+    @Test
     fun domainMatchingUsesHostLabelBoundariesAndAnExplicitSubdomainChoice() {
         val exact = DomainFilterRule("example.com", includeSubdomains = false)
         val subdomains = DomainFilterRule("example.com", includeSubdomains = true)

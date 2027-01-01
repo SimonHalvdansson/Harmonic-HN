@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.stories
 
+import androidx.compose.animation.SizeTransform
 import com.simon.harmonichackernews.ui.theme.cardBackground
 import com.simon.harmonichackernews.resources.*
 import androidx.compose.animation.AnimatedContent
@@ -18,12 +19,13 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -68,13 +70,16 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -275,11 +280,11 @@ fun StoryPreviewCard(
                     visible = displayedImageUrl != null || imagePending,
                     modifier = Modifier.clipToBounds(),
                     enter = expandVertically(
-                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                        animationSpec = tween(175, easing = FastOutSlowInEasing),
                         expandFrom = Alignment.Top,
                     ) + fadeIn(tween(160)),
                     exit = shrinkVertically(
-                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                        animationSpec = tween(175, easing = FastOutSlowInEasing),
                         shrinkTowards = Alignment.Top,
                     ) + fadeOut(tween(90)),
                     label = "story preview image area",
@@ -333,7 +338,8 @@ fun StoryPreviewCard(
                             AnimatedContent(
                                 targetState = title,
                                 transitionSpec = {
-                                    fadeIn(tween(220)).togetherWith(fadeOut(tween(150)))
+                                    (fadeIn(tween(123, 42)) togetherWith fadeOut(tween(65)))
+                                        .using(SizeTransform { _, _ -> tween(175, easing = FastOutSlowInEasing) })
                                 },
                                 label = "story preview title content",
                             ) { currentTitle ->
@@ -421,7 +427,8 @@ fun StoryPreviewCard(
                         AnimatedContent(
                             targetState = description,
                             transitionSpec = {
-                                fadeIn(tween(220)).togetherWith(fadeOut(tween(150)))
+                                (fadeIn(tween(123, 42)) togetherWith fadeOut(tween(65)))
+                                    .using(SizeTransform { _, _ -> tween(175, easing = FastOutSlowInEasing) })
                             },
                             label = "story preview description content",
                         ) { currentDescription ->
@@ -449,140 +456,191 @@ fun StoryPreviewCard(
                     Column(Modifier.fillMaxWidth()) {
                         HorizontalDivider(
                             modifier = Modifier.padding(top = 10.dp),
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f),
                         )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        BoxWithConstraints(
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                         ) {
-                            if (hasAccount) {
-                                StoryPreviewActionIcon(
-                                    icon = if (upvoted) {
-                                        Res.drawable.ic_thumb_up_filled
-                                    } else {
-                                        Res.drawable.ic_thumb_up
-                                    },
-                                    description = if (upvoted) "Remove upvote" else "Upvote",
-                                    loading = voteLoading,
-                                ) {
-                                    controller.onStoryPreviewAction(
-                                        page,
-                                        StoryPreviewActionKind.Vote,
-                                    )
-                                }
-                            }
-                            StoryPreviewActionIcon(
-                                icon = if (read) {
-                                    Res.drawable.ic_visibility_off
-                                } else {
-                                    Res.drawable.ic_visibility
-                                },
-                                description = if (read) {
-                                    "Mark as unread"
-                                } else {
-                                    "Mark as read"
-                                },
-                            ) {
-                                controller.onStoryPreviewAction(
-                                    page,
-                                    StoryPreviewActionKind.Read,
-                                )
-                            }
-                            if (bookmarksEnabled) {
-                                StoryPreviewActionIcon(
-                                    icon = if (bookmarked) {
-                                        Res.drawable.ic_bookmark_filled
-                                    } else {
-                                        Res.drawable.ic_bookmark
-                                    },
-                                    description = if (bookmarked) {
-                                        "Remove bookmark"
-                                    } else {
-                                        "Bookmark"
-                                    },
-                                    iconContent = { AnimatedBookmarkIcon(bookmarked, story.id) },
-                                ) {
-                                    controller.onStoryPreviewAction(
-                                        page,
-                                        StoryPreviewActionKind.Bookmark,
-                                    )
-                                }
-                            }
-                            if (hasAccount) {
-                                StoryPreviewActionIcon(
-                                    icon = if (favorited) {
-                                        Res.drawable.ic_star_filled
-                                    } else {
-                                        Res.drawable.ic_star
-                                    },
-                                    description = if (favorited) {
-                                        "Remove favorite"
-                                    } else {
-                                        "Favorite"
-                                    },
-                                    loading = favoriteLoading,
-                                ) {
-                                    controller.onStoryPreviewAction(
-                                        page,
-                                        StoryPreviewActionKind.Favorite,
-                                    )
-                                }
-                            }
-                            StoryPreviewTooltip(
-                                description = "Comments",
-                                enabled = hasAccount,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(start = 4.dp),
-                            ) {
-                                ElevatedButton(
-                                    onClick = {
-                                        controller.onStoryPreviewNavigate(page, false)
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(56.dp)
-                                        .trackStoryPreviewCommentsButton()
-                                        .semantics {
-                                            contentDescription =
-                                                "Comments (${story.descendantCount})" +
-                                                    if (commented) ", you commented" else ""
+                            val count = story.descendantCount.toString()
+                            val commentLabel = if (story.descendantCount == 1) "1 comment" else "$count comments"
+                            val inlineLabel = if (hasAccount) count else commentLabel
+                            val actions = (if (hasAccount) 3 else 1) + (if (bookmarksEnabled) 1 else 0)
+                            val measure = rememberTextMeasurer()
+                            val widthPx = measure.measure(
+                                inlineLabel,
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                maxLines = 1,
+                                softWrap = false,
+                            ).size.width
+                            val labelWidth = with(LocalDensity.current) { widthPx.toDp() }
+                            // Allow for the icon, gap, content padding and the gap before the button.
+                            val crowded = maxWidth < 56.dp * actions + 80.dp + labelWidth
+                            val compact = crowded && hasAccount && LocalDensity.current.fontScale <= 1.6f &&
+                                maxWidth >= 48.dp * actions + maxOf(48.dp, labelWidth + 10.dp)
+                            val separate = crowded && !compact
+                            val label = if (separate) commentLabel else inlineLabel
+                            val unitSize = if (compact || maxWidth < 56.dp * actions) 48.dp else 56.dp
+                            val icons: @Composable RowScope.() -> Unit = {
+                                if (hasAccount) {
+                                    StoryPreviewActionIcon(
+                                        frameWidth = unitSize,
+                                        icon = if (upvoted) {
+                                            Res.drawable.ic_thumb_up_filled
+                                        } else {
+                                            Res.drawable.ic_thumb_up
                                         },
-                                    colors = ButtonDefaults.elevatedButtonColors(
-                                        containerColor =
-                                            MaterialTheme.colorScheme.cardBackground,
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                    ),
+                                        description = if (upvoted) "Remove upvote" else "Upvote",
+                                        loading = voteLoading,
+                                    ) {
+                                        controller.onStoryPreviewAction(
+                                            page,
+                                            StoryPreviewActionKind.Vote,
+                                        )
+                                    }
+                                }
+                                StoryPreviewActionIcon(
+                                        frameWidth = unitSize,
+                                    icon = if (read) {
+                                        Res.drawable.ic_visibility_off
+                                    } else {
+                                        Res.drawable.ic_visibility
+                                    },
+                                    description = if (read) {
+                                        "Mark as unread"
+                                    } else {
+                                        "Mark as read"
+                                    },
                                 ) {
-                                    Icon(
-                                        painterResource(
-                                            if (commented) {
-                                                Res.drawable.ic_comment_filled
-                                            } else {
-                                                Res.drawable.ic_comment
+                                    controller.onStoryPreviewAction(
+                                        page,
+                                        StoryPreviewActionKind.Read,
+                                    )
+                                }
+                                if (bookmarksEnabled) {
+                                    StoryPreviewActionIcon(
+                                        frameWidth = unitSize,
+                                        icon = if (bookmarked) {
+                                            Res.drawable.ic_bookmark_filled
+                                        } else {
+                                            Res.drawable.ic_bookmark
+                                        },
+                                        description = if (bookmarked) {
+                                            "Remove bookmark"
+                                        } else {
+                                            "Bookmark"
+                                        },
+                                        iconContent = { AnimatedBookmarkIcon(bookmarked, story.id) },
+                                    ) {
+                                        controller.onStoryPreviewAction(
+                                            page,
+                                            StoryPreviewActionKind.Bookmark,
+                                        )
+                                    }
+                                }
+                                if (hasAccount) {
+                                    StoryPreviewActionIcon(
+                                        frameWidth = unitSize,
+                                        icon = if (favorited) {
+                                            Res.drawable.ic_star_filled
+                                        } else {
+                                            Res.drawable.ic_star
+                                        },
+                                        description = if (favorited) {
+                                            "Remove favorite"
+                                        } else {
+                                            "Favorite"
+                                        },
+                                        loading = favoriteLoading,
+                                    ) {
+                                        controller.onStoryPreviewAction(
+                                            page,
+                                            StoryPreviewActionKind.Favorite,
+                                        )
+                                    }
+                                }
+                            }
+                            val comments: @Composable (Modifier) -> Unit = { slot ->
+                                StoryPreviewTooltip(
+                                    description = "Comments",
+                                    enabled = hasAccount,
+                                    modifier = slot,
+                                ) {
+                                    ElevatedButton(
+                                        contentPadding = if (compact) PaddingValues(0.dp) else ButtonDefaults.ContentPadding,
+                                        onClick = {
+                                            controller.onStoryPreviewNavigate(page, false)
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp)
+                                            .trackStoryPreviewCommentsButton()
+                                            .semantics {
+                                                contentDescription =
+                                                    "Comments (${story.descendantCount})" +
+                                                        if (commented) ", you commented" else ""
                                             },
+                                        colors = ButtonDefaults.elevatedButtonColors(
+                                            containerColor =
+                                                MaterialTheme.colorScheme.cardBackground,
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
                                         ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = if (commented) {
-                                            MaterialTheme.colorScheme.primary
+                                    ) {
+                                        val mark: @Composable () -> Unit = {
+                                            Icon(
+                                                painterResource(
+                                                    if (commented) {
+                                                        Res.drawable.ic_comment_filled
+                                                    } else {
+                                                        Res.drawable.ic_comment
+                                                    },
+                                                ),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp),
+                                                tint = if (commented) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    LocalContentColor.current
+                                                },
+                                            )
+                                        }
+                                        val count: @Composable () -> Unit = {
+                                            Text(
+                                                label,
+                                                maxLines = if (separate) 2 else 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                fontSize = 13.sp,
+                                            )
+                                        }
+                                        if (compact) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                mark()
+                                                count()
+                                            }
                                         } else {
-                                            LocalContentColor.current
-                                        },
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        if (hasAccount) {
-                                            story.descendantCount.toString()
-                                        } else {
-                                            "Comments"
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Clip,
-                                        fontSize = 13.sp,
-                                    )
+                                            mark()
+                                            Spacer(Modifier.width(4.dp))
+                                            count()
+                                        }
+                                    }
+                                }
+                            }
+                            if (separate) {
+                                Column {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceEvenly,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) { icons() }
+                                    Spacer(Modifier.height(6.dp))
+                                    comments(Modifier.fillMaxWidth())
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    icons()
+                                    comments(Modifier.weight(1f).padding(start = if (compact) 0.dp else 4.dp))
                                 }
                             }
                         }
@@ -660,6 +718,7 @@ private fun StoryPreviewNetworkImage(
 
 @Composable
 private fun RowScope.StoryPreviewActionIcon(
+    frameWidth: Dp,
     icon: DrawableResource,
     description: String,
     loading: Boolean = false,
@@ -668,7 +727,7 @@ private fun RowScope.StoryPreviewActionIcon(
 ) {
     Box(
         modifier = Modifier
-            .width(56.dp)
+            .width(frameWidth)
             .height(56.dp),
         contentAlignment = Alignment.Center,
     ) {

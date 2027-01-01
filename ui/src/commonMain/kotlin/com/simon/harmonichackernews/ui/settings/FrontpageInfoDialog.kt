@@ -44,6 +44,7 @@ import com.simon.harmonichackernews.ui.common.TransformOverlay
 import com.simon.harmonichackernews.ui.common.platformDialogPredictiveBackSupported
 import com.simon.harmonichackernews.ui.common.platformDialogProperties
 import com.simon.harmonichackernews.ui.stories.menuIcon
+import com.simon.harmonichackernews.ui.stories.menuLabel
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -61,7 +62,7 @@ internal fun FrontpageInfoButton(
         IconButton(onClick = onClick) {
             Icon(
                 painterResource(Res.drawable.ic_info),
-                contentDescription = "About ${type.label}",
+                contentDescription = "About ${type.menuLabel}",
                 modifier = Modifier.size(20.dp),
                 tint = tint,
             )
@@ -128,7 +129,7 @@ internal fun FrontpageInfoDialog(
                 onCancelled = { backProgress.animateTo(0f, tween(180)) },
                 onCommitted = { requestDismiss() },
             )
-            Box(Modifier.semantics { paneTitle = type.label }) {
+            Box(Modifier.semantics { paneTitle = type.menuLabel }) {
                 TransformOverlay(
                     contentKey = source,
                     sourceBounds = source.bounds,
@@ -150,7 +151,7 @@ internal fun FrontpageInfoDialog(
                     onDismissRequest = requestDismiss,
                     onDismissAnimationFinished = onDismiss,
                 ) {
-                    FrontpageInfoContent(type, type.label, description, requestDismiss)
+                    FrontpageInfoContent(type, type.menuLabel, description, requestDismiss)
                 }
             }
         }

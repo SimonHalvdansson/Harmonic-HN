@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 
 class SettingsSearchResultsMotionTest {
     @Test
-    fun filteringKeepsRowsAndAnimatesTheirPosition() = SwingUtilities.invokeAndWait {
+    fun filteringRetainsRowsAndImmediatelyPlacesThemAtTheirFinalPosition() = SwingUtilities.invokeAndWait {
         val first = SettingsSearchEntry("first", "appearance", "Font", listOf("Appearance"))
         val second = SettingsSearchEntry("second", "appearance", "Font size", listOf("Appearance"))
         val entries = mutableStateOf(listOf(first, second))
@@ -50,7 +50,8 @@ class SettingsSearchResultsMotionTest {
             assertEquals(original.id, row().id, "Filtering must retain the matching row")
             frames()
             val endY = row().boundsInRoot.top
-            assertTrue(middleY > endY && middleY < startY, "The row must move smoothly: $startY → $middleY → $endY")
+            assertTrue(endY < startY)
+            assertEquals(endY, middleY, "A retained match should go directly to its new position")
 
             // Interrupt empty-state fades while typing, then clear to recent results.
             repeat(3) {

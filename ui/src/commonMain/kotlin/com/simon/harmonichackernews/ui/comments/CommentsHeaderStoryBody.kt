@@ -2,6 +2,8 @@ package com.simon.harmonichackernews.ui.comments
 
 
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
@@ -75,6 +77,14 @@ import com.simon.harmonichackernews.ui.content.preparedCommentText
 import com.simon.harmonichackernews.ui.content.referenceBlockTopPadding
 import com.simon.harmonichackernews.utils.CollectedReferenceLinks
 import com.simon.harmonichackernews.network.FaviconUrlBuilder
+
+// Permit a line break between domain labels without changing the link or its accessible text.
+internal fun String.withHostBreaks(): String {
+    // Keep a simple two-label host together, even if the command prefix wraps first.
+    val end = lastIndexOf('.')
+    if (end == indexOf('.')) return this
+    return substring(0, end).replace(".", ".\u200B") + substring(end)
+}
 
 @Composable
 fun HeaderLinkInfo(
@@ -168,9 +178,14 @@ fun HeaderLinkInfo(
                     relativeTimeOnResume(story.createdAtEpochSeconds)).joinToString(" \u00b7 ")
             } else domain.orEmpty()
             val text: @Composable (AnnotatedString, Modifier) -> Unit = { visibleLabel, modifier ->
+                val hostOnly = !onImage && !settings.combineHeaderActions && !animateSettingsPreview &&
+                    visibleLabel.text == domain
+                val wrapped = remember(visibleLabel, hostOnly) {
+                    if (hostOnly) AnnotatedString(visibleLabel.text.withHostBreaks()) else visibleLabel
+                }
                 Text(
-                    text = visibleLabel,
-                    modifier = modifier,
+                    text = wrapped,
+                    modifier = if (hostOnly) modifier.clearAndSetSemantics { this.text = visibleLabel } else modifier,
                     color = colors.onSurfaceVariant,
                     fontFamily = typography.family,
                     fontWeight = if (onImage) FontWeight.Medium else FontWeight.Normal,

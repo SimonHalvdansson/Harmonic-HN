@@ -7,6 +7,26 @@ import kotlin.test.assertTrue
 
 class EditorPresentationTest {
     @Test
+    fun blankTextIsADraftButCannotBePosted() {
+        for (space in listOf(" ", "\t\n", "\u00a0", "\u2003", "   ")) {
+            for (submission in listOf(
+                EditorSubmission(title = space, url = "https://example.org"),
+                EditorSubmission(title = "A title", text = space),
+                EditorSubmission(title = "A title", url = space),
+            )) {
+                assertFalse(submission.validate(EditorType.POST).canSubmit)
+                assertTrue(submission.hasDraft(EditorType.POST))
+            }
+            for (type in listOf(EditorType.COMMENT_REPLY, EditorType.TOP_LEVEL_COMMENT)) {
+                assertFalse(EditorSubmission(comment = space).validate(type).canSubmit)
+                assertTrue(EditorSubmission(comment = space).hasDraft(type))
+                assertTrue(EditorSubmission(comment = space + "code").validate(type).canSubmit)
+            }
+        }
+        assertTrue(EditorSubmission(title = "A", text = "  val i = 4").validate(EditorType.POST).canSubmit)
+    }
+
+    @Test
     fun incompleteAndInvalidPostsStillContainADraft() {
         for (submission in listOf(
             EditorSubmission(title = "Unfinished title"),

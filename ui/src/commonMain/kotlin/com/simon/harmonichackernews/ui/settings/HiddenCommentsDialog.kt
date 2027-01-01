@@ -35,32 +35,34 @@ fun HiddenCommentsDialog(
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Text(
-                    text = "Applies when the entire comment is [flagged], [dead] or [delayed].",
+                    text = "Hide comments that contain only the selected labels. Their replies can still appear.",
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontFamily = AppUiFontFamily,
                     fontSize = 14.sp,
                     lineHeight = 18.sp,
                 )
-                HiddenCommentSwitch("Flagged", hideFlaggedComments) {
+                HiddenCommentSwitch("[flagged]", hideFlaggedComments) {
                     onBooleanChanged(CommentsBooleanSetting.HideFlaggedComments, it)
                 }
-                HiddenCommentSwitch("Dead", hideDeadComments) {
+                HiddenCommentSwitch("[dead]", hideDeadComments) {
                     onBooleanChanged(CommentsBooleanSetting.HideDeadComments, it)
                 }
-                HiddenCommentSwitch("Delayed", hideDelayedComments) {
+                HiddenCommentSwitch("[delayed]", hideDelayedComments) {
                     onBooleanChanged(CommentsBooleanSetting.HideDelayedComments, it)
                 }
             }
         },
         neutralButton = {
+            val usingDefaults = !hideFlaggedComments && hideDeadComments && !hideDelayedComments
             SettingsDialogTextButton(
+                enabled = !usingDefaults,
                 onClick = {
                     onBooleanChanged(CommentsBooleanSetting.HideFlaggedComments, false)
                     onBooleanChanged(CommentsBooleanSetting.HideDeadComments, true)
                     onBooleanChanged(CommentsBooleanSetting.HideDelayedComments, false)
                 },
-            ) { Text("Reset") }
+            ) { Text("Restore defaults") }
         },
         confirmButton = {
             SettingsDialogTextButton(onClick = onDismiss) { Text("Done") }

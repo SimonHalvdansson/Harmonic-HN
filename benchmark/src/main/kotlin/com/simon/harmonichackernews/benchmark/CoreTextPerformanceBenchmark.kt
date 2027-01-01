@@ -3,10 +3,13 @@ package com.simon.harmonichackernews.benchmark
 import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.fleeksoft.ksoup.Ksoup
+import com.simon.harmonichackernews.network.AlgoliaCommentsParser
 import com.simon.harmonichackernews.network.HtmlDescriptionExtractor
 import com.simon.harmonichackernews.utils.CollectedReferenceLinks
 import com.simon.harmonichackernews.utils.HtmlTextUtils
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +53,26 @@ class CoreTextPerformanceBenchmark {
 
     @Test fun plainTextMarkup() = benchmarkRule.measureRepeated {
         sink = HtmlTextUtils.plainText(markupText)
+    }
+
+    @Test fun plainTextThread699() = commentText("medium", 699)
+    @Test fun plainTextThread3767() = commentText("large", 3767)
+    @Test fun plainTextPreviews3767() = commentText("large", 3767, previews = true)
+
+    private fun commentText(size: String, count: Int, previews: Boolean = false) {
+        val response = InstrumentationRegistry.getInstrumentation().context
+            .createPackageContext(BenchmarkPackageName, 0).assets
+            .open("comments_benchmark_fixture_$size.json").bufferedReader().use { it.readText() }
+        val comments = runBlocking { AlgoliaCommentsParser().parse(response) }.comments
+        check(comments.size == count)
+        // Keep parsing, preview truncation and equivalence checks outside the timed region.
+        val inputs = comments.map { if (previews) it.text.orEmpty().take(240) else it.text.orEmpty() }
+        for (html in inputs) check(HtmlTextUtils.plainText(html) == Ksoup.parse(html).text())
+        benchmarkRule.measureRepeated {
+            var chars = 0
+            for (html in inputs) chars += HtmlTextUtils.plainText(html).length
+            sink = chars
+        }
     }
 
     @Test fun bareReferences30() {

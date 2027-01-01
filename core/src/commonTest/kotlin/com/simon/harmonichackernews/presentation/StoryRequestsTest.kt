@@ -784,6 +784,60 @@ class StoryRequestsTest {
     }
 
     @Test
+    fun clearSearchFiltersRestartsOnceAndKeepsScopeSortAndQuery() = runTest {
+        val urls = mutableListOf<io.ktor.http.Url>()
+        val session = StoriesSessionState()
+        val saved = SavedItemsRepository(MemoryKeyValueStore())
+        val repository = object : AlgoliaRepository by UnusedAlgoliaRepository {
+            override suspend fun search(url: String): AlgoliaSearchPage {
+                urls += io.ktor.http.Url(url)
+                return AlgoliaSearchPage(listOf(Story("Result", 42, true, false)), 0, 2)
+            }
+        }
+        val runtime = cacheRuntime(
+            backgroundScope, session, saved,
+            storyRequests(session, saved, backgroundScope, algolia = repository),
+            QueuedCacheDispatcher(),
+        )
+        runtime.openSearch()
+        runtime.selectSearchOption(StorySearchOption.SORT, 1)
+        runtime.selectSearchOption(StorySearchOption.SOURCE, StorySearchSource.BOOKMARKS.ordinal)
+        runtime.selectSearchOption(StorySearchOption.DATE, 1)
+        runtime.selectSearchOption(StorySearchOption.CLEAR_FILTERS, 0)
+        runCurrent()
+        assertEquals(StorySearchSource.BOOKMARKS, session.searchOptions.source)
+        assertEquals(1, session.searchOptions.sortIndex)
+        assertTrue(urls.isEmpty())
+        runtime.selectSearchOption(StorySearchOption.SOURCE, StorySearchSource.ALL.ordinal)
+        runtime.selectSearchOption(StorySearchOption.DATE, 2)
+        runtime.selectSearchOption(StorySearchOption.POINTS, 3)
+        runtime.selectSearchOption(StorySearchOption.COMMENTS, 1)
+        runtime.submitSearch("harmonic news")
+        runCurrent()
+        assertTrue(urls.single().parameters["numericFilters"].orEmpty().contains("points>=100"))
+        runtime.selectSearchOption(StorySearchOption.CLEAR_FILTERS, 0)
+        runCurrent()
+        assertEquals(2, urls.size)
+        assertEquals("/api/v1/search_by_date", urls.last().encodedPath)
+        assertEquals("harmonic news", urls.last().parameters["query"])
+        assertEquals(null, urls.last().parameters["numericFilters"])
+        assertEquals(StorySearchOptions(sortIndex = 1), session.searchOptions)
+        runtime.selectSearchOption(StorySearchOption.CLEAR_FILTERS, 0)
+        runCurrent()
+        assertEquals(2, urls.size)
+        runtime.applySearchFilters(2, 3, 2)
+        runCurrent()
+        assertEquals(3, urls.size)
+        assertEquals(1, session.searchOptions.sortIndex)
+        assertEquals("harmonic news", urls.last().parameters["query"])
+        val applied = urls.last().parameters["numericFilters"].orEmpty()
+        assertTrue("points>=100" in applied && "num_comments>=25" in applied && "created_at_i>=" in applied)
+        runtime.applySearchFilters(2, 3, 2)
+        runCurrent()
+        assertEquals(3, urls.size)
+    }
+
+    @Test
     fun optionChangesRestartASubmittedEmptyQueryButDoNotStartAnUnsubmittedSearch() = runTest {
         val urls = mutableListOf<io.ktor.http.Url>()
         val session = StoriesSessionState()

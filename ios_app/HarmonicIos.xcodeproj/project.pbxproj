@@ -591,7 +591,7 @@
 			repositoryURL = "https://github.com/google-ai-edge/LiteRT-LM.git";
 			requirement = {
 				kind = versionRange;
-				minimumVersion = 0.20.0;
+				minimumVersion = 0.21.0;
 				maximumVersion = 2.0.0;
 			};
 		};

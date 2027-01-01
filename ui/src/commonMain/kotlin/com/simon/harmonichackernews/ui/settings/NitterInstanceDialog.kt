@@ -1,5 +1,9 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,10 +41,13 @@ fun NitterInstanceDialog(
     }
 
     SettingsAlertDialog(
+        animateResize = false,
+        compactActions = true,
         onDismissRequest = onDismiss,
+        scrollableContent = true,
         title = { SettingsDialogTitle("Nitter instance URL") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     text = "Used for Twitter/X redirects and link previews. Enter an HTTP or HTTPS " +
                         "server URL without a path, query, or fragment.",
@@ -52,14 +59,14 @@ fun NitterInstanceDialog(
                 TextField(
                     value = value,
                     onValueChange = { value = it; invalid = false },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    modifier = Modifier.fillMaxWidth().animateContentSize(tween(195)).padding(top = 8.dp),
                     label = { Text("Instance URL") },
                     shape = TextFieldDefaults.roundedShape,
                     colors = harmonicTextFieldColors(),
                     singleLine = true,
                     isError = invalid,
                     supportingText = if (invalid) {
-                        { Text("Enter a valid server URL, such as https://nitter.example.org") }
+                        { Text(nitterValidationMessage(value)) }
                     } else null,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
@@ -70,16 +77,28 @@ fun NitterInstanceDialog(
             }
         },
         neutralButton = {
-            SettingsDialogTextButton(onClick = {
+            SettingsDialogTextButton(compact = true, onClick = {
                 value = NitterInstance.DEFAULT_URL
                 invalid = false
             }) { Text("Default") }
         },
         dismissButton = {
-            SettingsDialogTextButton(onClick = onDismiss) { Text("Cancel") }
+            SettingsDialogTextButton(compact = true, onClick = onDismiss) { Text("Cancel") }
         },
         confirmButton = {
-            SettingsDialogTextButton(onClick = { save() }) { Text("Save") }
+            SettingsDialogTextButton(compact = true, onClick = { save() }) { Text("Save") }
         },
     )
+}
+
+internal fun nitterValidationMessage(input: String): String {
+    val value = input.trim()
+    return when {
+        value.isEmpty() -> "Enter a server URL or choose Default."
+        !value.startsWith("https://", true) && !value.startsWith("http://", true) ->
+            "Start with https:// or http://"
+        value.substringAfter("://").trimEnd('/').any { it == '/' || it == '?' || it == '#' } ->
+            "Remove the path, query or fragment after the server name."
+        else -> "Check the server name and port."
+    }
 }

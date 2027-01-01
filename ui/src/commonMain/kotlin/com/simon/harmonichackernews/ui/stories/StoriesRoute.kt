@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.stories
 
+import com.simon.harmonichackernews.settings.CommentPreferences
+import com.simon.harmonichackernews.settings.UserAvatarOptions
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -33,18 +35,16 @@ fun StoriesRoute(
     val dependencies = LocalHarmonicUiDependencies.current
     val menuHintPending by dependencies.launchState.storiesMenuHintPending.collectAsStateWithLifecycle()
     val navigation by dependencies.navigation.state.collectAsStateWithLifecycle()
-    val preloadEnabled = if (onVisibleStoriesChanged != null) {
-        val settings = dependencies.settings
-        val initialPreloadEnabled = remember(settings) { settings.snapshot().comments.preloadCommentsFromStories }
-        remember(settings) {
-            settings.updates.map { it.comments.preloadCommentsFromStories }.distinctUntilChanged()
-        }.collectAsStateWithLifecycle(initialPreloadEnabled).value
-    } else false
+    val settings = dependencies.settings
+    val comments by remember(settings) {
+        settings.updates.map { it.comments.inStoryLists() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(remember(settings) { settings.snapshot().comments.inStoryLists() })
     val tintBaseColor = HarmonicTheme.targetColorScheme.cardBackground.toArgb()
     StoriesScreen(
         categorySettings = dependencies.articleCategorySettings,
         categoryRuntimeService = dependencies.articleCategories,
         userTags = dependencies.userTags,
+        savedCommentAvatar = comments.avatar,
         controller = controller,
         mainListState = mainListState,
         showTapToUpdateButton = showTapToUpdateButton,
@@ -63,9 +63,17 @@ fun StoriesRoute(
         filterColors = filterColors,
         pullToRefreshEnabled = pullToRefreshEnabled,
         showRefreshMenuItem = showRefreshMenuItem,
-        onVisibleStoriesChanged = onVisibleStoriesChanged.takeIf { preloadEnabled },
+        onVisibleStoriesChanged = onVisibleStoriesChanged.takeIf { comments.preload },
         showWelcomeHint = menuHintPending && navigation.currentDestination == MainDestination.STORIES &&
             !controller.searching && !controller.headerMenuVisible,
         onDismissWelcomeHint = dependencies.launchState::dismissStoriesMenuHint,
     )
 }
+
+// Observe just the settings shared by the feed, once per route rather than per saved comment.
+private data class StoryListComments(val preload: Boolean, val avatar: UserAvatarOptions?)
+
+private fun CommentPreferences.inStoryLists() = StoryListComments(
+    preload = preloadCommentsFromStories,
+    avatar = userAvatarOptions.takeIf { userAvatarsEnabled },
+)

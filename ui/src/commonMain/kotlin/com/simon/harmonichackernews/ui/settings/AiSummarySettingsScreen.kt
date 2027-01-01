@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -80,7 +82,7 @@ fun AiSummarySettingsScreen(
                 } else {
                     "Summarize articles or discussions, or use Ask about an article or comment."
                 },
-                modifier = Modifier.padding(horizontal = 24.dp),
+                modifier = Modifier.fillMaxWidth().animateContentSize(tween(215)).padding(horizontal = 24.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontFamily = AppUiFontFamily,
                 fontSize = 14.sp,
@@ -250,22 +252,24 @@ private fun CloudAiModelSettingsContent(
         val cloudEnabled = state.enabled && state.mode == AiSummaryMode.CLOUD
         val loading = cloudEnabled && state.modelLookup == ModelLookup.Loading
         val failed = cloudEnabled && state.modelLookup == ModelLookup.Failed && state.model.isBlank()
-        SettingRow(
-            title = "Model",
-            summary = when {
-                state.model.isNotBlank() -> state.model
-                !cloudEnabled -> "Enable cloud AI to load models"
-                loading -> "Loading models from OpenRouter…"
-                failed -> "Couldn’t load models. Tap to retry or enter a model ID."
-                else -> "Choose a model or enter a model ID"
-            },
-            icon = Res.drawable.ic_hard_drive,
-            enabled = cloudEnabled,
-            summaryColor = if (failed) MaterialTheme.colorScheme.error else null,
-            trailing = if (loading) {
-                { HarmonicLoadingIndicator(Modifier.size(28.dp)) }
-            } else null,
-            onClick = if (loading) null else { { onDialogRequested(AiSummarySettingsDialog.Model) } },
-        )
+        Column(Modifier.fillMaxWidth().animateContentSize(tween(185))) {
+            SettingRow(
+                title = "Model",
+                summary = when {
+                    state.model.isNotBlank() -> state.model
+                    !cloudEnabled -> "Enable cloud AI to load models"
+                    loading -> "Loading models from OpenRouter…"
+                    failed -> "Couldn’t load models. Tap to retry or enter a model ID."
+                    else -> "Choose a model or enter a model ID"
+                },
+                icon = Res.drawable.ic_hard_drive,
+                enabled = cloudEnabled,
+                summaryColor = if (failed) MaterialTheme.colorScheme.error else null,
+                trailing = if (loading) {
+                    { HarmonicLoadingIndicator(Modifier.size(28.dp)) }
+                } else null,
+                onClick = if (loading) null else { { onDialogRequested(AiSummarySettingsDialog.Model) } },
+            )
+        }
     }
 }

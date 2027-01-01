@@ -1,5 +1,7 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -82,7 +84,7 @@ internal fun UserTagColorChoices(
 }
 
 @Composable
-internal fun UserTagPreview(userName: String, tag: String, color: UserTagColor) {
+internal fun UserTagPreview(userName: String, tag: String, color: UserTagColor, compact: Boolean = false) {
     val accent = userTagColor(color)
     val preview = buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
@@ -94,13 +96,13 @@ internal fun UserTagPreview(userName: String, tag: String, color: UserTagColor) 
         }
     }
     Column(
-        modifier = Modifier.fillMaxWidth().testTag("user-tag-preview")
+        modifier = Modifier.fillMaxWidth().animateContentSize(tween(195)).testTag("user-tag-preview")
             .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = if (compact) 9.dp else 14.dp, vertical = if (compact) 6.dp else 8.dp)
             .semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text("Preview", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
+        if (!compact) Text("Preview", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
         // One paragraph wraps both identity and tag, so a long username cannot consume the tag's width.
         Text(
             preview,

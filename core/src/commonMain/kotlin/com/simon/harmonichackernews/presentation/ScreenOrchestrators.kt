@@ -131,6 +131,7 @@ object CommentsUiOrchestrator {
             CommentsShareAction.ARTICLE_WITH_TITLE -> "${story.title} | ${story.url}"
             CommentsShareAction.HN -> hnUrl
             CommentsShareAction.HN_WITH_TITLE -> "${story.title} | $hnUrl"
+            CommentsShareAction.BOTH_LINKS -> "${story.url.orEmpty()}\n$hnUrl"
             CommentsShareAction.ARTICLE_AND_HN ->
                 "${story.title.orEmpty()} | ${story.url}\n\n---\n\nHacker News Comments | $hnUrl"
         }

@@ -54,10 +54,12 @@ class WidgetConfigurationService(
 ) {
     private val feed = WidgetFeedUseCase(repository, feedLoader)
 
+    fun hasConfiguration(widgetId: Int): Boolean = configStore.contains(key(FEED_TYPE, widgetId))
+
     fun configuration(widgetId: Int, defaults: WidgetConfiguration = WidgetConfiguration()): WidgetConfiguration {
         // Only newly added widgets inherit current app preferences. Reconfiguration keeps the
         // independent choices saved for this widget, including older installations.
-        if (!configStore.contains(key(FEED_TYPE, widgetId))) return defaults
+        if (!hasConfiguration(widgetId)) return defaults
         val storyType = widgetStoryTypeForUrl(
             configStore.getString(key(FEED_TYPE, widgetId), StoryType.TOP_STORIES.hackerNewsUrl),
         )

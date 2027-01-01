@@ -38,6 +38,32 @@ class HtmlTextUtilsTest {
     }
 
     @Test
+    fun plainTextDecodesHnPunctuationOnceAndCollapsesParagraphBoundaries() {
+        assertEquals(
+            "It's \"A/B\" & <p> &amp;",
+            HtmlTextUtils.plainText(" <p>It&#x27;s  &quot;A&#x2F;B&quot; <p><p>&amp; &lt;p&gt; &amp;amp;<p> "),
+        )
+        assertEquals("først 中文", HtmlTextUtils.plainText("  først <p>   中文<p>"))
+        assertEquals("", HtmlTextUtils.plainText("<p> <p><p> "))
+    }
+
+    @Test
+    fun plainTextMatchesKsoupWhenASimpleCommentTurnsIntoMarkupOrNeedsUnicodeHandling() {
+        val pieces = listOf(
+            "", "x", " ", "   ", "<p>", " <p> ", "<p><p>", "&#x27;", "&#x2F;", "&lt;p&gt;",
+            "&gt;", "&amp;", "&quot;", "&amp;quot;", "naïve", "日本語", "\t", "\n", "a\u00adb",
+            "\u00a0", "\u200b", "😀", "e\u0301", "&amp", "&#39;", "&copy;", "&bogus;",
+            "<", "<p", "<P>", "<p class='intro'>", "</p>", "<a href='/'>link</a>", "<pre>a   b</pre>",
+        )
+        for (left in pieces) {
+            for (right in pieces) {
+                val input = "One $left<p>$right  two "
+                assertEquals(Ksoup.parse(input).text(), HtmlTextUtils.plainText(input), input.debugValue())
+            }
+        }
+    }
+
+    @Test
     fun sharedAnchorExpansionKeepsLegacyDecodingAndHtmlSerialization() {
         val links = listOf(
             "<a href='https://example.com/article'>https://example.com/art...</a>",

@@ -254,9 +254,18 @@ class StoredSettingsMutator(
     }
 
     fun setLinkPreviewEnabled(type: LinkPreviewType, enabled: Boolean) {
-        store.putBoolean(type.preferenceKey, enabled)
+        store.update { writeLinkPreview(type, enabled) }
+    }
+
+    fun setAllLinkPreviewTypes(enabled: Boolean) {
+        // Publish one selection without changing the separate master switch.
+        store.update { LinkPreviewType.entries.forEach { writeLinkPreview(it, enabled) } }
+    }
+
+    private fun KeyValueStore.Editor.writeLinkPreview(type: LinkPreviewType, enabled: Boolean) {
+        putBoolean(type.preferenceKey, enabled)
         if (type == LinkPreviewType.TWITTER_X && enabled) {
-            store.putBoolean(UserPreferenceKeys.REDIRECT_NITTER, true)
+            putBoolean(UserPreferenceKeys.REDIRECT_NITTER, true)
         }
     }
 

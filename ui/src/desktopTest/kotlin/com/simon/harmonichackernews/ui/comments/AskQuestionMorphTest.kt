@@ -82,6 +82,18 @@ class AskQuestionMorphTest {
             repeat(220) { frame() }
             for ((index, question) in listOf("What are the practical implications?",
                 "What evidence would help evaluate this claim?").withIndex()) {
+                if (index == 1) {
+                    fun suggestions() = nodes().filter {
+                        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("ask-suggestion-") == true
+                    }
+                    assertEquals(1, suggestions().size, "Only the first follow-up should be visible")
+                    val more = tagged("ask-more-questions")
+                    assertEquals("Collapsed", more.config[SemanticsProperties.StateDescription])
+                    assertTrue(more.config[SemanticsActions.OnClick].action!!.invoke())
+                    repeat((36 * motionScale).toInt()) { frame() }
+                    assertEquals("Expanded", tagged("ask-more-questions").config[SemanticsProperties.StateDescription])
+                    assertTrue(suggestions().size > 1)
+                }
                 val source = tagged("ask-suggestion-$question")
                 val start = source.boundsInRoot
                 assertTrue(source.config[SemanticsActions.OnClick].action!!.invoke())

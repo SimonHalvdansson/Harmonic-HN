@@ -140,10 +140,46 @@ class ConstrainedFilterRulesTest {
             try {
                 harness.frames()
                 harness.scrollToBottom("domain-filter-rule-content")
-                harness.reveal("Test a domain or URL", "domain-filter-rule-content")
+                val test = harness.reveal("Test a URL", "domain-filter-rule-content")
+                assertTrue(test.config[SemanticsActions.OnClick].action!!.invoke())
+                harness.frames()
+                harness.scrollToBottom("domain-filter-rule-content")
+                val custom = harness.nodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "domain-filter-custom-test" }
+                assertTrue(custom.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("192.0.2.1")))
+                harness.frames()
+                assertTrue(harness.nodes(true).any {
+                    it.config.getOrNull(SemanticsProperties.Text)?.any { label -> label.text == "Visible" } == true
+                })
                 harness.evidence("domain-filter-$width-${scale}x")
             } finally { harness.close() }
         }
+    }
+
+    @Test
+    fun duplicateChecksUseTheSavedIdentityAndAllowSelfEditing() = SwingUtilities.invokeAndWait {
+        val original = listOf(TitleFilterRule("AI"), TitleFilterRule("Web"))
+        val rules = mutableStateOf(original)
+        val harness = Harness(540, 920, 1f) {
+            TitleFilterRulesDialog(rules.value, { rules.value = it }, {})
+        }
+        try {
+            harness.frames()
+            assertTrue(harness.byDescription("Edit Web").config[SemanticsActions.OnClick].action!!.invoke())
+            harness.frames()
+            fun label(value: String) = harness.nodes().first {
+                it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == value } == true
+            }
+            fun disabled() = label("Save rule").config.contains(SemanticsProperties.Disabled)
+            assertTrue(!disabled())
+            val field = harness.nodes().first { it.config.getOrNull(SemanticsActions.SetText) != null }
+            assertTrue(field.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString(" ai ")))
+            harness.frames()
+            assertTrue(disabled())
+            assertEquals(original, rules.value)
+            assertTrue(label("Contains text").config[SemanticsActions.OnClick].action!!.invoke())
+            harness.frames()
+            assertTrue(!disabled())
+        } finally { harness.close() }
     }
 
     private class Harness(private val width: Int, private val height: Int, scale: Float, content: @Composable () -> Unit) {

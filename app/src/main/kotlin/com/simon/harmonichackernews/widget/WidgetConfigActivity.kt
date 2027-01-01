@@ -66,6 +66,7 @@ class WidgetConfigActivity : ComponentActivity() {
             this,
             widgets.configuration(appWidgetId, WidgetConfiguration.fromStoryPreferences(harmonicAppComposition.userSettings.story)),
             AndroidWidgetConfigHost.Listener(::confirmConfiguration),
+            editing = widgets.hasConfiguration(appWidgetId),
         )
     }
 

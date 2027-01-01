@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -31,6 +33,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,22 +57,24 @@ fun HarmonicTopAppBar(
     platformTextStyle: TextStyle = TextStyle.Default,
     navigationContainerColor: Color? = null,
     titleStartPadding: Dp = 16.dp,
+    allowTitleWrap: Boolean = false,
 ) {
     val colors = HarmonicTheme.colors
+    val large = allowTitleWrap && LocalDensity.current.fontScale >= 1.3f
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(toolbarHeight)
+            .then(if (allowTitleWrap) Modifier.heightIn(min = toolbarHeight) else Modifier.height(toolbarHeight))
             .semantics { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
             val navigationInteractionSource = remember { MutableInteractionSource() }
-            Spacer(modifier = Modifier.width(navigationInset + 16.dp))
+            Spacer(modifier = Modifier.width(navigationInset + if (large) 4.dp else 16.dp))
             Box(
                 modifier = Modifier
-                    .width(56.dp)
+                    .width(if (large) 52.dp else 56.dp)
                     .height(navigationHeight)
                     .clickable(
                         interactionSource = navigationInteractionSource,
@@ -99,14 +104,17 @@ fun HarmonicTopAppBar(
                     NavigationArrow()
                 }
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(if (large) 4.dp else 12.dp))
         } else {
             Spacer(modifier = Modifier.width(titleStartPadding))
         }
 
         Text(
             text = title,
-            modifier = Modifier.padding(top = 1.dp),
+            modifier = if (allowTitleWrap) Modifier.padding(top = 5.dp, bottom = 4.dp, end = if (large) 6.dp else 14.dp)
+                else Modifier.padding(top = 1.dp),
+            maxLines = if (allowTitleWrap) 3 else Int.MAX_VALUE,
+            overflow = if (allowTitleWrap) TextOverflow.Ellipsis else TextOverflow.Clip,
             color = { colors.onSurface },
             fontFamily = AppUiFontFamily,
             fontSize = 22.sp,

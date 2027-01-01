@@ -771,8 +771,18 @@ class StoriesFeatureRuntime(
         changed()
     }
 
+    fun applySearchFilters(date: Int, points: Int, comments: Int) {
+        val current = searchOptions.state.value.options
+        val next = current.copy(dateRangeIndex = date, minimumPointsIndex = points, minimumCommentsIndex = comments)
+        if (current == next) return
+        searchOptions.restoreOptions(next)
+        retainSearchOptions()
+        retrySearch()
+    }
+
     fun selectSearchOption(option: StorySearchOption, index: Int) {
         when (option) {
+            StorySearchOption.CLEAR_FILTERS -> return applySearchFilters(0, 0, 0)
             StorySearchOption.SORT -> searchOptions.selectSort(index)
             StorySearchOption.DATE -> searchOptions.selectDateRange(index)
             StorySearchOption.POINTS -> searchOptions.selectMinimumPoints(index)

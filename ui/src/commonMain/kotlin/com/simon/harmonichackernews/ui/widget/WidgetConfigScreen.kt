@@ -1,5 +1,10 @@
 package com.simon.harmonichackernews.ui.widget
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.ui.common.usesGlass
 import com.simon.harmonichackernews.ui.common.floatingButtonContentColor
@@ -70,6 +75,7 @@ fun WidgetConfigScreen(
     paletteTintConfigKey: String = PaletteTintPreferences.DEFAULT,
     headlineFontFamily: FontFamily? = null,
     headlineFontLabel: String = "Device headline",
+    editing: Boolean = false,
 ) {
     val feeds = frontpages.ifEmpty { listOf(StoryType.TOP_STORIES) }
     var feed by rememberSaveable { mutableStateOf(initialConfiguration.storyType.takeIf { it in feeds } ?: feeds.first()) }
@@ -200,7 +206,7 @@ fun WidgetConfigScreen(
         ) {
             Icon(painterResource(Res.drawable.ic_check), null)
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.widget_config_confirm))
+            Text(if (editing) "Save changes" else stringResource(Res.string.widget_config_confirm))
         }
     }
 }
@@ -302,6 +308,15 @@ private val WidgetPreviewStories = listOf(
 private fun WidgetConfigurationPreview(configuration: WidgetConfiguration, paletteTintConfigKey: String, fontFamily: FontFamily) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
+    val sampleRows = remember(configuration.storyType) {
+        when (configuration.storyType) {
+            StoryType.ASK_HN, StoryType.ASKNEW -> askSamples
+            StoryType.SHOW_HN, StoryType.SHOWNEW -> showSamples
+            StoryType.HN_JOBS -> jobSamples
+            else -> WidgetPreviewStories
+        }
+    }
+
     Column(
         Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp)
             .fillMaxWidth().height(240.dp)
@@ -316,7 +331,12 @@ private fun WidgetConfigurationPreview(configuration: WidgetConfiguration, palet
             .clip(shape).background(colors.pageBackground),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = WidgetDimensions.headerTopPadding, bottom = WidgetDimensions.headerBottomPadding), verticalAlignment = Alignment.CenterVertically) {
-            Crossfade(configuration.storyType to fontFamily, modifier = Modifier.weight(1f), label = "Widget feed") { (feed, family) ->
+            AnimatedContent(
+                targetState = configuration.storyType to fontFamily,
+                modifier = Modifier.weight(1f),
+                transitionSpec = { (fadeIn(tween(130, delayMillis = 68)) togetherWith fadeOut(tween(68))).using(null) },
+                label = "Widget feed",
+            ) { (feed, family) ->
                 Text(feed.label, color = colors.onSurface, fontWeight = FontWeight.Bold, fontFamily = family, fontSize = WidgetTypography.HEADER_SIZE.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = LocalWidgetTextStyle.current)
             }
@@ -326,13 +346,60 @@ private fun WidgetConfigurationPreview(configuration: WidgetConfiguration, palet
             }
             Icon(painterResource(Res.drawable.ic_refresh), null, Modifier.size(48.dp).padding(12.dp), tint = colors.onSurface)
         }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).nestedScroll(PreviewScrollBoundary)
-            .semantics { contentDescription = "Widget preview" }, contentPadding = PaddingValues(bottom = WidgetDimensions.listBottomPadding)) {
-            items(WidgetPreviewStories, key = { it.index }, contentType = { "widget-story" }) { model ->
-                Crossfade(fontFamily, label = "Widget story font") { family ->
-                    WidgetPreviewStoryRow(model, configuration, family, paletteTintConfigKey)
+        AnimatedContent(
+            targetState = configuration.storyType to sampleRows,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            transitionSpec = { (fadeIn(tween(130, delayMillis = 68)) togetherWith fadeOut(tween(68))).using(null) },
+            label = "Widget samples",
+        ) { (_, samples) ->
+            LazyColumn(Modifier.fillMaxSize().nestedScroll(PreviewScrollBoundary)
+                .semantics { contentDescription = "Widget preview" }, contentPadding = PaddingValues(bottom = WidgetDimensions.listBottomPadding)) {
+                items(samples, key = { it.index }, contentType = { "widget-story" }) { model ->
+                    Crossfade(fontFamily, label = "Widget story font") { family ->
+                        WidgetPreviewStoryRow(model, configuration, family, paletteTintConfigKey)
+                    }
                 }
             }
         }
     }
+}
+
+private val askSamples by lazy {
+    listOf(
+        "Ask HN: How do you take notes while reading?",
+        "Ask HN: What have you been building this weekend?",
+        "Ask HN: Which books changed how you work?",
+        "Ask HN: How do you archive family photos?",
+        "Ask HN: What is on your desk?",
+    ).mapIndexed { i, title -> WidgetPreviewStories[2].copy(
+        index = "${i + 1}.", title = title, age = "${i + 1}h",
+        points = 82 - i * 9, commentCount = 103 - i * 19,
+    ) }
+}
+
+private val showSamples by lazy {
+    listOf(
+        "Show HN: An offline-first reading list",
+        "Show HN: A quiet timer for deep work",
+        "Show HN: Generate diagrams from text",
+        "Show HN: A small database that fits in your pocket",
+        "Show HN: Explore the stars from a terminal",
+    ).mapIndexed { i, title -> WidgetPreviewStories[1].copy(
+        index = "${i + 1}.", title = title, age = "${i + 2}h",
+        points = 128 - i * 21, commentCount = 42 - i * 9,
+    ) }
+}
+
+private val jobSamples by lazy {
+    listOf(
+        "Small Press is hiring a mobile engineer",
+        "Sky Map is hiring a designer in Oslo",
+        "Field Notes is hiring distributed systems engineers",
+        "Open Road is hiring a product manager",
+        "Cloud Study is hiring an infrastructure engineer",
+    ).mapIndexed { i, title -> WidgetPreviewStories[3].copy(
+        index = "${i + 1}.", title = title, age = "${i + 2}h",
+        domain = "jobs.example", domainWithoutTopLevel = "jobs",
+        points = 1, commentCount = 0,
+    ) }
 }

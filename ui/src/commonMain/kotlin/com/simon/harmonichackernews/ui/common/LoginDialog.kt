@@ -7,8 +7,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -70,9 +73,9 @@ private sealed interface LoginStatus {
     data class Error(val message: String) : LoginStatus
 }
 
-private const val LOGIN_STATUS_FADE_IN_MILLIS = 180
-private const val LOGIN_STATUS_FADE_OUT_MILLIS = 120
-private const val LOGIN_STATUS_RESIZE_MILLIS = 220
+private const val LOGIN_STATUS_FADE_IN_MILLIS = 135
+private const val LOGIN_STATUS_FADE_OUT_MILLIS = 80
+private const val LOGIN_STATUS_RESIZE_MILLIS = 165
 
 // Kept only with the dialog's saved UI state, alongside its existing username/password draft.
 // Native CAPTCHA views may reload after recreation; the pending operation must remain available.
@@ -174,6 +177,7 @@ fun LoginDialog(
     }
 
     SettingsAlertDialog(
+        animateResize = false,
         onDismissRequest = ::dismissLogin,
         modifier = Modifier.testTag("login-dialog"),
         properties = DialogProperties(dismissOnBackPress = canInteract, dismissOnClickOutside = canInteract),
@@ -265,35 +269,29 @@ fun LoginDialog(
                     fontSize = 13.sp,
                     lineHeight = 16.sp,
                 )
-                OutlinedButton(enabled = canInteract, onClick = {
-                    keyboardAction.request { showInformation = true }
-                }) {
-                    Icon(painterResource(Res.drawable.ic_info), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(Res.string.login_dialog_how_it_works),
-                        lineHeight = 16.sp,
-                    )
-                }
-                if (onCreateAccount != null) {
-                    Text(
-                        text = stringResource(Res.string.login_dialog_create_account_explanation),
-                        modifier = Modifier.padding(
-                            top = HarmonicDimens.login_dialog_info_spacing,
-                            bottom = HarmonicDimens.login_dialog_small_spacing,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontFamily = AppUiFontFamily,
-                        fontSize = 13.sp,
-                        lineHeight = 16.sp,
-                    )
-                    OutlinedButton(enabled = canInteract, onClick = { keyboardAction.request(onCreateAccount) }) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_open_in_browser),
-                            contentDescription = null,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(Res.string.login_dialog_create_account))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    TextButton(
+                        enabled = canInteract,
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                        onClick = { keyboardAction.request { showInformation = true } },
+                    ) {
+                        Icon(painterResource(Res.drawable.ic_info), null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(Res.string.login_dialog_how_it_works))
+                    }
+                    if (onCreateAccount != null) {
+                        TextButton(
+                            enabled = canInteract,
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                            onClick = { keyboardAction.request(onCreateAccount) },
+                        ) {
+                            Text(stringResource(Res.string.login_dialog_create_account))
+                            Spacer(Modifier.width(6.dp))
+                            Icon(painterResource(Res.drawable.ic_open_in_new), null, Modifier.size(18.dp))
+                        }
                     }
                 }
                 val status = when {
@@ -314,7 +312,7 @@ fun LoginDialog(
                         (fadeIn(
                             tween(
                                 durationMillis = LOGIN_STATUS_FADE_IN_MILLIS,
-                                delayMillis = resizeDelay + LOGIN_STATUS_RESIZE_MILLIS,
+                                    delayMillis = resizeDelay + 75,
                             ),
                         ) togetherWith fadeOut(tween(LOGIN_STATUS_FADE_OUT_MILLIS)))
                             .using(

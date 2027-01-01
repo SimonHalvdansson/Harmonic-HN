@@ -1,5 +1,8 @@
 package com.simon.harmonichackernews.ui.comments
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -171,16 +174,25 @@ private fun PollOptionRow(
                     color = colors.onSurfaceVariant,
                 )
             }
-            if (submitting) {
-                HarmonicLoadingIndicator(Modifier.size(24.dp), color = colors.primary)
-            } else if (share != null) {
+            Box(contentAlignment = Alignment.CenterEnd) {
                 Text(
-                    "${(share * 100).roundToInt()}%",
+                    "100%",
+                    modifier = Modifier.clearAndSetSemantics {}.alpha(0f),
                     style = MaterialTheme.typography.titleMedium,
                     fontFamily = AppUiFontFamily,
                     fontWeight = FontWeight.Bold,
-                    color = colors.onSurface,
                 )
+                if (share != null) {
+                    Text(
+                        "${(share * 100).roundToInt()}%",
+                        modifier = Modifier.then(if (submitting) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontFamily = AppUiFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface,
+                    )
+                }
+                if (submitting) HarmonicLoadingIndicator(Modifier.size(24.dp), color = colors.primary)
             }
         } else {
             if (!option.loadFailed) HarmonicLoadingIndicator(Modifier.size(24.dp))

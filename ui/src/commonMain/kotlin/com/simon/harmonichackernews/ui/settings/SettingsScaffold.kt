@@ -130,6 +130,7 @@ private fun SettingsTopAppBar(
         title = title,
         onBack = onBack.takeUnless { platformStyle.navigationInSideRail },
         toolbarHeight = platformStyle.topBarHeight,
+        allowTitleWrap = true,
         navigationHeight = platformStyle.topBarNavigationHeight,
         navigationInset = platformStyle.topBarNavigationInset,
         platformTextStyle = platformStyle.textStyle,

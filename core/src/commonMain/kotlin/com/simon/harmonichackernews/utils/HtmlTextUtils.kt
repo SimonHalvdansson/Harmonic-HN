@@ -11,18 +11,59 @@ object HtmlTextUtils {
 
     fun plainText(inputHtml: String?): String {
         if (inputHtml.isNullOrEmpty()) return ""
-        // Printable ASCII with normalized spaces and no markup/entities is already DOM text.
-        // Keep the parser for Unicode, control characters and anything that needs HTML decoding.
+        // Return normalized ASCII without allocating a builder or a document.
         var previousWasSpace = true
-        for (character in inputHtml) {
+        for (index in 0 until inputHtml.length) {
+            val character = inputHtml[index]
             if (character !in ' '..'~' || character == '<' || character == '&' ||
                 (character == ' ' && previousWasSpace)
             ) {
-                return Ksoup.parse(inputHtml).text()
+                return simpleCommentText(inputHtml, index) ?: Ksoup.parse(inputHtml).text()
             }
             previousWasSpace = character == ' '
         }
-        return if (previousWasSpace) Ksoup.parse(inputHtml).text() else inputHtml
+        return if (previousWasSpace) inputHtml.dropLast(1) else inputHtml
+    }
+
+    /** Handle HN paragraph separators and common escapes. Leave other HTML to Ksoup. */
+    private fun simpleCommentText(text: String, first: Int): String? {
+        if (text[first] !in ' '..'~' && !text[first].isLetterOrDigit()) return null
+        // Check the tags before copying anything. A link or preformatted block needs the DOM.
+        var tag = text.indexOf('<', first)
+        while (tag >= 0) {
+            if (!text.startsWith("<p>", tag)) return null
+            tag = text.indexOf('<', tag + 3)
+        }
+
+        val out = StringBuilder(minOf(text.length, 4096))
+        out.append(text, 0, first)
+        var i = first
+        while (i < text.length) {
+            val char = text[i]
+            when {
+                char == ' ' || char == '<' -> {
+                    if (out.isNotEmpty() && out.last() != ' ') out.append(' ')
+                    i += if (char == ' ') 1 else 3
+                }
+                // Decode once. An escaped <p> is literal text, not another separator.
+                char == '&' -> when {
+                    text.startsWith("&#x27;", i) -> { out.append('\''); i += 6 }
+                    text.startsWith("&#x2F;", i) -> { out.append('/'); i += 6 }
+                    text.startsWith("&quot;", i) -> { out.append('"'); i += 6 }
+                    text.startsWith("&gt;", i) -> { out.append('>'); i += 4 }
+                    text.startsWith("&lt;", i) -> { out.append('<'); i += 4 }
+                    text.startsWith("&amp;", i) -> { out.append('&'); i += 5 }
+                    else -> return null
+                }
+                char in '!'..'~' || char.isLetterOrDigit() -> {
+                    out.append(char)
+                    i++
+                }
+                else -> return null
+            }
+        }
+        if (out.lastOrNull() == ' ') out.setLength(out.length - 1)
+        return out.toString()
     }
 
     fun expandShortenedAnchorText(inputHtml: String?): String? {

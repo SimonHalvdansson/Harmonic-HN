@@ -418,6 +418,22 @@ for (const useReadability of [false, true]) {
         });
     }
 
+    test(`reading time counts extracted text and omits a repeated site (${useReadability ? 'Readability' : 'fallback'})`, async () => {
+        const page = await article(useReadability);
+        try {
+            await page.evaluate(() => {
+                document.head.insertAdjacentHTML('beforeend', '<meta name="author" content="Reader.Test">');
+                document.querySelector('article p').textContent = '記事の本文'.repeat(180);
+                const navigation = document.createElement('nav');
+                navigation.textContent = 'unrelated navigation '.repeat(1000);
+                document.body.prepend(navigation);
+            });
+            await enable(page);
+            assert.equal(await page.locator('#harmonic-reader-kicker').textContent(), 'reader.test');
+            assert.equal(await page.locator('#harmonic-reader-byline').textContent(), '3 min read');
+        } finally { await page.close(); }
+    });
+
     for (const separator of ['<br>', '</div><div>']) {
         test(`byline preserves structural spacing without splitting inline words (${useReadability ? 'Readability' : 'fallback'}, ${separator})`, async () => {
             const page = await article(useReadability);
@@ -427,7 +443,7 @@ for (const useReadability of [false, true]) {
                         `<div class="byline"><div>By Jo Mc<em>Donald</em>${separator}September 23, 2026</div></div>`);
                 }, separator);
                 await enable(page);
-                assert.equal(await page.locator('#harmonic-reader-byline').textContent(), 'By Jo McDonald September 23, 2026');
+                assert.equal(await page.locator('#harmonic-reader-byline').textContent(), 'By Jo McDonald September 23, 2026 · 2 min read');
             } finally { await page.close(); }
         });
     }

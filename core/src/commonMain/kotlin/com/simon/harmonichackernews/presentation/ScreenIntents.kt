@@ -32,7 +32,7 @@ data class ActionFailurePresentation(
 }
 
 /** Typed user intents shared by every stories screen implementation. */
-enum class StorySearchOption { SORT, DATE, POINTS, COMMENTS, SOURCE }
+enum class StorySearchOption { SORT, DATE, POINTS, COMMENTS, SOURCE, CLEAR_FILTERS }
 
 enum class StoriesMenuAction {
     SETTINGS,
@@ -63,6 +63,7 @@ enum class CommentsShareAction {
     HN,
     HN_WITH_TITLE,
     ARTICLE_AND_HN,
+    BOTH_LINKS,
 }
 
 enum class CommentsMoreAction {

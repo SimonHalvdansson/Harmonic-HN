@@ -245,6 +245,8 @@ class WebLinksSettingsPresenter(
     fun setLinkPreview(type: LinkPreviewType, enabled: Boolean) =
         repository.setLinkPreviewEnabled(type, enabled)
 
+    fun setAllLinkPreviewTypes(enabled: Boolean) = repository.setAllLinkPreviewTypes(enabled)
+
     fun setReaderFontSize(value: Int) = repository.setReaderModeFontSize(value)
     fun setPreload(mode: WebViewPreloadMode, minimumBattery: Int) =
         repository.setWebViewPreload(mode, minimumBattery)
@@ -268,6 +270,8 @@ class AppearanceSettingsPresenter(
             styleLabel = WelcomePreset.current(settings).name,
             themeLabel = themeLabel,
             fontLabel = fontLabel,
+            typeface = settings.story.fontChoice,
+            tintConfig = settings.story.paletteTintConfigKey,
             paletteTintSummary = if (tintEnabled) {
                 PaletteTintPreferences.summary(settings.story.paletteTintConfigKey)
             } else {
@@ -359,6 +363,7 @@ class FiltersTagsSettingsPresenter(
             legacyBlockedUserCount = filters.legacyUsers().size,
             titleFilterCount = filters.titleRules().size,
             domainFilterCount = filters.domainRules().size,
+            unslopAdded = com.simon.harmonichackernews.StoryType.UNSLOP.label in snapshot.story.additionalFrontpages,
             hideJobs = snapshot.story.hideJobs,
             hideDeadPosts = snapshot.story.hideDeadPosts,
         )
