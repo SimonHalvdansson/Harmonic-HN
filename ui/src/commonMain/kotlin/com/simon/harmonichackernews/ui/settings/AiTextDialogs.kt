@@ -2,16 +2,17 @@ package com.simon.harmonichackernews.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -28,15 +29,21 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.simon.harmonichackernews.resources.HarmonicDimens
+import com.simon.harmonichackernews.resources.Res
+import com.simon.harmonichackernews.resources.ic_visibility
+import com.simon.harmonichackernews.resources.ic_visibility_off
 import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import org.jetbrains.compose.resources.painterResource
 
 data class AiBaseUrlPreset(
     val id: String,
@@ -61,10 +68,12 @@ fun AiSummaryTextDialog(
     onDismiss: () -> Unit,
     capitalization: androidx.compose.ui.text.input.KeyboardCapitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None,
     maxLength: Int? = null,
+    obscureValue: Boolean = false,
 ) {
     var value by rememberSaveable(title, hint, initialValue) { mutableStateOf(initialValue) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var revealed by remember(title, initialValue) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     val dismissal = remember { SettingsDialogDismissState() }
@@ -130,6 +139,21 @@ fun AiSummaryTextDialog(
                     )
                     .focusRequester(focusRequester),
                 label = { Text(hint) },
+                visualTransformation = if (obscureValue && !revealed) PasswordVisualTransformation()
+                    else VisualTransformation.None,
+                trailingIcon = if (obscureValue) {
+                    {
+                        IconButton(
+                            onClick = { revealed = !revealed },
+                            enabled = !saving && !dismissal.isClosing,
+                        ) {
+                            Icon(
+                                painterResource(if (revealed) Res.drawable.ic_visibility_off else Res.drawable.ic_visibility),
+                                contentDescription = if (revealed) "Hide API key" else "Show API key",
+                            )
+                        }
+                    }
+                } else null,
                 shape = TextFieldDefaults.roundedShape,
                 colors = harmonicTextFieldColors(),
                 isError = displayedError != null,
@@ -148,7 +172,11 @@ fun AiSummaryTextDialog(
                     lineHeight = if (maxLines > 1) (textSizeSp + 3).sp else (textSizeSp + 4).sp,
                 ),
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = if (asciiInput) KeyboardType.Ascii else KeyboardType.Text,
+                    keyboardType = when {
+                        obscureValue -> KeyboardType.Password
+                        asciiInput -> KeyboardType.Ascii
+                        else -> KeyboardType.Text
+                    },
                     capitalization = capitalization,
                     imeAction = if (maxLines <= 1) ImeAction.Done else ImeAction.Default,
                 ),
@@ -180,6 +208,7 @@ fun AiSummaryTextDialog(
     )
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AiSummaryBaseUrlDialog(
     initialUrl: String,
@@ -225,11 +254,12 @@ fun AiSummaryBaseUrlDialog(
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                 )
-                LazyRow(
+                FlowRow(
+                    maxItemsInEachRow = 2,
                     modifier = Modifier.padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    items(presets, key = { it.id }, contentType = { "provider-preset" }) { provider ->
+                    presets.forEach { provider ->
                         val selected = normalizeBaseUrl(provider.baseUrl) == normalizeBaseUrl(url)
                         FilterChip(
                             selected = selected,
@@ -238,6 +268,7 @@ fun AiSummaryBaseUrlDialog(
                                 url = provider.baseUrl
                                 error = null
                             },
+                            modifier = Modifier.weight(1f),
                             label = { Text(provider.label) },
                         )
                     }
@@ -253,7 +284,7 @@ fun AiSummaryBaseUrlDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .animateContentSize()
-                        .padding(top = 18.dp)
+                        .padding(top = 10.dp)
                         .focusRequester(focusRequester),
                     label = { Text("Base URL") },
                     shape = TextFieldDefaults.roundedShape,

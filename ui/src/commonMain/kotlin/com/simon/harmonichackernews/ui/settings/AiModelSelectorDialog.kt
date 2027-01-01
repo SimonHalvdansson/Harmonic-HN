@@ -26,7 +26,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -43,8 +47,11 @@ import androidx.compose.material3.CardDefaults
 import com.simon.harmonichackernews.ui.common.HarmonicLoadingIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.ui.common.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.SheetValue
@@ -83,6 +90,7 @@ import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToLong
@@ -116,10 +124,17 @@ fun AiModelSelectorDialog(
     var modelError by rememberSaveable(provider?.id) { mutableStateOf<String?>(null) }
     var filterName by rememberSaveable(provider?.id) { mutableStateOf(AiModelFilter.Popular.name) }
     val filter = AiModelFilter.entries.firstOrNull { it.name == filterName } ?: AiModelFilter.Popular
+    var searchOpen by rememberSaveable(provider?.id) { mutableStateOf(false) }
+    var query by rememberSaveable(provider?.id) { mutableStateOf("") }
+    val modelFocus = remember { FocusRequester() }
+    val focus = remember { FocusRequester() }
+    val manager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val resultsList = rememberLazyListState()
     val popularList = rememberLazyListState()
     val freeList = rememberLazyListState()
     val priceList = rememberLazyListState()
-    val catalogListState = when (filter) {
+    val catalogListState = if (searchOpen) resultsList else when (filter) {
         AiModelFilter.Popular -> popularList
         AiModelFilter.Free -> freeList
         AiModelFilter.Price -> priceList
@@ -168,6 +183,18 @@ fun AiModelSelectorDialog(
         }
     }
 
+    fun finishSearch() {
+        manager.clearFocus()
+        keyboard?.hide()
+        query = ""
+        searchOpen = false
+    }
+    val rows = (catalogState as? AiModelCatalogState.Loaded)?.models
+    val matches = remember(rows, query) { rows?.matchingModels(query) }
+    LaunchedEffect(searchOpen, query, filter) {
+        if (searchOpen) resultsList.scrollToItem(0)
+    }
+
     fun saveAndDismiss() {
         if (dismissing) return
         val selected = if (provider == null) modelInput else modelInput.trim()
@@ -194,6 +221,8 @@ fun AiModelSelectorDialog(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
+            // A reload can fail while filtering. Reattach the ID field for the manual fallback.
+            if (searchOpen) finishSearch()
             AiModelCatalogState.Error(error.message ?: "Could not load models")
         }
     }
@@ -225,7 +254,7 @@ fun AiModelSelectorDialog(
     }
 
     SettingsModalBottomSheet(
-        onDismissRequest = { dismissWithAnimation() },
+        onDismissRequest = { if (searchOpen) finishSearch() else dismissWithAnimation() },
         sheetState = sheetState,
         dragHandle = {
             Box(
@@ -241,7 +270,10 @@ fun AiModelSelectorDialog(
     ) {
         CompleteSettingsDialogDismissal(dismissal)
         LaunchedEffect(requestedDismiss) {
-            if (requestedDismiss) dismissWithAnimation()
+            if (requestedDismiss && searchOpen) {
+                requestedDismiss = false
+                finishSearch()
+            } else if (requestedDismiss) dismissWithAnimation()
         }
         BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             val density = LocalDensity.current
@@ -272,43 +304,65 @@ fun AiModelSelectorDialog(
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                     )
-                    TextField(
-                        value = modelInput,
-                        onValueChange = {
-                            if (!dismissing) {
-                                modelInput = it
-                                modelError = null
-                            }
-                        },
-                        modifier = Modifier
-                            .testTag("ai-model-input")
-                            .fillMaxWidth()
-                            .animateContentSize()
-                            .padding(start = 24.dp, top = 18.dp, end = 24.dp, bottom = 10.dp)
-                            .heightIn(min = HarmonicDimens.compose_settings_dialog_single_line_field_height),
-                        label = { Text(stringResource(Res.string.ai_model_id_hint)) },
-                        shape = TextFieldDefaults.roundedShape,
-                        colors = harmonicTextFieldColors(),
-                        isError = modelError != null,
-                        supportingText = modelError?.let { message -> { Text(message) } },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = AppTechnicalFontFamily,
-                            fontSize = 14.sp,
-                        ),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Ascii,
-                            imeAction = ImeAction.Done,
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { saveAndDismiss() }),
-                    )
-                    AiModelPrice(priceState)
+                    if (searchOpen) {
+                        LaunchedEffect(Unit) { focus.requestFocus() }
+                        TextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)
+                                .focusRequester(focus).testTag("find-models"),
+                            label = { Text("Filter by name or ID") },
+                            leadingIcon = { Icon(painterResource(Res.drawable.ic_search), null) },
+                            trailingIcon = {
+                                IconButton(onClick = ::finishSearch) {
+                                    Icon(painterResource(Res.drawable.ic_close), "Close search")
+                                }
+                            },
+                            shape = TextFieldDefaults.roundedShape, colors = harmonicTextFieldColors(),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { manager.clearFocus(); keyboard?.hide() }),
+                        )
+                    } else {
+                        TextField(
+                            value = modelInput,
+                            onValueChange = {
+                                if (!dismissing) {
+                                    modelInput = it
+                                    modelError = null
+                                }
+                            },
+                            modifier = Modifier
+                                .testTag("ai-model-input")
+                                .focusRequester(modelFocus)
+                                .fillMaxWidth()
+                                .animateContentSize()
+                                .padding(start = 24.dp, top = 18.dp, end = 24.dp, bottom = 10.dp)
+                                .heightIn(min = HarmonicDimens.compose_settings_dialog_single_line_field_height),
+                            label = { Text(stringResource(Res.string.ai_model_id_hint)) },
+                            shape = TextFieldDefaults.roundedShape,
+                            colors = harmonicTextFieldColors(),
+                            isError = modelError != null,
+                            supportingText = modelError?.let { message -> { Text(message) } },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = AppTechnicalFontFamily,
+                                fontSize = 14.sp,
+                            ),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Ascii,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { saveAndDismiss() }),
+                        )
+                        AiModelPrice(priceState)
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val count = (catalogState as? AiModelCatalogState.Loaded)?.models?.size
+                        val count = matches?.size
                         Text(
                             text = count?.let {
                                 pluralStringResource(Res.plurals.ai_model_count, it, it)
@@ -320,6 +374,11 @@ fun AiModelSelectorDialog(
                             fontSize = 17.sp,
                             lineHeight = 21.sp,
                         )
+                        if (!searchOpen && rows != null) {
+                            IconButton(onClick = { searchOpen = true }, enabled = !dismissing) {
+                                Icon(painterResource(Res.drawable.ic_search), "Find a model")
+                            }
+                        }
                     }
                     FlowRow(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -362,13 +421,30 @@ fun AiModelSelectorDialog(
                         }
                         is AiModelCatalogState.Error -> item(key = "error") {
                             Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(state.message)
-                                OutlinedButton(onClick = { catalogReload++ }) { Text("Retry") }
+                                Text("Model list unavailable", fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                                    fontFamily = AppUiFontFamily)
+                                Text(state.message, Modifier.padding(top = 6.dp, bottom = 12.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                ) {
+                                    OutlinedButton(onClick = { catalogReload++ }, enabled = !dismissing) { Text("Retry") }
+                                    TextButton(onClick = { modelFocus.requestFocus() }, enabled = !dismissing) {
+                                        Text("Enter ID")
+                                    }
+                                }
                             }
                         }
                         is AiModelCatalogState.Loaded -> {
-                            if (state.models.isEmpty()) item(key = "empty") { Text(stringResource(Res.string.ai_model_no_free), Modifier.padding(24.dp)) }
-                            items(state.models, key = { it.openRouterId }, contentType = { "model" }) { model ->
+                            if (matches.isNullOrEmpty()) item(key = "empty") {
+                                if (searchOpen && query.isNotBlank()) {
+                                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("No matching models", fontWeight = FontWeight.Bold)
+                                        OutlinedButton(onClick = { query = "" }) { Text("Clear search") }
+                                    }
+                                } else Text(stringResource(Res.string.ai_model_no_free), Modifier.padding(24.dp))
+                            }
+                            items(matches.orEmpty(), key = { it.openRouterId }, contentType = { "model" }) { model ->
                                 AiModelRow(
                                     model = model,
                                     provider = provider,
@@ -376,6 +452,7 @@ fun AiModelSelectorDialog(
                                     selected = model.requestId == modelInput.trim(),
                                     enabled = !dismissing,
                                     onClick = {
+                                        if (searchOpen) finishSearch()
                                         priceState = AiModelPriceState.Resolved(model)
                                         modelInput = model.requestId
                                         modelError = null
@@ -396,14 +473,14 @@ fun AiModelSelectorDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SettingsDialogTextButton(
-                            onClick = { dismissWithAnimation() },
+                            onClick = { if (searchOpen) finishSearch() else dismissWithAnimation() },
                             enabled = !dismissing,
                             modifier = Modifier.height(56.dp).widthIn(min = 94.dp),
                         ) {
-                            Text(stringResource(Res.string.ai_model_cancel))
+                            Text(if (searchOpen) "Done" else stringResource(Res.string.ai_model_cancel))
                         }
-                        Spacer(Modifier.width(8.dp))
-                        Button(
+                        if (!searchOpen) Spacer(Modifier.width(8.dp))
+                        if (!searchOpen) Button(
                             onClick = { saveAndDismiss() },
                             enabled = !dismissing,
                             modifier = Modifier.height(56.dp).widthIn(min = 123.dp),
@@ -621,5 +698,15 @@ private fun formatUptime(uptime: Double): String {
         (roundedTenths / 10L).toString()
     } else {
         "${roundedTenths / 10L}.${roundedTenths % 10L}"
+    }
+}
+
+internal fun List<AiModel>.matchingModels(query: String): List<AiModel> {
+    val word = query.trim()
+    if (word.isEmpty()) return this
+    return filter { model ->
+        model.name.contains(word, ignoreCase = true) ||
+            model.requestId.contains(word, ignoreCase = true) ||
+            model.openRouterId.contains(word, ignoreCase = true)
     }
 }

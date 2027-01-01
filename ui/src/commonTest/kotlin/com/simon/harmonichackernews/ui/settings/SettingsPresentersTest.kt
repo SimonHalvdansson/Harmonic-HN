@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.settings
 
+import com.simon.harmonichackernews.network.AiModel
 import com.simon.harmonichackernews.settings.ScrollPastAction
 import com.simon.harmonichackernews.settings.OpenPostAction
 import com.simon.harmonichackernews.data.LinkPreviewType
@@ -21,6 +22,19 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SettingsPresentersTest {
+    @Test
+    fun modelSearchUsesBothIdsAndDisplayNameAndPreservesCatalogOrder() {
+        val one = AiModel("firm/one", "alias", "Night Sky", 1, 0.0, 0.0, 2048)
+        val two = one.copy(openRouterId = "firm/two", requestId = "other", name = "Ocean")
+        val models = listOf(two, one)
+        assertEquals(models, models.matchingModels("  "))
+        assertEquals(models, models.matchingModels("FIRM/"))
+        assertEquals(listOf(one), models.matchingModels("  SKY "))
+        assertEquals(listOf(one), models.matchingModels("alias"))
+        assertEquals(listOf(two), models.matchingModels("/TWO"))
+        assertEquals(emptyList(), models.matchingModels("missing"))
+    }
+
     @Test
     fun monoBlockTintReachesTheLivePreview() {
         val store = InMemoryKeyValueStore()
