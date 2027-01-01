@@ -63,6 +63,7 @@ enum class CommentsShareAction {
     HN,
     HN_WITH_TITLE,
     ARTICLE_AND_HN,
+    BOTH_LINKS,
 }
 
 enum class CommentsMoreAction {

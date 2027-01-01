@@ -3,6 +3,7 @@
 package com.simon.harmonichackernews.ui.comments
 
 
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.resources.*
 import androidx.compose.animation.AnimatedContent
@@ -26,18 +27,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.simon.harmonichackernews.ui.common.HarmonicLoadingIndicator
-import com.simon.harmonichackernews.ui.common.HarmonicTooltip
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import com.simon.harmonichackernews.ui.common.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -53,6 +54,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,6 +62,7 @@ import com.simon.harmonichackernews.presentation.CommentsHeaderAction
 import com.simon.harmonichackernews.presentation.CommentsMoreAction
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
+import com.simon.harmonichackernews.utils.AgePolicy
 import org.jetbrains.compose.resources.painterResource
 import kotlinx.coroutines.delay
 
@@ -85,24 +88,24 @@ fun OpFilterBanner(controller: CommentsScreenController) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                if (showingUserFilter) "Showing your comment threads" else "Showing comment threads with OP",
+                if (showingUserFilter) "Threads with you" else {
+                    controller.story.by?.takeIf(String::isNotBlank)?.let { "Threads with $it" }
+                        ?: "Threads with the author"
+                },
                 modifier = Modifier.weight(1f),
                 color = contentColor,
                 fontFamily = AppUiFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
             )
-            HarmonicTooltip("Show all comments") {
-                IconButton(
-                    onClick = {
-                        controller.listener.onMoreAction(
-                            if (showingUserFilter) CommentsMoreAction.COMMENTS_BY_ME else CommentsMoreAction.COMMENTS_BY_OP,
-                        )
-                    },
-                ) {
-                    Icon(painterResource(Res.drawable.ic_close), contentDescription = "Show all comments", tint = contentColor)
-                }
-            }
+            TextButton(
+                onClick = {
+                    controller.listener.onMoreAction(
+                        if (showingUserFilter) CommentsMoreAction.COMMENTS_BY_ME else CommentsMoreAction.COMMENTS_BY_OP,
+                    )
+                },
+                modifier = Modifier.semantics { contentDescription = "Show all comments" },
+            ) { Text("Show all", fontFamily = AppUiFontFamily, color = contentColor) }
         }
     }
 }
@@ -190,17 +193,24 @@ fun CommentsHeaderStatus(controller: CommentsScreenController, lastRefreshedText
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            HeaderStatusState.MissingBranches -> Column(
-                Modifier.fillMaxWidth().padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            HeaderStatusState.MissingBranches -> Row(
+                Modifier.fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .padding(start = 16.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Some replies couldn’t load", color = MaterialTheme.colorScheme.onSurface)
-                OutlinedButton(
+                Text(
+                    "Some replies are missing",
+                    Modifier.weight(1f).padding(vertical = 8.dp),
+                    fontFamily = AppUiFontFamily, fontSize = 14.sp, lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                TextButton(
                     onClick = controller.listener::onRetryOfficialBranches,
-                    modifier = Modifier.padding(top = 4.dp),
-                ) {
-                    Text("Retry missing replies")
-                }
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Retry", fontFamily = AppUiFontFamily) }
             }
             HeaderStatusState.Loading -> {
                 val exitAlpha by transition.animateFloat(
@@ -270,6 +280,14 @@ fun CommentsHeaderStatus(controller: CommentsScreenController, lastRefreshedText
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp,
                 )
+                if (controller.displaySettings?.hasAccountDetails == true &&
+                    !AgePolicy.isOlderThanTwoWeeks(controller.story.createdAtEpochSeconds)
+                ) {
+                    FilledTonalButton(
+                        onClick = { controller.listener.onHeaderAction(CommentsHeaderAction.REPLY) },
+                        modifier = Modifier.padding(top = 12.dp),
+                    ) { Text(if (controller.story.isComment) "Write a reply" else "Write a comment") }
+                }
             }
             HeaderStatusState.Refresh -> Column(
                 modifier = Modifier.fillMaxWidth(),
