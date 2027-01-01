@@ -234,25 +234,25 @@ private fun PreloadPolicyDialog(
                         }
                     }
                 }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .alpha(if (enabled) 1f else 0.5f)
-                        .padding(start = 24.dp, top = 8.dp, end = 24.dp),
-                ) {
-                    Text(
-                        text = "Minimum battery: " +
-                            if (battery <= 0f) "Any" else "${battery.toInt()}%",
-                        fontFamily = AppUiFontFamily,
-                        fontSize = 14.sp,
-                    )
-                    Slider(
-                        value = battery,
-                        onValueChange = { battery = (it / 5f).toInt() * 5f },
-                        enabled = enabled,
-                        valueRange = 0f..100f,
-                        steps = 19,
-                    )
+                if (enabled) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, top = 8.dp, end = 24.dp),
+                    ) {
+                        Text(
+                            text = if (battery <= 0f) "Any battery level" else "At least ${battery.toInt()}% battery",
+                            fontFamily = AppUiFontFamily,
+                            fontSize = 14.sp,
+                        )
+                        Slider(
+                            value = battery,
+                            onValueChange = { battery = (it / 5f).toInt() * 5f },
+                            enabled = enabled,
+                            valueRange = 0f..100f,
+                            steps = 19,
+                        )
+                    }
                 }
             }
         },

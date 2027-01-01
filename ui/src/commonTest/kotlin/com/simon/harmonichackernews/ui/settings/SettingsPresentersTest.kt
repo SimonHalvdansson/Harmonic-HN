@@ -36,6 +36,16 @@ class SettingsPresentersTest {
     }
 
     @Test
+    fun invalidNitterAddressesPointToThePartThatNeedsEditing() {
+        assertTrue(nitterValidationMessage("  ").contains("Default"))
+        assertTrue(nitterValidationMessage("host.test").contains("https://"))
+        for (suffix in listOf("/status", "?query", "#fragment")) {
+            assertTrue(nitterValidationMessage(" HTTPS://host.test$suffix ").contains("Remove"))
+        }
+        assertTrue(nitterValidationMessage("https://host.test:bad").contains("port"))
+    }
+
+    @Test
     fun monoBlockTintReachesTheLivePreview() {
         val store = InMemoryKeyValueStore()
         val repository = AppSettingsRepository(store, store.changes)

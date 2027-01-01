@@ -687,6 +687,7 @@ fun WebLinksSettingsRoute(
         WebLinksSettingsDialog.LinkPreviews -> LinkPreviewsSettingsDialog(
             enabledTypes = reading.enabledLinkPreviews,
             previewsEnabled = reading.linkPreviewsEnabled,
+            redirectNitter = reading.redirectNitter,
             onEnabledChanged = presenter::setLinkPreview,
             onAllEnabledChanged = presenter::setAllLinkPreviewTypes,
             onDismiss = { dialog = null },

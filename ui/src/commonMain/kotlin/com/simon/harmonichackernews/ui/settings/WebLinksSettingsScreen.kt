@@ -142,6 +142,11 @@ fun WebLinksSettingsScreen(
                 if (capabilities.integratedWebView && capabilities.readerMode) {
                     NavigationSwitchSettingRow(
                         title = "Reader mode",
+                        summary = when {
+                            !state.integratedWebView -> "Requires the in-app browser"
+                            !state.readerModeEnabled -> "Choose how articles look"
+                            else -> "${state.readerModeFontLabel} · ${state.readerModeFontSize}px"
+                        },
                         icon = Res.drawable.ic_book_ribbon,
                         enabled = state.integratedWebView,
                         onClick = onReaderModeRequested,
@@ -162,9 +167,11 @@ fun WebLinksSettingsScreen(
                 BooleanSettingRow(
                     title = "Pull down to open browser",
                     summary = if (state.integratedWebView && capabilities.integratedWebView) {
-                        "Turn off the in-app browser to use this gesture"
+                        "Available with custom tabs or an external browser."
+                    } else if (state.externalBrowser) {
+                        "Pull down at the top of comments to open the story in your browser."
                     } else {
-                        "Pull down from the top of comments and release to open the story link"
+                        "Pull down at the top of comments to open the story in a custom tab."
                     },
                     icon = Res.drawable.ic_open_in_browser,
                     checked = state.pullToOpenBrowser,
@@ -175,6 +182,7 @@ fun WebLinksSettingsScreen(
                 SettingsDivider()
                 BooleanSettingRow(
                     title = "Redirect Twitter/X to Nitter",
+                    summary = if (!state.redirectNitter) "Choose a server after enabling redirects." else null,
                     icon = Res.drawable.ic_shuffle,
                     checked = state.redirectNitter,
                     setting = WebLinksBooleanSetting.RedirectNitter,
@@ -202,7 +210,12 @@ fun WebLinksSettingsScreen(
                 SettingsDivider()
                 NavigationSwitchSettingRow(
                     title = "Link previews",
-                    summary = if (state.linkPreviewsEnabled) "${state.enabledLinkPreviews.size} of ${LinkPreviewType.entries.size} enabled" else "Off",
+                    summary = when {
+                        !state.linkPreviewsEnabled -> "Off · ${state.enabledLinkPreviews.size} selected"
+                        state.enabledLinkPreviews.isEmpty() -> "No types selected"
+                        state.enabledLinkPreviews.size == LinkPreviewType.entries.size -> "All types enabled"
+                        else -> "${state.enabledLinkPreviews.size} of ${LinkPreviewType.entries.size} enabled"
+                    },
                     checked = state.linkPreviewsEnabled,
                     onCheckedChange = { onBooleanChanged(WebLinksBooleanSetting.LinkPreviewsEnabled, it) },
                     icon = Res.drawable.ic_preview,

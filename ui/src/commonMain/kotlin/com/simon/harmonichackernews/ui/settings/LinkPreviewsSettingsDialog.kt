@@ -41,6 +41,7 @@ fun LinkPreviewsSettingsDialog(
     onAllEnabledChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     previewsEnabled: Boolean = true,
+    redirectNitter: Boolean,
 ) {
     SettingsAlertDialog(
         onDismissRequest = onDismiss,
@@ -49,8 +50,9 @@ fun LinkPreviewsSettingsDialog(
             Column {
                 SettingsDialogTitle("Link previews")
                 Text(
-                    text = if (previewsEnabled) "Choose which links get a source-aware preview above the comments."
-                        else "Link previews are off. Your selections are saved for when you turn them back on.",
+                    text = "${enabledTypes.size} of ${LinkPreviewType.entries.size} types selected. " +
+                        if (previewsEnabled) "Previews appear above comments."
+                        else "Previews are off. Your choices are saved.",
                     modifier = Modifier.padding(top = 6.dp, end = 16.dp, bottom = 10.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontFamily = AppUiFontFamily,
@@ -100,8 +102,14 @@ fun LinkPreviewsSettingsDialog(
         },
         neutralButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                SettingsDialogTextButton(onClick = { onAllEnabledChanged(true) }) { Text("All on") }
-                SettingsDialogTextButton(onClick = { onAllEnabledChanged(false) }) { Text("All off") }
+                if (enabledTypes.isEmpty()) {
+                    SettingsDialogTextButton(onClick = { onAllEnabledChanged(true) }) { Text("Select all") }
+                } else if (enabledTypes.size == LinkPreviewType.entries.size && redirectNitter) {
+                    SettingsDialogTextButton(onClick = { onAllEnabledChanged(false) }) { Text("Clear") }
+                } else {
+                    SettingsDialogTextButton(onClick = { onAllEnabledChanged(true) }) { Text("Select all") }
+                    SettingsDialogTextButton(onClick = { onAllEnabledChanged(false) }) { Text("Clear") }
+                }
             }
         },
         confirmButton = {

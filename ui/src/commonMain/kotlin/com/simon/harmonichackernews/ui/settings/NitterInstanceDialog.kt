@@ -59,7 +59,7 @@ fun NitterInstanceDialog(
                     singleLine = true,
                     isError = invalid,
                     supportingText = if (invalid) {
-                        { Text("Enter a valid server URL, such as https://nitter.example.org") }
+                        { Text(nitterValidationMessage(value)) }
                     } else null,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
@@ -82,4 +82,16 @@ fun NitterInstanceDialog(
             SettingsDialogTextButton(onClick = { save() }) { Text("Save") }
         },
     )
+}
+
+internal fun nitterValidationMessage(input: String): String {
+    val value = input.trim()
+    return when {
+        value.isEmpty() -> "Enter a server URL or choose Default."
+        !value.startsWith("https://", true) && !value.startsWith("http://", true) ->
+            "Start with https:// or http://"
+        value.substringAfter("://").trimEnd('/').any { it == '/' || it == '?' || it == '#' } ->
+            "Remove the path, query or fragment after the server name."
+        else -> "Check the server name and port."
+    }
 }
