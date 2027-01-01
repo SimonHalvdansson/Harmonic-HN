@@ -1,5 +1,10 @@
 package com.simon.harmonichackernews.ui.widget
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.ui.common.usesGlass
 import com.simon.harmonichackernews.ui.common.floatingButtonContentColor
@@ -326,7 +331,12 @@ private fun WidgetConfigurationPreview(configuration: WidgetConfiguration, palet
             .clip(shape).background(colors.pageBackground),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = WidgetDimensions.headerTopPadding, bottom = WidgetDimensions.headerBottomPadding), verticalAlignment = Alignment.CenterVertically) {
-            Crossfade(configuration.storyType to fontFamily, modifier = Modifier.weight(1f), label = "Widget feed") { (feed, family) ->
+            AnimatedContent(
+                targetState = configuration.storyType to fontFamily,
+                modifier = Modifier.weight(1f),
+                transitionSpec = { (fadeIn(tween(130, delayMillis = 68)) togetherWith fadeOut(tween(68))).using(null) },
+                label = "Widget feed",
+            ) { (feed, family) ->
                 Text(feed.label, color = colors.onSurface, fontWeight = FontWeight.Bold, fontFamily = family, fontSize = WidgetTypography.HEADER_SIZE.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = LocalWidgetTextStyle.current)
             }
@@ -336,11 +346,18 @@ private fun WidgetConfigurationPreview(configuration: WidgetConfiguration, palet
             }
             Icon(painterResource(Res.drawable.ic_refresh), null, Modifier.size(48.dp).padding(12.dp), tint = colors.onSurface)
         }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).nestedScroll(PreviewScrollBoundary)
-            .semantics { contentDescription = "Widget preview" }, contentPadding = PaddingValues(bottom = WidgetDimensions.listBottomPadding)) {
-            items(sampleRows, key = { it.index }, contentType = { "widget-story" }) { model ->
-                Crossfade(fontFamily, label = "Widget story font") { family ->
-                    WidgetPreviewStoryRow(model, configuration, family, paletteTintConfigKey)
+        AnimatedContent(
+            targetState = configuration.storyType to sampleRows,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            transitionSpec = { (fadeIn(tween(130, delayMillis = 68)) togetherWith fadeOut(tween(68))).using(null) },
+            label = "Widget samples",
+        ) { (_, samples) ->
+            LazyColumn(Modifier.fillMaxSize().nestedScroll(PreviewScrollBoundary)
+                .semantics { contentDescription = "Widget preview" }, contentPadding = PaddingValues(bottom = WidgetDimensions.listBottomPadding)) {
+                items(samples, key = { it.index }, contentType = { "widget-story" }) { model ->
+                    Crossfade(fontFamily, label = "Widget story font") { family ->
+                        WidgetPreviewStoryRow(model, configuration, family, paletteTintConfigKey)
+                    }
                 }
             }
         }
