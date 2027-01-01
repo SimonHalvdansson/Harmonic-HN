@@ -46,7 +46,7 @@ internal fun StoryTypeMenuItems(
             selected = type == selectedType,
             contentPadding = PaddingValues(horizontal = 8.dp),
             text = {
-                HarmonicMenuText(type.label, color = MaterialTheme.colorScheme.onSurface,
+                HarmonicMenuText(type.menuLabel, color = MaterialTheme.colorScheme.onSurface,
                     fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = fontSize)
             },
             onClick = { onSelected(type) },

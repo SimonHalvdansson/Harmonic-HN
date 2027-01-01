@@ -164,7 +164,9 @@ internal fun storiesScreenPresentation(
             state.savedSourceHasItems,
         savedFilter = state.savedFilter,
         showFrontDate = !state.searching && type.isFront,
-        frontDateLabel = state.frontDateLabel,
+        frontDateLabel = if (type.isFront) archiveDateLabel(
+            state.frontDateLabel, state.frontDateSelectedMillis, state.frontDateLatestMillis,
+        ) else state.frontDateLabel,
         frontPreviousEnabled = state.frontDateSelectedMillis > state.frontDateEarliestMillis,
         frontNextEnabled = state.frontDateSelectedMillis < state.frontDateLatestMillis,
         loggedIn = state.loggedIn,
@@ -183,4 +185,16 @@ internal fun storiesScreenPresentation(
         },
         contentInsetStartPx = platform.contentInsetStartPx,
     )
+}
+
+private val ArchiveDays = listOf("Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed")
+private val ArchiveMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+/** The archive is keyed by a UTC day, independent of the device timezone. */
+internal fun archiveDateLabel(iso: String, date: Long, latest: Long): String {
+    if (iso.length != 10 || date < 0) return iso
+    val month = iso.substring(5, 7).toIntOrNull()?.let { ArchiveMonths.getOrNull(it - 1) } ?: return iso
+    val day = iso.substring(8).toIntOrNull() ?: return iso
+    val weekday = ArchiveDays[(date / 86_400_000L % 7L).toInt()]
+    return if (date == latest) "Yesterday · $day $month" else "$weekday, $day $month ${iso.take(4)}"
 }

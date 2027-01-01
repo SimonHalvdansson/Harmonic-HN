@@ -537,7 +537,9 @@ private fun MainHeader(
     FrontpageHeaderControls(
         settings = settings,
         title = if (cachedFallback) "Cached stories"
-            else controller.presentation.typeLabels.getOrNull(controller.presentation.selectedTypeIndex) ?: "Stories",
+            else controller.presentation.typeLabels.getOrNull(controller.presentation.selectedTypeIndex)?.let {
+                if (it == StoryType.FRONT.label) StoryType.FRONT.menuLabel else it
+            } ?: "Stories",
         typeLabels = controller.presentation.typeLabels,
         selectedTypeIndex = if (cachedFallback) -1 else controller.presentation.selectedTypeIndex,
         menus = menus,
