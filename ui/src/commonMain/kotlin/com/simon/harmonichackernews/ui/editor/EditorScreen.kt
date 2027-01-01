@@ -1,5 +1,11 @@
 package com.simon.harmonichackernews.ui.editor
 
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import org.jetbrains.compose.resources.DrawableResource
 import com.simon.harmonichackernews.ui.common.harmonicTextFieldColors
 import com.simon.harmonichackernews.ui.theme.cardBackground
@@ -20,7 +26,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -229,8 +234,11 @@ fun EditorScreen(
     ) {
         // Wide, short windows can keep all actions in one row and give the editor the height.
         val compactToolbar = maxWidth >= 600.dp && maxHeight < 360.dp
-        val topBarHeight = if (compactToolbar) 48.dp else if (type == EditorType.COMMENT_REPLY) 64.dp else 72.dp
         val density = LocalDensity.current
+        val minBar = if (compactToolbar) 48.dp else if (type == EditorType.COMMENT_REPLY) 64.dp else 72.dp
+        val topBarHeight = with(density) {
+            (if (type == EditorType.POST) 28.sp.toDp() else 28.sp.toDp() + 20.sp.toDp()) + 8.dp
+        }.coerceAtLeast(minBar)
         val preferredPreviewHeight = with(density) {
             (LocalWindowInfo.current.containerSize.height / 3f)
                 .toDp().coerceIn(112.dp, 180.dp)
@@ -319,7 +327,7 @@ fun EditorScreen(
             },
         )
         EditorDialog.Information -> EditorMessageActionDialog(
-            title = "Information",
+            title = if (isPost) "Posting tips" else "Formatting tips",
             message = informationMessage(isPost),
             negativeLabel = "Dismiss",
             addTitleBodySpacing = true,
@@ -370,7 +378,34 @@ private fun EditorMessageActionDialog(
         },
         text = {
             Text(
-                text = message,
+                text = buildAnnotatedString {
+                    if (!keepImeVisible) append(message)
+                    else {
+                        val label = SpanStyle(fontWeight = FontWeight.Bold)
+                        val literal = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp)
+                        fun label(t: String) = withStyle(label) { append(t) }
+                        if (title == "Posting tips") {
+                            label("Link or discussion")
+                            append("\nLeave the URL empty for a discussion. With a link, text is optional.\n\n")
+                        }
+                        label("Italics")
+                        append("\n")
+                        withStyle(literal) { append("*two words*") }
+                        append("  →  ")
+                        withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append("two words") }
+                        append("\nUse \\* or ** for a literal asterisk.\n\n")
+                        label("Paragraphs and code")
+                        append("\nSeparate paragraphs with a blank line. For code, start after a blank line and indent each line by two spaces.\n\n")
+                        withStyle(literal) { append("  x = 2\n  print(x)") }
+                        append("\n\n")
+                        label("Links")
+                        if (title == "Posting tips") append("\nIn the text of a post, links stay plain.")
+                        else {
+                            append("\nLinks work automatically. To mark an end point, use angle brackets.\n")
+                            withStyle(literal) { append("<https://example.org>") }
+                        }
+                    }
+                },
                 modifier = (if (addTitleBodySpacing && title != null) {
                     Modifier.padding(top = 16.dp)
                 } else {
@@ -406,9 +441,10 @@ private fun ComposeEditorTopBar(
     onOriginalComment: (() -> Unit)?,
     actions: @Composable () -> Unit,
 ) {
+    val concise = LocalDensity.current.fontScale >= 1.3f || onOriginalComment != null
     val title = when (type) {
-        EditorType.TOP_LEVEL_COMMENT -> "Top level comment"
-        EditorType.COMMENT_REPLY -> "Replying to $user"
+        EditorType.TOP_LEVEL_COMMENT -> if (concise) "Comment" else "New comment"
+        EditorType.COMMENT_REPLY -> if (concise) "@$user" else "Replying to $user"
         EditorType.POST -> "New post"
     }
     Row(
@@ -442,7 +478,7 @@ private fun ComposeEditorTopBar(
                 text = title,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontFamily = AppUiFontFamily,
-                fontSize = 22.sp,
+                fontSize = if (concise) 19.sp else 22.sp,
                 lineHeight = 28.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -462,7 +498,9 @@ private fun ComposeEditorTopBar(
             }
         }
         if (onOriginalComment != null) {
-            TextButton(onClick = onOriginalComment) { Text("Original comment") }
+            TextButton(onClick = onOriginalComment, modifier = Modifier.semantics { contentDescription = "Original comment" }) {
+                Text("Original")
+            }
         }
         actions()
     }
@@ -565,7 +603,12 @@ private fun PostFields(
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
-                            Spacer(Modifier.weight(1f))
+                            val hint = when {
+                                title.text.isBlank() && (url.text.isNotBlank() || text.text.isNotBlank()) -> "Add a title"
+                                url.text.isBlank() && text.text.isBlank() -> "Add a URL or write text"
+                                else -> ""
+                            }
+                            Text(hint, Modifier.weight(1f).padding(end = 8.dp))
                         }
                         Text("${title.text.length}/$titleMaxLength")
                     }
@@ -610,7 +653,7 @@ private fun PostFields(
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp)
                     .onFocusChanged { onFieldFocusChange(EditorDraftField.TEXT, it.isFocused) }
                     .testTag("compose_editor_text"),
-                label = { Text("Text") },
+                label = { Text(if (url.text.isNotBlank()) "Text (optional)" else "Text") },
                 textStyle = editorTextStyle,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
@@ -831,16 +874,13 @@ internal fun applyCodeBlockFormatting(state: TextFieldState) {
 
 private fun informationMessage(isPost: Boolean): String = buildString {
     if (isPost) {
-        append(
-            "Leave URL blank to submit a question for discussion. If there is no URL, " +
-                "text will appear at the top of the thread. If there is a URL, text is optional.\n\n",
-        )
+        append("Link or discussion\nLeave the URL empty for a discussion. Your text appears above the comments. With a link, text is optional.\n\n")
     }
-    append("Leave a blank line between paragraphs.\n\n")
-    append("Wrap text in asterisks for italics, like *this*. Type \\* or ** for a literal asterisk.\n\n")
-    append("For a code block, leave a blank line first, then indent each line with at least two spaces.\n\n")
-    append("URLs in comments become links automatically. If a link ends in the wrong place, ")
-    append("wrap the URL in <angle brackets>. URLs in submission text stay as plain text.")
+    append("Paragraphs\nLeave a blank line between them.\n\n")
+    append("Italics\nWrite *like this*. Use \\* or ** for a literal asterisk.\n\n")
+    append("Code blocks\nLeave a blank line, then indent every line by at least two spaces.\n\n")
+    if (isPost) append("Links\nURLs in the text of a post stay as plain text.")
+    else append("Links\nURLs become links automatically. Wrap a URL in <angle brackets> to mark where it ends.")
 }
 
 private val editorTextStyle: TextStyle
