@@ -13,6 +13,7 @@ import com.simon.harmonichackernews.ui.reader.ReaderModeResources
 import com.simon.harmonichackernews.ui.reader.ReaderPreviewDocument
 import com.simon.harmonichackernews.ui.theme.readerBackground
 import java.awt.Canvas
+import java.awt.Color
 
 @Composable
 internal fun DesktopReaderModePreview(reading: ReadingPreferences, visible: Boolean) {
@@ -51,9 +52,11 @@ internal fun DesktopReaderModePreview(reading: ReadingPreferences, visible: Bool
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(height)) {
             SwingPanel(
                 factory = { canvas },
-                update = { browser?.setBrowserVisible(visible) },
+                update = {
+                    it.background = Color(background, true)
+                    browser?.setBrowserVisible(visible)
+                },
                 modifier = if (visible) Modifier.fillMaxSize() else Modifier.size(0.dp),
-                background = colors.readerBackground,
             )
         }
     } else {
