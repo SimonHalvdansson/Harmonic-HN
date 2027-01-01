@@ -41,30 +41,21 @@ fun ReaderModeSettingsRoute(
                 onCheckedChange = { repository.setReadingBoolean(ReadingBooleanPreference.READER_MODE_ENABLED, it) },
             )
         }
-        item { preview(reading, !showFontPicker) }
         item {
             SettingsCategory("Reading") {
-                SwitchSettingRow(
-                    title = "Activate automatically",
-                    summary = "On page load, when available",
-                    icon = Res.drawable.ic_book_ribbon,
-                    checked = reading.readerModeDefault,
-                    enabled = controlsEnabled,
-                    onCheckedChange = { repository.setReadingBoolean(ReadingBooleanPreference.READER_MODE_DEFAULT, it) },
-                )
-                SettingsDivider()
                 SettingRow(title = "Font", summary = reading.readerModeFont.label,
                     icon = Res.drawable.ic_font_download, enabled = controlsEnabled, onClick = { showFontPicker = true })
                 SettingsDivider()
                 SliderSetting(
                     title = "Text size",
-                    valueLabel = "${reading.readerModeFontSize}px" +
-                        if (reading.readerModeFontSize == TextPreferences.DEFAULT_READER_MODE_FONT_SIZE) " (default)" else "",
+                    valueLabel = "${reading.readerModeFontSize} px",
                     value = reading.readerModeFontSize.toFloat(),
                     valueRange = TextPreferences.MIN_READER_MODE_FONT_SIZE.toFloat()..TextPreferences.MAX_READER_MODE_FONT_SIZE.toFloat(),
                     steps = TextPreferences.MAX_READER_MODE_FONT_SIZE - TextPreferences.MIN_READER_MODE_FONT_SIZE - 1,
                     enabled = controlsEnabled,
                     onValueChange = { repository.setReaderModeFontSize(it.toInt()) },
+                    onReset = { repository.setReaderModeFontSize(TextPreferences.DEFAULT_READER_MODE_FONT_SIZE) },
+                    resetEnabled = reading.readerModeFontSize != TextPreferences.DEFAULT_READER_MODE_FONT_SIZE,
                 )
                 SettingsDivider()
                 SegmentedSetting(
@@ -73,6 +64,19 @@ fun ReaderModeSettingsRoute(
                     selected = reading.readerModeLineHeight,
                     enabled = controlsEnabled,
                     onSelected = repository::setReaderModeLineHeight,
+                )
+            }
+        }
+        item { preview(reading, !showFontPicker) }
+        item {
+            SettingsCard {
+                SwitchSettingRow(
+                    title = "Activate automatically",
+                    summary = "On page load, when available",
+                    icon = Res.drawable.ic_book_ribbon,
+                    checked = reading.readerModeDefault,
+                    enabled = controlsEnabled,
+                    onCheckedChange = { repository.setReadingBoolean(ReadingBooleanPreference.READER_MODE_DEFAULT, it) },
                 )
             }
         }

@@ -113,20 +113,20 @@ fun FontSelectionDialog(
                         Spacer(Modifier.width(4.dp))
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy((-3).dp),
+                            verticalArrangement = Arrangement.spacedBy(if (readerMode) 0.dp else (-3).dp),
                         ) {
                             Text(
                                 text = label,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontFamily = fontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
+                                color = if (readerMode) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                fontFamily = if (readerMode) AppUiFontFamily else fontFamily,
+                                fontWeight = if (readerMode) FontWeight.Medium else FontWeight.Bold,
+                                fontSize = if (readerMode) 13.sp else 16.sp,
                             )
                             Text(
-                                text = "205 points · science.org · 8h",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = if (readerMode) "A page worth reading." else "205 points · science.org · 8h",
+                                color = if (readerMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontFamily = fontFamily,
-                                fontSize = FontMetrics.forFont(value.storedValue).storyMeta.sp,
+                                fontSize = if (readerMode) 17.sp else FontMetrics.forFont(value.storedValue).storyMeta.sp,
                             )
                         }
                     }
