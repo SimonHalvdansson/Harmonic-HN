@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.submissions
 
+import androidx.compose.ui.text.style.TextAlign
 import com.simon.harmonichackernews.ui.common.statusBarScrollToTop
 import com.simon.harmonichackernews.ui.common.rememberFeedPeekHeader
 import androidx.compose.material3.MaterialTheme
@@ -208,6 +209,7 @@ fun SubmissionsScreen(
                 canLoadMore = state.canLoadMore,
                 loadedSuccessfully = state.loadedSuccessfully,
                 loading = state.loading,
+                refreshing = state.refreshing && pullToRefreshEnabled,
                 loadingFailed = state.loadingFailed,
                 emptyText = state.emptyText,
                 displaySettings = displaySettings,
@@ -271,6 +273,7 @@ private fun BoxScope.SubmissionsList(
     loadedSuccessfully: Boolean,
     loading: Boolean,
     loadingFailed: Boolean,
+    refreshing: Boolean,
     emptyText: String,
     displaySettings: StoryDisplaySettings,
     contentVersion: Int,
@@ -325,7 +328,8 @@ private fun BoxScope.SubmissionsList(
         contentPadding = PaddingValues(bottom = navigationBottom),
     ) {
         item(key = "header", contentType = "header") {
-            Spacer(Modifier.height(with(density) { headerHeightPx.toDp() }))
+            // Keep the header as the first visible item until its measured height is available.
+            Spacer(Modifier.height(with(density) { headerHeightPx.coerceAtLeast(1).toDp() }))
         }
 
         if (loadedSuccessfully && !loading && !loadingFailed && submissions.isEmpty()) {
@@ -389,10 +393,17 @@ private fun BoxScope.SubmissionsList(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    val kind = when (selectedFilter) {
+                        SubmissionFilter.STORIES -> "stories"
+                        SubmissionFilter.COMMENTS -> "comments"
+                        SubmissionFilter.BOTH -> "submissions"
+                    }
                     Text(
-                        "Couldn't load submissions",
+                        if (submissions.isEmpty()) "Couldn’t load $kind" else "Couldn’t update $kind",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontFamily = AppUiFontFamily,
+                        textAlign = TextAlign.Center,
+                        fontWeight = FontWeight.Medium,
                     )
                     OutlinedButton(
                         onClick = { onIntent(SubmissionsIntent.Retry) },
@@ -406,13 +417,18 @@ private fun BoxScope.SubmissionsList(
 
         item(key = "load-more", contentType = "load-more") {
             AnimatedVisibility(
-                visible = canLoadMore && !loadingFailed,
+                visible = canLoadMore && !loadingFailed && !refreshing,
                 modifier = Modifier.animateItem(),
                 enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                 exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
             ) {
                 LoadMoreButton(
                     loading = loading,
+                    label = when (selectedFilter) {
+                        SubmissionFilter.STORIES -> "More stories"
+                        SubmissionFilter.COMMENTS -> "More comments"
+                        SubmissionFilter.BOTH -> "Load more"
+                    },
                     onClick = { onIntent(SubmissionsIntent.LoadMore) },
                     modifier = Modifier
                         .padding(horizontal = sideMargin),
@@ -657,6 +673,7 @@ private fun SubmissionFilterButton(
 @Composable
 private fun LoadMoreButton(
     loading: Boolean,
+    label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -678,7 +695,7 @@ private fun LoadMoreButton(
                     ) {
                         Icon(painterResource(Res.drawable.ic_add), contentDescription = null)
                         Text(
-                            text = "Load more",
+                            text = label,
                             modifier = Modifier.padding(start = 8.dp),
                             fontFamily = AppUiFontFamily,
                             fontWeight = FontWeight.Bold,
