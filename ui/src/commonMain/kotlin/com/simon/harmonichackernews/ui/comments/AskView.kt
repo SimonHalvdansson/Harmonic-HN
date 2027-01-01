@@ -112,6 +112,7 @@ internal fun AskSurface(
     val revealedTurns = remember(subject) { mutableSetOf<Int>() }
     val resetAlpha = remember(subject) { Animatable(1f) }
     val density = LocalDensity.current
+    var confirmClear by remember(subject) { mutableStateOf(false) }
     var resetting by remember(subject) { mutableStateOf(false) }
     var questionMorph by remember(subject) { mutableStateOf<AskQuestionMorph?>(null) }
     var followOutput by remember(subject) { mutableStateOf(true) }
@@ -162,6 +163,21 @@ internal fun AskSurface(
             }
         }
     }
+    if (confirmClear && state.contextLimitReached) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Reset this discussion?") },
+            text = { Text("This will clear the questions, answers and draft here. You can keep asking about the same source.") },
+            confirmButton = {
+                TextButton(onClick = { confirmClear = false; reset() }) {
+                    Text("Reset discussion", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+            },
+        )
+    }
     fun send() {
         if (draft.isBlank() || state.running || resetting || !canAskDiscussion) return
         discussion.ask(draft)
@@ -211,19 +227,37 @@ internal fun AskSurface(
                     )
                 },
                 composer = { modifier ->
-                    AskComposer(
-                        draft = draft,
-                        onDraftChanged = { draft = it },
-                        hasTurns = state.turns.isNotEmpty(),
-                        running = state.running,
-                        enabled = !resetting && canAskDiscussion,
-                        onSend = ::send,
-                        onStop = discussion::stop,
-                        surfaceColor = color,
-                        // Include the settling animation after cancellation, not just gesture progress.
-                        showCursor = controller.askOpen && controller.askBackProgress == 0f && fullyOpened,
-                        modifier = modifier,
-                    )
+                    Column(modifier.fillMaxWidth()) {
+                        if (state.omittedTurns > 0) {
+                            val dropped = state.omittedTurns
+                            val label = if (dropped == 1) "The first exchange is" else "The first $dropped exchanges are"
+                            Row(
+                                Modifier.padding(horizontal = 22.dp, vertical = 3.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
+                                    .padding(vertical = 9.dp, horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                val tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                Icon(painterResource(Res.drawable.ic_info), null, Modifier.size(18.dp), tint)
+                                Text("$label outside the AI’s context. Repeat any details you need.",
+                                    color = tint, fontSize = 13.sp, lineHeight = 18.sp)
+                            }
+                        }
+                        AskComposer(
+                            draft = draft,
+                            onDraftChanged = { draft = it },
+                            hasTurns = state.turns.isNotEmpty(),
+                            running = state.running,
+                            enabled = !resetting && canAskDiscussion,
+                            onSend = ::send,
+                            onStop = discussion::stop,
+                            surfaceColor = color,
+                            // Include the settling animation after cancellation, not just gesture progress.
+                            showCursor = controller.askOpen && controller.askBackProgress == 0f && fullyOpened,
+                            modifier = Modifier,
+                        )
+                    }
                 },
             ) { bottomSpacer ->
                 LazyColumn(
@@ -306,24 +340,21 @@ internal fun AskSurface(
                                 }
                             }
                             if (post != null) {
-                                val contextNotice = when {
-                                    state.articleIncluded == false && !post.articleText.isNullOrBlank() ->
-                                        "Answers use the AI summary; this model could not fit the article text."
-                                    post.articleText.isNullOrBlank() ->
-                                        "Answers use the AI summary; article text is unavailable."
-                                    state.articleShortened ->
-                                        "Answers use a shortened article and the AI summary."
-                                    else -> "Answers use the article text and AI summary."
+                                val notice = when {
+                                    post.articleText.isNullOrBlank() -> "Summary only · Article text unavailable"
+                                    state.articleIncluded == false -> "Summary only · Article too long for this model"
+                                    state.articleShortened -> "Article excerpt and summary"
+                                    else -> "Article and summary"
                                 }
-                                Text(contextNotice, modifier = Modifier.padding(top = 20.dp),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                    fontSize = 13.sp, lineHeight = 18.sp)
-                            }
-                            if (state.omittedTurns > 0) {
-                                Text("Earlier messages are no longer included in the AI’s context. Repeat any details it needs.",
-                                    modifier = Modifier.padding(top = 20.dp),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                    fontSize = 13.sp, lineHeight = 18.sp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp, start = 4.dp, end = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    Icon(painterResource(Res.drawable.ic_info), null, Modifier.size(17.dp), tint)
+                                    Text(notice, color = tint, fontSize = 13.sp, lineHeight = 18.sp)
+                                }
                             }
                             AnimatedVisibility(
                                 visible = state.turns.isEmpty() && canAskDiscussion,
@@ -365,9 +396,14 @@ internal fun AskSurface(
                                         Column(Modifier.animateContentSize(tween(300, easing = AskEasing)),
                                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             if (state.suggestedQuestions.isEmpty()) {
-                                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                                    horizontalArrangement = Arrangement.Center) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
                                                     HarmonicLoadingIndicator(modifier = Modifier.size(18.dp))
+                                                    Text("Finding more questions…", fontSize = 13.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 }
                                             } else {
                                                 state.suggestedQuestions.forEachIndexed { index, question ->
@@ -473,7 +509,7 @@ internal fun AskSurface(
                                                 keyboard?.hide()
                                                 dependencies.navigation.openSettings(SettingsSection.AiSummary.route)
                                             }
-                                            DiscussionErrorAction.Reset -> reset()
+                                            DiscussionErrorAction.Reset -> confirmClear = true
                                             DiscussionErrorAction.Retry -> discussion.retry()
                                         }
                                     },
@@ -481,17 +517,17 @@ internal fun AskSurface(
                             }
                             AnimatedVisibility(
                                 visible = state.turns.isNotEmpty() && !state.running &&
+                                    state.error == null &&
                                     questionMorph?.inFlight != true && remainingQuestions.isNotEmpty(),
                                 enter = fadeIn(tween(180)) + expandVertically(tween(240, easing = AskEasing)),
                                 exit = fadeOut(tween(120)) + shrinkVertically(tween(180)),
                             ) {
                                 val questionVisibility = this
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("More questions", Modifier.padding(top = 4.dp, bottom = 2.dp),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        style = MaterialTheme.typography.titleMedium)
+                                    // Retain the expanded list until its exit transition completes.
+                                    var expandedQuestions by remember { mutableStateOf(false) }
                                     val outgoing = questionMorph?.takeIf { state.running || it.inFlight }?.outgoingQuestions ?: remainingQuestions
-                                    outgoing.forEachIndexed { index, question ->
+                                    (if (expandedQuestions) outgoing else outgoing.take(1)).forEachIndexed { index, question ->
                                         key(question) {
                                             DiscussionQuestionButton(
                                                 question = question,
@@ -505,6 +541,32 @@ internal fun AskSurface(
                                                 morph = questionMorph?.takeIf { it.question == question },
                                                 backdrop = color,
                                                 onClick = { sendSuggestion(question) },
+                                            )
+                                        }
+                                    }
+                                    if (outgoing.size > 1) {
+                                        Row(
+                                            Modifier.fillMaxWidth()
+                                                .testTag("ask-more-questions")
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .clickable(
+                                                    enabled = !state.running && !resetting, role = Role.Button,
+                                                    onClickLabel = if (expandedQuestions) "Hide questions" else "Show questions",
+                                                ) { expandedQuestions = !expandedQuestions }
+                                                .semantics { stateDescription = if (expandedQuestions) "Expanded" else "Collapsed" }
+                                                .heightIn(min = 48.dp).padding(horizontal = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Text(
+                                                if (expandedQuestions) "Show fewer" else if (outgoing.size == 2) "1 more question" else "${outgoing.size - 1} more questions",
+                                                Modifier.weight(1f), color = MaterialTheme.colorScheme.primary,
+                                                style = MaterialTheme.typography.titleSmall,
+                                            )
+                                            Icon(
+                                                painterResource(Res.drawable.ic_keyboard_arrow_down), contentDescription = null,
+                                                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = if (expandedQuestions) 180f else 0f },
+                                                tint = MaterialTheme.colorScheme.primary,
                                             )
                                         }
                                     }

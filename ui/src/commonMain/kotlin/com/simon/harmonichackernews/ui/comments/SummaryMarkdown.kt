@@ -132,8 +132,12 @@ internal fun SummaryMarkdownText(
                     overflow == TextOverflow.Ellipsis) prepared + AnnotatedString("…") else prepared
                 Row(Modifier.fillMaxWidth().padding(start = with(density) { indent.toDp() })) {
                     if (row.marker.isNotEmpty()) {
-                        Text(
-                            text = row.marker,
+                        SummaryMarkdownRenderedText(
+                            rendered = AnnotatedString(
+                                if (streaming && rendered.text.isBlank()) "" else row.marker,
+                            ),
+                            animateStreamingText = animateStreamingText,
+                            animationContentKey = animationContentKey to index,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.width(with(density) { markerWidth.toDp() }),
@@ -171,6 +175,7 @@ private fun SummaryMarkdownRenderedText(
     lineHeight: TextUnit,
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
+    softWrap: Boolean = true,
     overflow: TextOverflow = TextOverflow.Clip,
     animateStreamingText: Boolean = false,
     animationContentKey: Any? = null,
@@ -226,6 +231,7 @@ private fun SummaryMarkdownRenderedText(
             onOverflowChanged?.invoke(it.hasVisualOverflow)
         },
         text = rendered,
+        softWrap = softWrap,
         modifier = modifier.then(fadeModifier),
         color = color,
         fontFamily = fontFamily,

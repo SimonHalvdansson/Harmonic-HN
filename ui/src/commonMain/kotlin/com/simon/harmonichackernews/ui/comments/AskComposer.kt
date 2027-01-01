@@ -70,11 +70,13 @@ internal fun AskComposer(
         else MaterialTheme.colorScheme.surfaceContainerHigh
     val accent = MaterialTheme.colorScheme.primary
     val actionBackground by animateColorAsState(
-        if (actionEnabled) accent else accent.copy(alpha = 0.25f),
+        if (running && enabled) MaterialTheme.colorScheme.errorContainer
+        else if (actionEnabled) accent else accent.copy(alpha = 0.25f),
         tween(140), label = "Chat action background",
     )
     val actionForeground by animateColorAsState(
-        if (actionEnabled) MaterialTheme.colorScheme.onPrimary
+        if (running && enabled) MaterialTheme.colorScheme.onErrorContainer
+        else if (actionEnabled) MaterialTheme.colorScheme.onPrimary
             else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         tween(140), label = "Chat action foreground",
     )
@@ -96,7 +98,7 @@ internal fun AskComposer(
             onValueChange = onDraftChanged,
             enabled = enabled,
             placeholder = {
-                Text(if (hasTurns) "Ask a follow-up…" else "Ask a question…",
+                Text(if (running) "Draft a follow-up…" else if (hasTurns) "Ask a follow-up…" else "Ask a question…",
                     modifier = Modifier.padding(start = 2.dp))
             },
             modifier = Modifier.weight(1f).onPreviewKeyEvent { event ->
