@@ -39,7 +39,7 @@ private suspend fun SpeechSynthesizer.findVoice(): VoiceCandidate? = withTimeout
     val voices = getSupportedVoices(locale).ifEmpty { getSupportedVoices(Locale.forLanguageTag(locale.language)) }
     var downloadable: VoiceCandidate? = null
     for (voice in voices) {
-        val status = checkStatus(voice)
+        val status = checkStatus(voice).status
         when (status) {
             FeatureStatus.AVAILABLE -> return@withTimeoutOrNull VoiceCandidate(voice, status)
             FeatureStatus.DOWNLOADING, FeatureStatus.DOWNLOADABLE ->
