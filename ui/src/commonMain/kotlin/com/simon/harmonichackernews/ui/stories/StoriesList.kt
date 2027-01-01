@@ -5,6 +5,7 @@
 
 package com.simon.harmonichackernews.ui.stories
 
+import androidx.compose.animation.Crossfade
 import com.simon.harmonichackernews.settings.UserAvatarOptions
 import androidx.compose.runtime.SideEffect
 import com.simon.harmonichackernews.data.ReadSource
@@ -85,7 +86,6 @@ import com.simon.harmonichackernews.categorization.ArticleCategoryPreferences
 import com.simon.harmonichackernews.categorization.ArticleCategoryRuntime
 import com.simon.harmonichackernews.categorization.ArticleCategoryRuntimeState
 import com.simon.harmonichackernews.categorization.ArticleCategorySettings
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.Modifier
@@ -401,15 +401,18 @@ internal fun StoriesList(
                                 Modifier.fillMaxWidth().padding(20.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (controller.presentation.loadMoreLoading) {
-                                    HarmonicLoadingIndicator(modifier = Modifier.size(40.dp))
-                                } else {
-                                    OutlinedButton(
-                                        onClick = controller.listener::onLoadMore,
-                                    ) {
-                                        Icon(painterResource(Res.drawable.ic_add), contentDescription = null)
-                                        Text("Load more", Modifier.padding(start = 8.dp))
+                                val busy = controller.presentation.loadMoreLoading
+                                OutlinedButton(
+                                    onClick = controller.listener::onLoadMore,
+                                    enabled = !busy,
+                                ) {
+                                    Crossfade(busy, animationSpec = tween(130), label = "Next page") { loading ->
+                                        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                                            if (loading) HarmonicLoadingIndicator(modifier = Modifier.size(19.dp))
+                                            else Icon(painterResource(Res.drawable.ic_add), contentDescription = null)
+                                        }
                                     }
+                                    Text("Load more", Modifier.padding(start = 8.dp))
                                 }
                             }
                         }

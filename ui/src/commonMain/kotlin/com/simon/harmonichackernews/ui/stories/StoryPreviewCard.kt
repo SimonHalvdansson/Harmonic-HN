@@ -1,5 +1,6 @@
 package com.simon.harmonichackernews.ui.stories
 
+import androidx.compose.animation.SizeTransform
 import com.simon.harmonichackernews.ui.theme.cardBackground
 import com.simon.harmonichackernews.resources.*
 import androidx.compose.animation.AnimatedContent
@@ -18,7 +19,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -280,11 +280,11 @@ fun StoryPreviewCard(
                     visible = displayedImageUrl != null || imagePending,
                     modifier = Modifier.clipToBounds(),
                     enter = expandVertically(
-                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                        animationSpec = tween(175, easing = FastOutSlowInEasing),
                         expandFrom = Alignment.Top,
                     ) + fadeIn(tween(160)),
                     exit = shrinkVertically(
-                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                        animationSpec = tween(175, easing = FastOutSlowInEasing),
                         shrinkTowards = Alignment.Top,
                     ) + fadeOut(tween(90)),
                     label = "story preview image area",
@@ -338,7 +338,8 @@ fun StoryPreviewCard(
                             AnimatedContent(
                                 targetState = title,
                                 transitionSpec = {
-                                    fadeIn(tween(220)).togetherWith(fadeOut(tween(150)))
+                                    (fadeIn(tween(123, 42)) togetherWith fadeOut(tween(65)))
+                                        .using(SizeTransform { _, _ -> tween(175, easing = FastOutSlowInEasing) })
                                 },
                                 label = "story preview title content",
                             ) { currentTitle ->
@@ -426,7 +427,8 @@ fun StoryPreviewCard(
                         AnimatedContent(
                             targetState = description,
                             transitionSpec = {
-                                fadeIn(tween(220)).togetherWith(fadeOut(tween(150)))
+                                (fadeIn(tween(123, 42)) togetherWith fadeOut(tween(65)))
+                                    .using(SizeTransform { _, _ -> tween(175, easing = FastOutSlowInEasing) })
                             },
                             label = "story preview description content",
                         ) { currentDescription ->

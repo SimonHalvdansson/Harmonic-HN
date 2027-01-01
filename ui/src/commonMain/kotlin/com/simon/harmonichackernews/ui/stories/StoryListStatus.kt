@@ -2,6 +2,9 @@
 
 package com.simon.harmonichackernews.ui.stories
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -81,52 +84,8 @@ fun StoryListStatus(
     searchFilterCount: Int = 0,
     clearSearchFilters: () -> Unit = {},
 ) {
-    var visibleHint by remember { mutableStateOf(state.emptySavedListHint) }
-    var visibleEmptySavedListText by remember { mutableStateOf(state.emptySavedListText) }
-    val failureVisible = showFailure && (state.loadingFailed || state.serverError)
-    var retainedFailureState by remember { mutableStateOf(state) }
-    LaunchedEffect(failureVisible, state) {
-        if (failureVisible) retainedFailureState = state
-    }
-    // Keep the heading and cached action in the outgoing layout until it has fully collapsed.
-    val failureState = if (failureVisible) state else retainedFailureState
-    LaunchedEffect(state.showEmptySavedList, state.emptySavedListText, state.emptySavedListHint) {
-        if (state.showEmptySavedList) visibleHint = state.emptySavedListHint
-        visibleEmptySavedListText = retainedEmptySavedListText(
-            current = visibleEmptySavedListText,
-            next = state.emptySavedListText,
-            visible = state.showEmptySavedList,
-        )
-    }
-    AnimatedVisibility(
-        visible = state.loading,
-        enter = fadeIn(tween(180)) + expandVertically(
-            animationSpec = tween(220),
-            expandFrom = Alignment.Top,
-            clip = false,
-        ),
-        exit = fadeOut(tween(140)) + shrinkVertically(
-            animationSpec = tween(180),
-            shrinkTowards = Alignment.Top,
-            clip = false,
-        ),
-    ) {
-        Box(Modifier.fillMaxWidth().padding(top = 20.dp), contentAlignment = Alignment.Center) {
-            loadingIndicator()
-        }
-    }
-    AnimatedVisibility(
-        failureVisible,
-        enter = if (centerFailure) fadeIn(tween(180)) else fadeIn(tween(180)) + expandVertically(
-            animationSpec = tween(220),
-            expandFrom = Alignment.Top,
-        ),
-        exit = if (centerFailure) fadeOut(tween(140)) else fadeOut(tween(140)) + shrinkVertically(
-            animationSpec = tween(220),
-            shrinkTowards = Alignment.Top,
-        ),
-        modifier = if (centerFailure) Modifier.fillMaxSize() else Modifier,
-    ) {
+    @Composable
+    fun failure(failureState: StoryListStatusState) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -195,8 +154,105 @@ fun StoryListStatus(
             }
         }
     }
+
+    var visibleHint by remember { mutableStateOf(state.emptySavedListHint) }
+    var visibleEmptySavedListText by remember { mutableStateOf(state.emptySavedListText) }
+    val failureVisible = showFailure && (state.loadingFailed || state.serverError)
+    var retainedFailureState by remember { mutableStateOf(state) }
+    LaunchedEffect(failureVisible, state) {
+        if (failureVisible) retainedFailureState = state
+    }
+    // Keep the heading and cached action in the outgoing layout until it has fully collapsed.
+    val failureState = if (failureVisible) state else retainedFailureState
+    LaunchedEffect(state.showEmptySavedList, state.emptySavedListText, state.emptySavedListHint) {
+        if (state.showEmptySavedList) visibleHint = state.emptySavedListHint
+        visibleEmptySavedListText = retainedEmptySavedListText(
+            current = visibleEmptySavedListText,
+            next = state.emptySavedListText,
+            visible = state.showEmptySavedList,
+        )
+    }
+    if (searchMode) {
+        // Retain the outgoing filter count and terminal message together.
+        AnimatedContent(
+            targetState = state to searchFilterCount,
+            contentKey = { (page, _) ->
+                when {
+                    page.loading -> 1
+                    page.loadingFailed || page.serverError -> 2
+                    page.showEmptySearch -> 3
+                    else -> 0
+                }
+            },
+            transitionSpec = {
+                (fadeIn(tween(130, 72)) togetherWith fadeOut(tween(90)))
+                    .using(SizeTransform { _, _ -> tween(210) })
+            },
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter,
+            label = "Search results status",
+        ) { (page, filters) ->
+            when {
+                page.loading -> {
+                    Box(Modifier.fillMaxWidth().padding(top = 20.dp), contentAlignment = Alignment.Center) {
+                        loadingIndicator()
+                    }
+                }
+                showFailure && (page.loadingFailed || page.serverError) -> {
+                    failure(page)
+                }
+                page.showEmptySearch -> {
+                    EmptyState(
+                        text = "No stories found",
+                        hint = if (filters > 0) "Try searching without the filters." else null,
+                        actionLabel = if (filters > 0) {
+                            if (filters == 1) "Clear filter" else "Clear $filters filters"
+                        } else null,
+                        onAction = clearSearchFilters,
+                        icon = Res.drawable.ic_search,
+                        color = normalColor,
+                        fontFamily = fontFamily,
+                        large = true,
+                    )
+                }
+                else -> Spacer(Modifier.fillMaxWidth())
+            }
+        }
+        return
+    }
     AnimatedVisibility(
-        !searchMode && state.showEmptySavedList,
+        visible = state.loading,
+        enter = fadeIn(tween(180)) + expandVertically(
+            animationSpec = tween(220),
+            expandFrom = Alignment.Top,
+            clip = false,
+        ),
+        exit = fadeOut(tween(140)) + shrinkVertically(
+            animationSpec = tween(180),
+            shrinkTowards = Alignment.Top,
+            clip = false,
+        ),
+    ) {
+        Box(Modifier.fillMaxWidth().padding(top = 20.dp), contentAlignment = Alignment.Center) {
+            loadingIndicator()
+        }
+    }
+    AnimatedVisibility(
+        failureVisible,
+        enter = if (centerFailure) fadeIn(tween(180)) else fadeIn(tween(180)) + expandVertically(
+            animationSpec = tween(220),
+            expandFrom = Alignment.Top,
+        ),
+        exit = if (centerFailure) fadeOut(tween(140)) else fadeOut(tween(140)) + shrinkVertically(
+            animationSpec = tween(220),
+            shrinkTowards = Alignment.Top,
+        ),
+        modifier = if (centerFailure) Modifier.fillMaxSize() else Modifier,
+    ) {
+        failure(failureState)
+    }
+    AnimatedVisibility(
+        state.showEmptySavedList,
         // Lazy rows keep drawing while animateItem runs its exit fade. Keep this header content at
         // zero height until that fade completes so the header background cannot cover the rows.
         enter = fadeIn(
@@ -216,32 +272,23 @@ fun StoryListStatus(
             shrinkTowards = Alignment.Top,
         ),
     ) {
-        EmptyState(
-            text = visibleEmptySavedListText,
-            hint = visibleHint,
-            icon = state.emptySavedListIcon,
-            color = normalColor,
-            fontFamily = fontFamily,
-            large = true,
-        )
-    }
-    AnimatedVisibility(
-        searchMode && state.showEmptySearch,
-        enter = fadeIn(tween(180)),
-        exit = fadeOut(tween(140)),
-    ) {
-        EmptyState(
-            text = "No stories found",
-            hint = if (searchFilterCount > 0) "Try searching without the filters." else null,
-            actionLabel = if (searchFilterCount > 0) {
-                if (searchFilterCount == 1) "Clear filter" else "Clear $searchFilterCount filters"
-            } else null,
-            onAction = clearSearchFilters,
-            icon = Res.drawable.ic_search,
-            color = normalColor,
-            fontFamily = fontFamily,
-            large = true,
-        )
+        AnimatedContent(
+            targetState = Triple(visibleEmptySavedListText, visibleHint, state.emptySavedListIcon),
+            transitionSpec = {
+                (fadeIn(tween(140, 80)) togetherWith fadeOut(tween(100)))
+                    .using(SizeTransform { _, _ -> tween(210) })
+            },
+            label = "Saved list explanation",
+        ) { (message, hint, symbol) ->
+            EmptyState(
+                text = message,
+                hint = hint,
+                icon = symbol,
+                color = normalColor,
+                fontFamily = fontFamily,
+                large = true,
+            )
+        }
     }
 }
 

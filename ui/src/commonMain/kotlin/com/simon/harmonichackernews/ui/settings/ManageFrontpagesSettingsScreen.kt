@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -289,7 +288,7 @@ fun ManageFrontpagesSettingsScreen(
                 AdaptiveFrontpageRow(
                     modifier = Modifier
                         .zIndex(if (lifted) 1f else 0f)
-                        .animateItem(placementSpec = if (lifted) null else spring(stiffness = 400f))
+                        .animateItem(fadeInSpec = tween(120, 65), fadeOutSpec = tween(70), placementSpec = if (lifted) null else tween(220))
                         .graphicsLayer { translationY = reorder.translationFor(type) }
                         .padding(horizontal = 16.dp, vertical = 2.dp)
                         .onGloballyPositioned { sourceBounds = it.boundsInWindow() }
@@ -411,7 +410,7 @@ fun ManageFrontpagesSettingsScreen(
                 item(key = "add-frontpages-heading", contentType = "heading") {
                     Text(
                         text = "Additional frontpages",
-                        modifier = Modifier.animateItem().padding(start = 24.dp, top = 20.dp, bottom = 8.dp)
+                        modifier = Modifier.animateItem(fadeInSpec = tween(110, 70), placementSpec = tween(190), fadeOutSpec = tween(70)).padding(start = 24.dp, top = 20.dp, bottom = 8.dp)
                             .semantics { heading() },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontFamily = AppUiFontFamily,
@@ -428,7 +427,7 @@ fun ManageFrontpagesSettingsScreen(
                     )
                     AdaptiveFrontpageRow(
                         optional = true,
-                        modifier = Modifier.animateItem()
+                        modifier = Modifier.animateItem(fadeInSpec = tween(120, 65), placementSpec = tween(200), fadeOutSpec = tween(70))
                             .padding(horizontal = 16.dp, vertical = 2.dp)
                             .onGloballyPositioned { sourceBounds = it.boundsInWindow() }
                             .drawWithContent {

@@ -172,11 +172,19 @@ fun StorySearchHeader(
                 correctedQuery?.let(onSearch)
             },
             placeholder = {
-                Text(when (state.source) {
-                    StorySearchSource.ALL -> "Search posts"
-                    StorySearchSource.BOOKMARKS -> "Search bookmarks"
-                    StorySearchSource.HISTORY -> "Search history"
-                })
+                AnimatedContent(
+                    targetState = state.source,
+                    transitionSpec = {
+                        (fadeIn(tween(110, 70)) togetherWith fadeOut(tween(80))).using(null)
+                    },
+                    label = "Search scope",
+                ) { source ->
+                    Text(when (source) {
+                        StorySearchSource.ALL -> "Search posts"
+                        StorySearchSource.BOOKMARKS -> "Search bookmarks"
+                        StorySearchSource.HISTORY -> "Search history"
+                    })
+                }
             },
             leadingIcon = {
                 IconButton(
@@ -323,15 +331,10 @@ private fun SearchOptionChip(
                     AnimatedContent(
                         targetState = label,
                         transitionSpec = {
-                            (fadeIn(tween(60, delayMillis = 140)) togetherWith fadeOut(tween(35)))
-                                .using(SizeTransform(clip = false) { initialSize, targetSize ->
-                                    // Let a long outgoing label disappear before the surface contracts;
-                                    // reveal the incoming label only once its complete width is ready.
-                                    if (targetSize.width < initialSize.width) {
-                                        tween(105, delayMillis = 35)
-                                    } else {
-                                        tween(140)
-                                    }
+                            (fadeIn(tween(95, delayMillis = 73)) togetherWith fadeOut(tween(75)))
+                                .using(SizeTransform(clip = true) { initialSize, targetSize ->
+                                    if (targetSize.width < initialSize.width) tween(110, delayMillis = 30)
+                                    else tween(120)
                                 })
                         },
                         contentAlignment = Alignment.CenterStart,

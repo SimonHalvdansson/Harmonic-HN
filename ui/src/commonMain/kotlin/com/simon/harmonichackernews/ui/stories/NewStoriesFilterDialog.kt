@@ -1,5 +1,13 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package com.simon.harmonichackernews.ui.stories
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.SliderState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +61,7 @@ internal fun NewStoriesFilterDialog(
 ) {
     var points by rememberSaveable(initial) { mutableIntStateOf(initial.minimumPoints) }
     var comments by rememberSaveable(initial) { mutableIntStateOf(initial.minimumComments) }
+    var resetting by remember { mutableStateOf(false) }
     SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { SettingsDialogTitle("Filter new stories") },
@@ -68,12 +77,12 @@ internal fun NewStoriesFilterDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     fontFamily = AppUiFontFamily,
                 )
-                ThresholdSlider("Minimum points", points, { points = it })
-                ThresholdSlider("Minimum comments", comments, { comments = it })
+                ThresholdSlider("Minimum points", points, resetting, { resetting = false; points = it })
+                ThresholdSlider("Minimum comments", comments, resetting, { resetting = false; comments = it })
             }
         },
         neutralButton = {
-            TextButton(onClick = { points = 0; comments = 0 }, enabled = points > 0 || comments > 0) {
+            TextButton(onClick = { resetting = true; points = 0; comments = 0 }, enabled = points > 0 || comments > 0) {
                 Text("Reset", fontFamily = AppUiFontFamily)
             }
         },
@@ -91,7 +100,7 @@ internal fun NewStoriesFilterDialog(
 }
 
 @Composable
-private fun ThresholdSlider(label: String, value: Int, onValueChange: (Int) -> Unit) {
+private fun ThresholdSlider(label: String, value: Int, resetting: Boolean, onValueChange: (Int) -> Unit) {
     val thresholds = NewStoriesFilter.thresholds
     val valueLabel = if (value == 0) "Any" else "$value+"
     Column {
@@ -102,7 +111,10 @@ private fun ThresholdSlider(label: String, value: Int, onValueChange: (Int) -> U
             )
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = if (value > 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                color = animateColorAsState(
+                    if (value > 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    tween(170), label = "Threshold",
+                ).value,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
                 Text(
@@ -116,39 +128,49 @@ private fun ThresholdSlider(label: String, value: Int, onValueChange: (Int) -> U
             val detailed = maxWidth >= 246.dp * LocalDensity.current.fontScale
             val inset = if (detailed) (maxWidth / 16 - 2.dp).coerceAtLeast(0.dp) else 0.dp
             Column {
-        Slider(
-            value = thresholds.indexOf(value).coerceAtLeast(0).toFloat(),
-            onValueChange = { onValueChange(thresholds[it.roundToInt()]) },
-            valueRange = 0f..thresholds.lastIndex.toFloat(),
-            steps = thresholds.size - 2,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                activeTrackColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                activeTickColor = MaterialTheme.colorScheme.surface,
-                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = inset).semantics {
-                contentDescription = label
-                stateDescription = if (value == 0) "Any" else "At least $value"
-            },
-        )
-        if (detailed) Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
-            thresholds.forEach { option ->
-                Text(
-                    text = if (option == 0) "Any" else option.toString(),
-                    modifier = Modifier.weight(1f),
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center,
-                    fontFamily = AppUiFontFamily,
-                    fontWeight = if (option == value) FontWeight.ExtraBold else FontWeight.Normal,
-                    color = if (option == value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                val index = thresholds.indexOf(value).coerceAtLeast(0).toFloat()
+                val position by animateFloatAsState(
+                    index,
+                    if (value == 0 && resetting) tween(205) else snap(),
+                    label = "Programmatic value",
                 )
-            }
-        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Any", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("${thresholds.last()}+", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+                val visibleState = remember(thresholds) {
+                    SliderState(index, thresholds.size - 2, 0f..thresholds.lastIndex.toFloat()).apply {
+                        shouldAutoSnap = false
+                    }
+                }
+                visibleState.value = if (value == 0 && resetting) position else index
+                Slider(
+                    state = visibleState,
+                    onValueChange = { onValueChange(thresholds[it.roundToInt()]) },
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        activeTrackColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        activeTickColor = MaterialTheme.colorScheme.surface,
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                        inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = inset).semantics {
+                        contentDescription = label
+                        stateDescription = if (value == 0) "Any" else "At least $value"
+                    },
+                )
+                if (detailed) Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
+                    thresholds.forEach { option ->
+                        Text(
+                            text = if (option == 0) "Any" else option.toString(),
+                            modifier = Modifier.weight(1f),
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center,
+                            fontFamily = AppUiFontFamily,
+                            fontWeight = if (option == value) FontWeight.ExtraBold else FontWeight.Normal,
+                            color = if (option == value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Any", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${thresholds.last()}+", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
