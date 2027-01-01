@@ -1,5 +1,10 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -247,13 +252,17 @@ internal fun SettingsSearchScreen(
                 placeholder = { Text(stringResource(Res.string.settings_search_title)) },
                 // Keep the field's layout, but draw one persistent icon above both text layers.
                 leadingIcon = { Spacer(Modifier.size(48.dp)) },
-                trailingIcon = if (state.searchQuery.isNotEmpty()) {
-                    {
+                trailingIcon = {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = state.searchQuery.isNotEmpty(),
+                        enter = fadeIn(tween(110)) + scaleIn(tween(150), initialScale = 0.76f),
+                        exit = fadeOut(tween(85)) + scaleOut(tween(105), targetScale = 0.86f),
+                    ) {
                         IconButton(onClick = { changeQuery(""); focusRequester.requestFocus() }) {
                             Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.settings_search_clear))
                         }
                     }
-                } else null,
+                },
                 modifier = Modifier.fillMaxWidth().height(SettingsSearchBarHeight)
                     .graphicsLayer { alpha = (motion.expansion() / 0.4f).coerceIn(0f, 1f) }
                     .focusRequester(focusRequester)
@@ -315,13 +324,17 @@ private data class SearchResultsContent(
     val fallbackQuery: String?,
 ) {
     // Keep one lazy list alive while filtering, so stable entry keys can animate placement.
-    val kind: Int get() = if (entries.isNotEmpty()) 0 else if (queryEmpty) 1 else 2
+    val kind: Int get() = when {
+        entries.isNotEmpty() -> if (queryEmpty) 3 else 0
+        queryEmpty -> 1
+        else -> 2
+    }
 }
 
 private fun LazyItemScope.searchResultMotion() = Modifier.animateItem(
-    fadeInSpec = tween(180),
-    placementSpec = tween(260, easing = FastOutSlowInEasing),
-    fadeOutSpec = tween(120),
+    fadeInSpec = tween(120),
+    placementSpec = null,
+    fadeOutSpec = null,
 )
 
 @Composable
@@ -391,22 +404,28 @@ internal fun SettingsSearchResults(
                     )
                     val fallbackQuery = content.fallbackQuery
                     if (!content.queryEmpty && onSuggestion != null) {
+                        val label = if (fallbackQuery != null) "Search for “$fallbackQuery”"
+                        else stringResource(Res.string.settings_search_clear)
                         OutlinedButton(
                             onClick = { onSuggestion(fallbackQuery.orEmpty()) },
                             modifier = Modifier.padding(top = 16.dp),
                         ) {
-                            Text(
-                                if (fallbackQuery != null) "Search for “$fallbackQuery”"
-                                else stringResource(Res.string.settings_search_clear),
-                                textAlign = TextAlign.Center,
-                            )
+                            AnimatedContent(
+                                targetState = label,
+                                transitionSpec = {
+                                    (fadeIn(tween(95, 70)) togetherWith fadeOut(tween(70)))
+                                        .using(SizeTransform { _, _ -> tween(165) })
+                                },
+                                contentAlignment = Alignment.Center,
+                                label = "Search recovery",
+                            ) { text -> Text(text, textAlign = TextAlign.Center) }
                         }
                     }
                 }
             }
         } else {
             LazyColumn(
-                Modifier.fillMaxSize(), state = listState,
+                Modifier.fillMaxSize(), state = if (content.queryEmpty) rememberLazyListState() else listState,
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 if (!content.queryEmpty) item(key = "search-result-count") {

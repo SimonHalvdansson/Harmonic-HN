@@ -1,5 +1,11 @@
 package com.simon.harmonichackernews.ui.common
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,8 +43,12 @@ internal fun DialogSearchField(state: TextFieldState,
         placeholder = { Text(placeholder, fontFamily = AppUiFontFamily) },
         textStyle = TextStyle(fontFamily = AppUiFontFamily, fontSize = 16.sp),
         leadingIcon = { Icon(painterResource(Res.drawable.ic_search), null) },
-        trailingIcon = if (state.text.isEmpty()) null else {
-            {
+        trailingIcon = {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = state.text.isNotEmpty(),
+                enter = fadeIn(tween(110)) + scaleIn(tween(150), initialScale = 0.76f),
+                exit = fadeOut(tween(85)) + scaleOut(tween(105), targetScale = 0.86f),
+            ) {
                 IconButton(
                     enabled = enabled,
                     onClick = {

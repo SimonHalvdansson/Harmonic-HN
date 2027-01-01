@@ -1,5 +1,10 @@
 package com.simon.harmonichackernews.ui.content
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -97,43 +102,52 @@ fun CommentFeedItem(
                 .padding(bottom = 4.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            if (rootStoryTitle.isNullOrBlank() && !canOpenStory) {
-                Text(
-                    text = "Comment",
-                    modifier = Modifier.weight(1f),
-                    color = colors.onSurfaceVariant,
-                    fontFamily = AppUiFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    style = legacyTextStyle,
-                )
-            } else if (rootStoryTitle.isNullOrBlank()) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            AnimatedContent(
+                targetState = rootStoryTitle,
+                modifier = Modifier.weight(1f),
+                transitionSpec = {
+                    (fadeIn(tween(140, 60)) togetherWith fadeOut(tween(75)))
+                        .using(SizeTransform { _, _ -> tween(200) })
+                }, label = "Parent story",
+            ) { heading ->
+                if (heading.isNullOrBlank() && !canOpenStory) {
                     Text(
-                        text = "On",
+                        text = "Comment",
+                        modifier = Modifier.fillMaxWidth(),
                         color = colors.onSurfaceVariant,
                         fontFamily = AppUiFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         style = legacyTextStyle,
                     )
-                    CommentStoryTitleShimmer(
-                        Modifier.padding(start = 6.dp).weight(1f).height(17.dp),
+                } else if (heading.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "On",
+                            color = colors.onSurfaceVariant,
+                            fontFamily = AppUiFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            style = legacyTextStyle,
+                        )
+                        CommentStoryTitleShimmer(
+                            Modifier.padding(start = 6.dp).weight(1f).height(17.dp),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "On \"$heading\"",
+                        modifier = Modifier.fillMaxWidth(),
+                        color = colors.onSurfaceVariant,
+                        fontFamily = AppUiFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        style = legacyTextStyle,
                     )
                 }
-            } else {
-                Text(
-                    text = "On \"$rootStoryTitle\"",
-                    modifier = Modifier.weight(1f),
-                    color = colors.onSurfaceVariant,
-                    fontFamily = AppUiFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    style = legacyTextStyle,
-                )
             }
             Box(
                 modifier = Modifier
