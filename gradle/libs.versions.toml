@@ -6,7 +6,7 @@ compose-multiplatform-material3 = "1.13.0-rc01"
 # 2.5.0-Beta1 breaks Native enum lowering and linking of core test declarations.
 kotlin = "2.4.21"
 ksp = "2.3.14"
-material3 = "1.6.0-alpha01"
+material3 = "1.6.0-alpha03"
 material3-adaptive = "1.4.0-alpha01"
 navigation3 = "1.2.0"
 navigationevent = "1.2.0"
