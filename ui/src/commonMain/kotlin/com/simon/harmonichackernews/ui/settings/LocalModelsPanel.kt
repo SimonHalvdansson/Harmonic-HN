@@ -1,7 +1,8 @@
 package com.simon.harmonichackernews.ui.settings
 
+import androidx.compose.animation.SizeTransform
+import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -258,9 +259,9 @@ fun LocalModelsPanel(
                 animationSpec = tween(durationMillis = 240),
                 label = "Downloadable models caret rotation",
             )
-            val active = if (!expanded) downloadableRows.filter {
+            val active = downloadableRows.filter {
                 it.presentation.action == LocalModelPresentationAction.CANCEL_DOWNLOAD
-            } else emptyList()
+            }
             val activity = when (active.size) {
                 0 -> null
                 1 -> active.single().let { row ->
@@ -276,51 +277,67 @@ fun LocalModelsPanel(
                 iconModifier = Modifier.graphicsLayer { rotationZ = caretRotation },
                 onClick = { expansionChoice = !expanded },
             )
-            if (activity != null) {
-                Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 12.dp)) {
-                    val value = active.singleOrNull()?.presentation?.progress
-                    if (value != null) {
-                        LinearProgressIndicator(progress = { value }, modifier = Modifier.fillMaxWidth())
-                    }
-                    Text(
-                        activity,
-                        modifier = Modifier.padding(top = 5.dp),
-                        fontFamily = AppUiFontFamily,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            // The transfer changes hands between its summary and its card on one clock.
+            var lastActivity by remember { mutableStateOf(activity) }
+            val fraction = active.singleOrNull()?.presentation?.progress
+            var lastFraction by remember { mutableStateOf(fraction) }
+            if (activity != null) SideEffect {
+                lastActivity = activity
+                lastFraction = fraction
             }
-            // This transition owns the height; an outer size animation trails it with an empty gap.
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically(tween(240), expandFrom = Alignment.Top) + fadeIn(tween(180)),
-                exit = shrinkVertically(tween(240), shrinkTowards = Alignment.Top) + fadeOut(tween(180)),
-            ) {
-                LocalModelGroup(
-                    label = null,
-                    bottomPadding = 12.dp,
-                ) {
-                    downloadableRows.forEach { row ->
-                        LocalModelCard(
-                            row = row,
-                            iconPainter = modelIconPainter(row.model),
-                            onModelSelected = onModelSelected,
-                            onAction = onAction,
+            AnimatedContent(
+                targetState = when {
+                    expanded -> ModelPanelPage.Models
+                    activity != null -> ModelPanelPage.Transfer
+                    else -> ModelPanelPage.Collapsed
+                },
+                transitionSpec = {
+                    (fadeIn(tween(135, 75)) togetherWith fadeOut(tween(85)))
+                        .using(SizeTransform { _, _ -> tween(225) })
+                },
+                contentAlignment = Alignment.TopStart,
+                label = "Transfer summary and model cards",
+            ) { page ->
+                if (page == ModelPanelPage.Transfer) {
+                    Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 12.dp)) {
+                        val value = if (activity != null) fraction else lastFraction
+                        if (value != null) {
+                            LinearProgressIndicator(progress = { value }, modifier = Modifier.fillMaxWidth())
+                        }
+                        Text(
+                            activity ?: lastActivity.orEmpty(),
+                            modifier = Modifier.padding(top = 5.dp),
+                            fontFamily = AppUiFontFamily,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Text(
-                        text = "Downloadable models run in separate runtimes and are not kept in " +
-                            "memory so must be loaded before each use.",
-                        modifier = Modifier.padding(top = 8.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontFamily = AppUiFontFamily,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                    )
-                    externalFileContent?.invoke()
-                }
+                } else if (page == ModelPanelPage.Models) {
+                    LocalModelGroup(
+                        label = null,
+                        bottomPadding = 12.dp,
+                    ) {
+                        downloadableRows.forEach { row ->
+                            LocalModelCard(
+                                row = row,
+                                iconPainter = modelIconPainter(row.model),
+                                onModelSelected = onModelSelected,
+                                onAction = onAction,
+                            )
+                        }
+                        Text(
+                            text = "Downloadable models run in separate runtimes and are not kept in " +
+                                "memory so must be loaded before each use.",
+                            modifier = Modifier.padding(top = 8.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontFamily = AppUiFontFamily,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                        )
+                        externalFileContent?.invoke()
+                    }
+                } else Spacer(Modifier.fillMaxWidth())
             }
         }
     }
@@ -550,8 +567,7 @@ private fun LocalModelCard(
 
     Column(
         modifier = cardModifier
-            .padding(start = 12.dp, top = 7.dp, end = 4.dp, bottom = 7.dp)
-            .animateContentSize(),
+            .padding(start = 12.dp, top = 7.dp, end = 4.dp, bottom = 7.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -632,7 +648,11 @@ private fun LocalModelCard(
                     }
                 }
             }
-            if (presentation.selected) {
+            AnimatedVisibility(
+                visible = presentation.selected,
+                enter = scaleIn(tween(180), initialScale = 0.6f) + fadeIn(tween(115)),
+                exit = scaleOut(tween(120), targetScale = 0.72f) + fadeOut(tween(95)),
+            ) {
                 Icon(
                     painterResource(Res.drawable.ic_check),
                     contentDescription = null,
@@ -640,33 +660,48 @@ private fun LocalModelCard(
                     modifier = Modifier.size(21.dp),
                 )
             }
-            if (resumeAction == null) {
-                LocalModelTrailingAction(row = row, onAction = { id, requested ->
-                    if (requested == LocalModelPresentationAction.DELETE_MODEL) {
-                        if (canDelete) confirming = true
-                    } else {
-                        onAction(id, requested)
+            AnimatedContent(
+                targetState = resumeAction,
+                transitionSpec = {
+                    (fadeIn(tween(125, 65)) togetherWith fadeOut(tween(85)))
+                        .using(SizeTransform { _, _ -> tween(170) })
+                },
+                contentAlignment = Alignment.CenterEnd,
+                label = "Resume and cancel download",
+            ) { caption ->
+                if (caption == null) {
+                    LocalModelTrailingAction(row = row, enabled = resumeAction == null, onAction = { id, requested ->
+                        if (requested == LocalModelPresentationAction.DELETE_MODEL) {
+                            if (canDelete) confirming = true
+                        } else {
+                            onAction(id, requested)
+                        }
+                    })
+                } else {
+                    TextButton(
+                        modifier = Modifier.semantics { contentDescription = "$caption ${row.model.displayName}" },
+                        enabled = resumeAction == caption,
+                        onClick = { onAction(row.model.id, LocalModelPresentationAction.DOWNLOAD_MODEL) },
+                    ) {
+                        Text(caption)
                     }
-                })
-            } else {
-                TextButton(
-                    modifier = Modifier.semantics { contentDescription = "$resumeAction ${row.model.displayName}" },
-                    onClick = { onAction(row.model.id, LocalModelPresentationAction.DOWNLOAD_MODEL) },
-                ) {
-                    Text(resumeAction)
                 }
             }
         }
 
-        if (confirming && canDelete) {
+        AnimatedVisibility(
+            visible = confirming && canDelete,
+            enter = expandVertically(tween(220), expandFrom = Alignment.Top) + fadeIn(tween(140, 50)),
+            exit = shrinkVertically(tween(170), shrinkTowards = Alignment.Top) + fadeOut(tween(105)),
+        ) {
             Column(Modifier.fillMaxWidth().padding(start = 14.dp, top = 6.dp, end = 6.dp)) {
                 Text(
                     "Delete ${row.model.displayName} (${formatDecimalBytes(row.model.sizeBytes)}) from this device?",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { confirming = false }) { Text("Keep") }
-                    TextButton(onClick = {
+                    TextButton(enabled = confirming && canDelete, onClick = { confirming = false }) { Text("Keep") }
+                    TextButton(enabled = confirming && canDelete, onClick = {
                         confirming = false
                         onAction(row.model.id, LocalModelPresentationAction.DELETE_MODEL)
                     }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
@@ -674,36 +709,46 @@ private fun LocalModelCard(
             }
         }
         val progress = presentation.progress
-        val animatedProgress by animateFloatAsState(
-            targetValue = progress ?: 0f,
-            animationSpec = tween(LocalModelProgressAnimationDurationMillis),
-            label = "local model download progress",
-        )
-        AnimatedVisibility(visible = progress != null || showIndeterminateProgress) {
-            if (progress != null) {
-                LinearProgressIndicator(
-                    progress = { animatedProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 42.dp, top = 5.dp, end = 6.dp),
-                )
-            } else {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 42.dp, top = 5.dp, end = 6.dp),
+        val transferVisible = progress != null || showIndeterminateProgress || status != null
+        var lastStatus by remember(row.model.id) { mutableStateOf(status) }
+        var lastProgress by remember(row.model.id) { mutableStateOf(progress) }
+        if (transferVisible) SideEffect {
+            lastStatus = status
+            lastProgress = progress
+        }
+        // Keep the outgoing values through the exit. A finished bar must never become a spinner.
+        AnimatedVisibility(
+            visible = transferVisible,
+            enter = expandVertically(tween(210), expandFrom = Alignment.Top) + fadeIn(tween(125, 35)),
+            exit = shrinkVertically(tween(175), shrinkTowards = Alignment.Top) + fadeOut(tween(110)),
+        ) {
+            Column {
+                val fraction = if (transferVisible) progress else lastProgress
+                if (fraction != null) {
+                    val animatedProgress by animateFloatAsState(
+                        targetValue = fraction,
+                        animationSpec = tween(LocalModelProgressAnimationDurationMillis),
+                        label = "local model download progress",
+                    )
+                    LinearProgressIndicator(
+                        progress = { animatedProgress },
+                        modifier = Modifier.fillMaxWidth().padding(start = 42.dp, top = 5.dp, end = 6.dp),
+                    )
+                } else if (showIndeterminateProgress) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().padding(start = 42.dp, top = 5.dp, end = 6.dp),
+                    )
+                }
+                val caption = if (transferVisible) status else lastStatus
+                if (caption != null) Text(
+                    text = caption,
+                    modifier = Modifier.padding(start = 42.dp, top = 2.dp, end = 6.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = AppUiFontFamily,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
                 )
             }
-        }
-        AnimatedVisibility(visible = status != null) {
-            Text(
-                text = status.orEmpty(),
-                modifier = Modifier.padding(start = 42.dp, top = 2.dp, end = 6.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontFamily = AppUiFontFamily,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-            )
         }
     }
 }
@@ -733,6 +778,7 @@ internal fun LocalModelTag(
 @Composable
 private fun LocalModelTrailingAction(
     row: LocalModelRowUiState,
+    enabled: Boolean,
     onAction: (String, LocalModelPresentationAction) -> Unit,
 ) {
     val action = row.presentation.action.takeIf { row.presentation.enabled }
@@ -759,6 +805,7 @@ private fun LocalModelTrailingAction(
                     LocalModelPresentationAction.DOWNLOAD_MODEL -> "Download ${row.model.displayName}"
                 }
                 IconButton(
+                    enabled = enabled && currentAction == action,
                     onClick = { onAction(row.model.id, currentAction) },
                     modifier = Modifier.size(40.dp),
                 ) {
@@ -786,3 +833,5 @@ private fun LocalModelRuntime.displayLabel(): String = when (this) {
 }
 
 private const val LocalModelProgressAnimationDurationMillis = 500
+
+private enum class ModelPanelPage { Collapsed, Transfer, Models }

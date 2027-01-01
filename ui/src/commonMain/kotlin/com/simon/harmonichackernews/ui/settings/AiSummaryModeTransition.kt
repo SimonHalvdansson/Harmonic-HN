@@ -83,8 +83,8 @@ internal fun AiSummaryModeTransition(
 
 private const val AiModeTransitionDurationMillis = 240
 private const val AiModeExitDurationMillis = 170
-private const val AiModeEnterFadeDurationMillis = 175
-private const val AiModeEnterFadeDelayMillis = 25
-private const val AiModeExitFadeDurationMillis = 125
-private const val AiModeEnterOffsetDivisor = 8
-private const val AiModeExitOffsetDivisor = 10
+private const val AiModeEnterFadeDurationMillis = 126
+private const val AiModeEnterFadeDelayMillis = 96
+private const val AiModeExitFadeDurationMillis = 80
+private const val AiModeEnterOffsetDivisor = 18
+private const val AiModeExitOffsetDivisor = 24
