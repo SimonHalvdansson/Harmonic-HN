@@ -6,6 +6,7 @@ package com.simon.harmonichackernews.ui.stories
 
 
 
+import com.simon.harmonichackernews.settings.UserAvatarOptions
 import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.ui.common.usesGlass
 import com.simon.harmonichackernews.ui.common.floatingButtonContentColor
@@ -98,6 +99,7 @@ fun StoriesScreen(
     categorySettings: com.simon.harmonichackernews.categorization.ArticleCategorySettings? = null,
     categoryRuntimeService: com.simon.harmonichackernews.categorization.ArticleCategoryRuntime? = null,
     userTags: com.simon.harmonichackernews.settings.UserTagsRepository? = null,
+    savedCommentAvatar: UserAvatarOptions? = null,
 ) {
     val settings = controller.displaySettings ?: return
     val localHazeState = rememberHazeState()
@@ -235,6 +237,7 @@ fun StoriesScreen(
                     categorySettings = categorySettings,
                     categoryRuntimeService = categoryRuntimeService,
                     userTags = userTags,
+                    savedCommentAvatar = savedCommentAvatar,
                     controller = controller,
                     settings = settings,
                     stories = controller.mainStories,
@@ -259,7 +262,8 @@ fun StoriesScreen(
             StoriesList(
                 categorySettings = categorySettings,
                 categoryRuntimeService = categoryRuntimeService,
-                    userTags = userTags,
+                userTags = userTags,
+                savedCommentAvatar = savedCommentAvatar,
                 controller = controller,
                 settings = settings,
                 stories = controller.searchStories,

@@ -19,6 +19,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.TextStyle
@@ -26,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simon.harmonichackernews.settings.UserAvatarOptions
 import com.simon.harmonichackernews.ui.theme.cardBackground
 import com.simon.harmonichackernews.ui.theme.pageBackground
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
@@ -47,9 +50,12 @@ fun CommentFeedItem(
     onOpenLink: (String) -> Unit,
     onStoryClick: () -> Unit,
     onRepliesClick: () -> Unit,
+    author: String? = null,
+    avatar: UserAvatarOptions? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val fullByline = LocalDensity.current.fontScale >= 1.65f
     // Relative times normally have no descenders; years and "just now" do.
     // Center the visible Product Sans glyphs, with a font-scaled optical correction.
     val timeOpticalOffset = with(LocalDensity.current) {
@@ -91,7 +97,17 @@ fun CommentFeedItem(
                 .padding(bottom = 4.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            if (rootStoryTitle.isNullOrBlank()) {
+            if (rootStoryTitle.isNullOrBlank() && !canOpenStory) {
+                Text(
+                    text = "Comment",
+                    modifier = Modifier.weight(1f),
+                    color = colors.onSurfaceVariant,
+                    fontFamily = AppUiFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    style = legacyTextStyle,
+                )
+            } else if (rootStoryTitle.isNullOrBlank()) {
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
@@ -153,23 +169,47 @@ fun CommentFeedItem(
             onOpenLink = onOpenLink,
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-        ) {
-            CommentFeedActionButton(
-                label = "Story",
-                icon = Res.drawable.ic_newspaper,
-                onClick = onStoryClick,
-                enabled = canOpenStory,
-            )
-            CommentFeedActionButton(
-                label = "Replies",
-                icon = Res.drawable.ic_reply,
-                onClick = onRepliesClick,
-            )
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val tight = maxWidth < 100.dp + 108.dp * scale
+            val stacked = maxWidth < 132.dp + 200.dp * scale
+            val withAuthor = !author.isNullOrBlank()
+            @Composable fun AuthorName(modifier: Modifier) {
+                if (author.isNullOrBlank()) return
+                Row(
+                    modifier = modifier.clearAndSetSemantics { contentDescription = "Comment by $author" },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (avatar != null && !fullByline) {
+                        UserAvatar(author, Modifier.padding(end = 5.dp).size(19.dp), avatar)
+                    }
+                    Text(
+                        author, maxLines = if (stacked) 2 else 1, overflow = TextOverflow.Ellipsis,
+                        fontFamily = AppUiFontFamily, fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp, color = colors.onSurfaceVariant, style = legacyTextStyle,
+                    )
+                }
+            }
+            Column {
+                if (withAuthor && stacked) AuthorName(Modifier.padding(vertical = 5.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (withAuthor && !stacked) AuthorName(Modifier.weight(1f))
+                    if (canOpenStory) {
+                        CommentFeedActionButton(
+                            label = "Story", icon = Res.drawable.ic_newspaper, compact = tight,
+                            onClick = onStoryClick,
+                        )
+                    }
+                    CommentFeedActionButton(
+                        label = "Replies", icon = Res.drawable.ic_reply, compact = tight,
+                        onClick = onRepliesClick,
+                    )
+                }
+            }
         }
     }
 }
@@ -236,24 +276,24 @@ private fun CommentFeedBody(
 private fun CommentFeedActionButton(
     label: String,
     icon: DrawableResource,
+    compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
 ) {
     TextButton(
         onClick = onClick,
-        modifier = modifier.height(42.dp),
-        enabled = enabled,
+        modifier = modifier.heightIn(min = 42.dp),
+        contentPadding = if (compact) PaddingValues(horizontal = 8.dp, vertical = 8.dp) else ButtonDefaults.TextButtonContentPadding,
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
     ) {
-        Icon(
+        if (!compact) Icon(
             painter = painterResource(icon),
             contentDescription = null,
             modifier = Modifier.size(20.dp),
         )
         Text(
             text = label,
-            modifier = Modifier.padding(start = 8.dp),
+            modifier = Modifier.padding(start = if (compact) 0.dp else 8.dp),
             fontFamily = AppUiFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
