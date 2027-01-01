@@ -332,7 +332,11 @@ fun CommentsSettingsScreen(
             row(key = HideCommentsSettingsRoute) {
                 SettingRow(
                     title = "Hide comments",
-                    summary = "Flagged, dead and delayed comments",
+                    summary = buildList {
+                        if (state.hideFlaggedComments) add("[flagged]")
+                        if (state.hideDeadComments) add("[dead]")
+                        if (state.hideDelayedComments) add("[delayed]")
+                    }.joinToString(", ").ifEmpty { "No placeholders hidden" },
                     icon = Res.drawable.ic_visibility_off,
                     onClick = { onDialogRequested(CommentsSettingsDialog.HiddenComments) },
                 )

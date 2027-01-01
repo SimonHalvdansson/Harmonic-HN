@@ -321,7 +321,7 @@ private fun UserLoadedContent(
                     fontSize = 20.sp,
                 )
                 Text(
-                    "Their stories and comments will be hidden. You can unblock them from this profile or Settings â†’ Filters and tags.",
+                    "Harmonic will hide their stories and comments. You can unblock them here or in Settings → Filters and tags.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontFamily = AppUiFontFamily,
                     fontSize = 14.sp,

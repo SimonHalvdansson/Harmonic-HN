@@ -86,7 +86,7 @@ fun BlockedUsersDialog(
             CompleteSettingsDialogDismissal(childOpening)
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Case sensitive",
+                    "Names are case-sensitive. Separate multiple names with commas.",
                     fontFamily = AppUiFontFamily, fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -106,7 +106,7 @@ fun BlockedUsersDialog(
                         keyboardActions = KeyboardActions(onDone = { add() }),
                     )
                     SettingsDialogTextButton(onClick = ::add, enabled = additions.isNotEmpty() && !inputLocked) {
-                        Text("Block")
+                        Text(if (additions.size > 1) "Block ${additions.size}" else "Block")
                     }
                 }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 296.dp).testTag("blocked-users-list")) {
