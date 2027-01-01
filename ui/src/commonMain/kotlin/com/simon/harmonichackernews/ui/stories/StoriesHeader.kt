@@ -873,7 +873,7 @@ private fun StoriesMoreMenu(
         }
         MoreItem(if (controller.presentation.loggedIn) "Log out" else "Log in", StoriesMenuAction.ACCOUNT, controller, dismiss)
         AnimatedMenuItem(visible = controller.presentation.canCache) {
-            MoreItem("Cache stories", StoriesMenuAction.CACHE, controller, dismiss)
+            MoreItem("Download stories", StoriesMenuAction.CACHE, controller, dismiss)
         }
         AnimatedMenuItem(visible = controller.presentation.canClearHistory) {
             MoreItem("Clear history", StoriesMenuAction.CLEAR_HISTORY, controller, dismiss)

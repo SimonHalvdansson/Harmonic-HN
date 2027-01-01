@@ -1,13 +1,15 @@
 package com.simon.harmonichackernews.ui.stories
 
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
@@ -20,11 +22,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.resources.*
 import com.simon.harmonichackernews.ui.settings.SettingsAlertDialog
 import com.simon.harmonichackernews.ui.settings.SettingsDialogTextButton
@@ -85,13 +92,60 @@ fun CacheStoriesDialog(
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     fontFamily = AppUiFontFamily,
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(
+                        horizontal = HarmonicDimens.compose_settings_dialog_content_padding,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.cache_stories_count_label),
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontFamily = AppUiFontFamily,
+                    )
+                    if (choices.size > 1) {
+                        IconButton(enabled = choice > 0, onClick = { choice-- }) {
+                            Icon(painterResource(Res.drawable.ic_remove), "Fewer stories", Modifier.size(20.dp))
+                        }
+                    }
+                    Text(
+                        text = storyCount.toString(),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 22.sp, fontFamily = AppUiFontFamily, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.widthIn(min = 44.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                    if (choices.size > 1) {
+                        IconButton(enabled = choice < choices.lastIndex, onClick = { choice++ }) {
+                            Icon(painterResource(Res.drawable.ic_add), "More stories", Modifier.size(20.dp))
+                        }
+                    }
+                }
+                if (choices.size > 1) Slider(
+                    value = choice.toFloat(),
+                    onValueChange = { choice = it.roundToInt() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = HarmonicDimens.compose_settings_dialog_content_padding,
+                            top = 0.dp,
+                            end = HarmonicDimens.compose_settings_dialog_content_padding,
+                        )
+                        .semantics { contentDescription = sliderDescription; stateDescription = storyCount.toString() },
+                    valueRange = 0f..choices.lastIndex.toFloat(),
+                    steps = choices.size - 2,
+                )
                 if (integratedWebView) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                downloadWebViewContents = !downloadWebViewContents
-                            }
+                            .toggleable(
+                                value = downloadWebViewContents,
+                                role = Role.Checkbox,
+                                onValueChange = { downloadWebViewContents = it },
+                            )
                             .padding(
                                 start = HarmonicDimens.compose_settings_dialog_content_padding,
                                 top = 12.dp,
@@ -113,48 +167,6 @@ fun CacheStoriesDialog(
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = HarmonicDimens.compose_settings_dialog_content_padding,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.cache_stories_count_label),
-                        modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                        fontFamily = AppUiFontFamily,
-                    )
-                    Spacer(
-                        Modifier.width(
-                            HarmonicDimens.cache_stories_value_start_spacing,
-                        ),
-                    )
-                    Text(
-                        text = storyCount.toString(),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                        fontFamily = AppUiFontFamily,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                if (choices.size > 1) Slider(
-                    value = choice.toFloat(),
-                    onValueChange = { choice = it.roundToInt() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = HarmonicDimens.compose_settings_dialog_content_padding,
-                            top = HarmonicDimens.cache_stories_slider_top_padding,
-                            end = HarmonicDimens.compose_settings_dialog_content_padding,
-                        )
-                        .semantics { contentDescription = sliderDescription },
-                    valueRange = 0f..choices.lastIndex.toFloat(),
-                    steps = choices.size - 2,
-                )
             }
         },
         dismissButton = {
@@ -176,7 +188,7 @@ fun CacheStoriesDialog(
                 },
             ) {
                 Text(
-                    text = stringResource(Res.string.cache_stories_action),
+                    text = stringResource(Res.string.cache_stories_action, storyCount),
                     fontFamily = AppUiFontFamily,
                 )
             }
