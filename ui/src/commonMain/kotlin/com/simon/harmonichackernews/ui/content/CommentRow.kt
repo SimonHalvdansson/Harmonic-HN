@@ -609,7 +609,28 @@ fun CommentRow(
                 fontFamily = typography.family,
                 animateChanges = style.animateChanges,
             )
-            translationNotice?.let { TranslationNotice(it, onRetryTranslation) }
+            if (translationEnabled || translationNotice != null) {
+                // Keep the outgoing label, but retire its callback as soon as a retry begins.
+                var lastNotice by remember(comment.id) { mutableStateOf<Pair<String, Boolean>?>(null) }
+                if (translationNotice != null) SideEffect {
+                    lastNotice = translationNotice to (onRetryTranslation != null)
+                }
+                AnimatedVisibility(
+                    visible = translationNotice != null,
+                    enter = expandVertically(tween(190), expandFrom = Alignment.Top) +
+                        fadeIn(tween(105, delayMillis = 45)),
+                    exit = shrinkVertically(tween(160), shrinkTowards = Alignment.Top) +
+                        fadeOut(tween(85)),
+                ) {
+                    val message = translationNotice ?: lastNotice?.first.orEmpty()
+                    val retryable = if (translationNotice != null) onRetryTranslation != null else lastNotice?.second == true
+                    TranslationNotice(
+                        message = message,
+                        retry = onRetryTranslation.takeIf { translationNotice != null },
+                        retryable = retryable,
+                    )
+                }
+            }
             val retainBody by remember(bodyFraction) {
                 derivedStateOf { bodyFraction != null && bodyFraction() > 0f }
             }

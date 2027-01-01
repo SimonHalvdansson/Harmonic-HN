@@ -198,9 +198,9 @@ internal fun translationRetry(key: TranslationKey?, translations: CommentTransla
 }
 
 @Composable
-internal fun TranslationNotice(message: String, retry: (() -> Unit)?) {
+internal fun TranslationNotice(message: String, retry: (() -> Unit)?, retryable: Boolean = retry != null) {
     val style = MaterialTheme.typography.labelMedium
-    if (retry == null) {
+    if (!retryable) {
         Text(message, style = style)
         return
     }
@@ -210,7 +210,7 @@ internal fun TranslationNotice(message: String, retry: (() -> Unit)?) {
             .clip(RoundedCornerShape(12.dp))
             .background(colors.secondaryContainer)
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClickLabel = "Retry translation", onClick = retry)
+            .clickable(enabled = retry != null, role = Role.Button, onClickLabel = "Retry translation") { retry?.invoke() }
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -291,7 +291,15 @@ internal fun TranslationContent(
             layout((child.width - inset).coerceAtLeast(0), child.height) { child.place(-inset, 0) }
         },
         transitionSpec = {
-            (fadeIn(tween(200)) togetherWith fadeOut(tween(160))).using(SizeTransform(clip = false))
+            if (initialState.waiting) {
+                (fadeIn(tween(130, 65)) togetherWith fadeOut(tween(75)))
+                    .using(SizeTransform(clip = false) { _, _ -> tween(190) })
+            } else if (targetState.waiting) {
+                (fadeIn(tween(200)) togetherWith fadeOut(tween(160))).using(SizeTransform(clip = false))
+            } else {
+                (fadeIn(tween(125, 63)) togetherWith fadeOut(tween(85)))
+                    .using(SizeTransform(clip = false) { _, _ -> tween(190) })
+            }
         },
         label = "Comment translation",
     ) { body ->

@@ -167,13 +167,21 @@ internal fun CommentResultsLayout(
                         commentContent(comment)
                     }
                 }
-                if (footer != null) item(content = footer)
+                if (footer != null) {
+                    if (!steadyHeight) item(content = footer)
+                    else item(key = "no-matches") {
+                        Box(Modifier.animateItem(
+                                fadeInSpec = tween(135, delayMillis = 98),
+                                placementSpec = null, fadeOutSpec = tween(75),
+                        )) { footer() }
+                    }
+                }
             }
         }
     }
 }
 
-private const val SearchResultFadeOutDurationMillis = 110
-private const val SearchResultFadeInDurationMillis = 180
-private const val SearchResultPlacementDelayMillis = 70
-private const val SearchResultPlacementDurationMillis = 230
+private const val SearchResultFadeOutDurationMillis = 78
+private const val SearchResultFadeInDurationMillis = 125
+private const val SearchResultPlacementDelayMillis = 38
+private const val SearchResultPlacementDurationMillis = 170

@@ -3,6 +3,8 @@
 package com.simon.harmonichackernews.ui.comments
 
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.SideEffect
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import com.simon.harmonichackernews.resources.*
@@ -74,8 +76,8 @@ fun OpFilterBanner(controller: CommentsScreenController) {
     val active = controller.opThreadFilterEnabled || controller.userThreadFilterEnabled
     CapturedAnimatedVisibility(
         visible = active,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
+        enter = fadeIn(tween(130, 55)) + expandVertically(tween(220), expandFrom = Alignment.Top),
+        exit = fadeOut(tween(85)) + shrinkVertically(tween(175), shrinkTowards = Alignment.Top),
     ) {
         val showingUserFilter = controller.userThreadFilterEnabled
         Row(
@@ -87,17 +89,22 @@ fun OpFilterBanner(controller: CommentsScreenController) {
                 .padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                if (showingUserFilter) "Threads with you" else {
-                    controller.story.by?.takeIf(String::isNotBlank)?.let { "Threads with $it" }
-                        ?: "Threads with the author"
-                },
+            val owner = if (showingUserFilter) "Threads with you" else {
+                controller.story.by?.takeIf(String::isNotBlank)?.let { "Threads with $it" }
+                    ?: "Threads with the author"
+            }
+            AnimatedContent(
+                targetState = owner,
                 modifier = Modifier.weight(1f),
-                color = contentColor,
-                fontFamily = AppUiFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-            )
+                contentAlignment = Alignment.CenterStart,
+                transitionSpec = {
+                    (fadeIn(tween(115, 65)) togetherWith fadeOut(tween(80)))
+                        .using(SizeTransform { _, _ -> tween(180) })
+                },
+                label = "Filtered author",
+            ) { label ->
+                Text(label, color = contentColor, fontFamily = AppUiFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
             TextButton(
                 onClick = {
                     controller.listener.onMoreAction(
@@ -168,10 +175,12 @@ fun CommentsHeaderStatus(controller: CommentsScreenController, lastRefreshedText
             // child as well made AnimatedContent chase a changing height and clip the spinner.
             // The loading layer owns its exit alpha so its translated pixels are not
             // clipped by an outer fading layer as the header expands underneath it.
-            val exit = if (initialState == HeaderStatusState.Loading) ExitTransition.None else fadeOut(tween(90))
-            (fadeIn(tween(180, delayMillis = 80)) togetherWith exit).using(
+            val brief = initialState == HeaderStatusState.Refresh || targetState == HeaderStatusState.Refresh ||
+                initialState == HeaderStatusState.Empty || targetState == HeaderStatusState.Empty
+            val exit = if (initialState == HeaderStatusState.Loading) ExitTransition.None else fadeOut(tween(if (brief) 75 else 90))
+            (fadeIn(tween(if (brief) 130 else 180, delayMillis = if (brief) 48 else 80)) togetherWith exit).using(
                 SizeTransform(clip = false) { _, _ ->
-                    tween(260, easing = FastOutSlowInEasing)
+                    tween(if (brief) 190 else 260, easing = FastOutSlowInEasing)
                 },
             )
         },
@@ -179,7 +188,7 @@ fun CommentsHeaderStatus(controller: CommentsScreenController, lastRefreshedText
     ) { state ->
         when (state) {
             HeaderStatusState.LoadingBranches -> Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -293,9 +302,15 @@ fun CommentsHeaderStatus(controller: CommentsScreenController, lastRefreshedText
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (lastRefreshedText != null) {
+                androidx.compose.animation.AnimatedVisibility(
+                    lastRefreshedText != null,
+                    enter = expandVertically(tween(185), expandFrom = Alignment.Top) + fadeIn(tween(110, 65)),
+                    exit = shrinkVertically(tween(160), shrinkTowards = Alignment.Top) + fadeOut(tween(75)),
+                ) {
+                    var shown by remember { mutableStateOf(lastRefreshedText.orEmpty()) }
+                    if (lastRefreshedText != null) androidx.compose.runtime.SideEffect { shown = lastRefreshedText }
                     Text(
-                        text = lastRefreshedText,
+                        text = lastRefreshedText ?: shown,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 4.dp),

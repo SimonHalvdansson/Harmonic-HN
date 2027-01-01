@@ -146,6 +146,7 @@ internal fun CommentMeta(
                     .clip(metaShape)
                     .background(metaBackground)
                     .border(1.dp, colors.outlineVariant.copy(alpha = metaBorderAlpha), metaShape)
+                    .then(if (animateChanges) Modifier.animateContentSize(tween(180)) else Modifier)
                     .padding(horizontal = metaHorizontalPadding, vertical = metaVerticalPadding),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
@@ -174,15 +175,23 @@ internal fun CommentMeta(
                     }
                 }
                 Text(age, modifier = Modifier.padding(start = 4.dp), color = metaColor, fontFamily = fontFamily, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!userTag.isNullOrBlank()) {
-                    Text(
-                        " • $userTag",
-                        color = userTagColor(tagColor),
-                        fontFamily = fontFamily,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                    )
+                AnimatedContent(
+                    targetState = userTag,
+                    transitionSpec = {
+                        (fadeIn(if (animateChanges) tween(110, 70) else snap()) togetherWith
+                            fadeOut(if (animateChanges) tween(80) else snap())).using(null)
+                    }, label = "User tag",
+                ) { value ->
+                    if (!value.isNullOrBlank()) {
+                        Text(
+                            " • $value",
+                            color = userTagColor(tagColor),
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                        )
+                    }
                 }
             }
             if (hiddenPreview != null) {
