@@ -99,6 +99,7 @@ sealed interface StoriesIntent {
     data object ClearSearch : StoriesIntent
     data class Search(val query: String) : StoriesIntent
     data class SelectSearchOption(val kind: StorySearchOption, val index: Int) : StoriesIntent
+    data class ApplySearchFilters(val date: Int, val points: Int, val comments: Int) : StoriesIntent
     data class Refresh(val showMainLoadingIndicator: Boolean = false) : StoriesIntent
     data object ShowCached : StoriesIntent
     data object LoadMore : StoriesIntent
@@ -281,6 +282,7 @@ class StoriesFeatureStore internal constructor(
             is StoriesIntent.Search -> runtime.submitSearch(intent.query)
             is StoriesIntent.SelectSearchOption ->
                 runtime.selectSearchOption(intent.kind, intent.index)
+            is StoriesIntent.ApplySearchFilters -> runtime.applySearchFilters(intent.date, intent.points, intent.comments)
             is StoriesIntent.Refresh -> {
                 runtime.refresh(
                     showSwipeRefreshIndicator = true,

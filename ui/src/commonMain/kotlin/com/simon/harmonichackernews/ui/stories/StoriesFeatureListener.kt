@@ -34,6 +34,8 @@ class StoriesFeatureListener(
 
     override fun onSearch(query: String) = store.accept(StoriesIntent.Search(query))
     override fun onClearSearch() = store.accept(StoriesIntent.ClearSearch)
+    override fun onApplySearchFilters(date: Int, points: Int, comments: Int) =
+        store.accept(StoriesIntent.ApplySearchFilters(date, points, comments))
     override fun onSearchOption(kind: StorySearchOption, index: Int) =
         store.accept(StoriesIntent.SelectSearchOption(kind, index))
     override fun onRefresh(showMainLoadingIndicator: Boolean) = store.accept(

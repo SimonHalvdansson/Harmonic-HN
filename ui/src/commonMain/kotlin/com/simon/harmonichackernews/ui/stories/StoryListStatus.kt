@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import com.simon.harmonichackernews.ui.common.Button
 import com.simon.harmonichackernews.ui.common.HarmonicLoadingIndicator
 import androidx.compose.material3.ButtonDefaults
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.resources.Res
@@ -59,6 +61,7 @@ data class StoryListStatusState(
     val emptySavedListText: String,
     val emptySavedListIcon: DrawableResource,
     val showEmptySearch: Boolean,
+    val emptySavedListHint: String? = null,
 )
 
 @Composable
@@ -75,7 +78,10 @@ fun StoryListStatus(
     showFailure: Boolean = true,
     onRetry: () -> Unit,
     onShowCached: () -> Unit,
+    searchFilterCount: Int = 0,
+    clearSearchFilters: () -> Unit = {},
 ) {
+    var visibleHint by remember { mutableStateOf(state.emptySavedListHint) }
     var visibleEmptySavedListText by remember { mutableStateOf(state.emptySavedListText) }
     val failureVisible = showFailure && (state.loadingFailed || state.serverError)
     var retainedFailureState by remember { mutableStateOf(state) }
@@ -84,7 +90,8 @@ fun StoryListStatus(
     }
     // Keep the heading and cached action in the outgoing layout until it has fully collapsed.
     val failureState = if (failureVisible) state else retainedFailureState
-    LaunchedEffect(state.showEmptySavedList, state.emptySavedListText) {
+    LaunchedEffect(state.showEmptySavedList, state.emptySavedListText, state.emptySavedListHint) {
+        if (state.showEmptySavedList) visibleHint = state.emptySavedListHint
         visibleEmptySavedListText = retainedEmptySavedListText(
             current = visibleEmptySavedListText,
             next = state.emptySavedListText,
@@ -211,6 +218,7 @@ fun StoryListStatus(
     ) {
         EmptyState(
             text = visibleEmptySavedListText,
+            hint = visibleHint,
             icon = state.emptySavedListIcon,
             color = normalColor,
             fontFamily = fontFamily,
@@ -224,6 +232,11 @@ fun StoryListStatus(
     ) {
         EmptyState(
             text = "No stories found",
+            hint = if (searchFilterCount > 0) "Try searching without the filters." else null,
+            actionLabel = if (searchFilterCount > 0) {
+                if (searchFilterCount == 1) "Clear filter" else "Clear $searchFilterCount filters"
+            } else null,
+            onAction = clearSearchFilters,
             icon = Res.drawable.ic_search,
             color = normalColor,
             fontFamily = fontFamily,
@@ -239,12 +252,15 @@ internal fun retainedEmptySavedListText(
 ): String = if (visible) next else current
 
 @Composable
-private fun EmptyState(
+internal fun EmptyState(
     text: String,
     icon: DrawableResource,
     color: Color,
     fontFamily: FontFamily,
     large: Boolean,
+    hint: String? = null,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -252,7 +268,10 @@ private fun EmptyState(
             .padding(top = if (large) 56.dp else 32.dp, bottom = if (large) 36.dp else 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(painterResource(icon), null, Modifier.size(48.dp), tint = color)
+        Icon(
+            painterResource(icon), null, Modifier.size(44.dp),
+            tint = if (hint == null) color else MaterialTheme.colorScheme.primary,
+        )
         Text(
             text = text,
             color = color,
@@ -261,5 +280,19 @@ private fun EmptyState(
             fontWeight = if (large) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.padding(top = if (large) 4.dp else 8.dp),
         )
+        if (hint != null) {
+            Text(
+                text = hint, textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontFamily = fontFamily,
+                fontSize = 15.sp, lineHeight = 21.sp,
+                modifier = Modifier.widthIn(max = 380.dp).padding(horizontal = 30.dp, vertical = 10.dp),
+            )
+        }
+        if (actionLabel != null) {
+            Button(onClick = onAction, modifier = Modifier.padding(top = 4.dp)) {
+                Text(actionLabel, fontFamily = fontFamily, fontWeight = FontWeight.Medium)
+            }
+        }
     }
 }

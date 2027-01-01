@@ -3,6 +3,7 @@
 package com.simon.harmonichackernews.ui.stories
 
 import com.simon.harmonichackernews.settings.GlassSurface
+import com.simon.harmonichackernews.ui.common.harmonicFilterButtonColors
 import com.simon.harmonichackernews.ui.common.usesGlass
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -14,9 +15,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -24,13 +29,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import com.simon.harmonichackernews.StorySearchSource
+import com.simon.harmonichackernews.ui.common.HarmonicFilterButton
 import com.simon.harmonichackernews.ui.common.HazeGlassAppearance
 import com.simon.harmonichackernews.ui.common.currentSharedHazeState
 import com.simon.harmonichackernews.ui.common.sharedHazeBackground
 import com.simon.harmonichackernews.ui.content.HarmonicDropdownMenu
+import com.simon.harmonichackernews.ui.content.HarmonicMenuText
 import com.simon.harmonichackernews.ui.content.HarmonicSelectableMenuItem
+import com.simon.harmonichackernews.ui.settings.SettingsAlertDialog
+import com.simon.harmonichackernews.ui.settings.SettingsDialogTextButton
+import com.simon.harmonichackernews.ui.settings.SettingsDialogTitle
+import com.simon.harmonichackernews.ui.theme.AppUiFontFamily
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -46,8 +60,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,10 +73,14 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,8 +88,9 @@ import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_arrow_back
 import com.simon.harmonichackernews.resources.ic_check
 import com.simon.harmonichackernews.resources.ic_close
+import com.simon.harmonichackernews.resources.ic_filter_list
+import com.simon.harmonichackernews.resources.ic_keyboard_arrow_down
 import com.simon.harmonichackernews.presentation.StorySearchOption
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 
 data class StorySearchPresentationState(
@@ -101,19 +122,26 @@ fun StorySearchHeader(
     onClose: () -> Unit,
     consumeFocusRequest: () -> Boolean,
     onOptionSelected: (kind: StorySearchOption, index: Int) -> Unit,
+    onApplyFilters: (Int, Int, Int) -> Unit = { _, _, _ -> },
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val chipListState = rememberLazyListState()
-    var previousSource by remember { mutableStateOf(state.source) }
-    LaunchedEffect(state.source) {
-        if (previousSource != state.source) {
-            previousSource = state.source
-            // Let the chip finish resizing before revealing its full trailing edge.
-            delay(180)
-            chipListState.animateScrollToItem(4)
-        }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val date = state.dateLabels.indexOf(state.dateLabel).coerceAtLeast(0)
+    val points = state.pointsLabels.indexOf(state.pointsLabel).coerceAtLeast(0)
+    val comments = state.commentsLabels.indexOf(state.commentsLabel).coerceAtLeast(0)
+    val filterCount = listOf(date, points, comments).count { it > 0 }
+    if (editing) {
+        StorySearchFilters(
+            state, date, points, comments,
+            onDismiss = { editing = false },
+            onApply = { dateIndex, pointsIndex, commentsIndex ->
+                editing = false
+                onApplyFilters(dateIndex, pointsIndex, commentsIndex)
+            },
+        )
     }
     val submission = remember(state.active) { SearchQuerySubmission(state.draft) }
     SideEffect { submission.synchronizeDraft(state.draft) }
@@ -209,15 +237,23 @@ fun StorySearchHeader(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             contentPadding = PaddingValues(start = sideStart + 4.dp, end = sideEnd),
         ) {
-            item { SearchOptionChip(state.sortLabel, state.sortLabels, iconColor, menuColor, menuTextColor, fontFamily) { onOptionSelected(StorySearchOption.SORT, it) } }
-            item { SearchOptionChip(state.dateLabel, state.dateLabels, iconColor, menuColor, menuTextColor, fontFamily) { onOptionSelected(StorySearchOption.DATE, it) } }
-            item { SearchOptionChip(state.pointsLabel, state.pointsLabels, iconColor, menuColor, menuTextColor, fontFamily) { onOptionSelected(StorySearchOption.POINTS, it) } }
-            item { SearchOptionChip(state.commentsLabel, state.commentsLabels, iconColor, menuColor, menuTextColor, fontFamily) { onOptionSelected(StorySearchOption.COMMENTS, it) } }
+            item {
+                val labels = StorySearchSource.entries.map { if (it == StorySearchSource.ALL) "All posts" else it.label }
+                SearchOptionChip(
+                    labels[state.source.ordinal], labels, iconColor, menuColor, menuTextColor, fontFamily, arrow = true,
+                ) { onOptionSelected(StorySearchOption.SOURCE, it) }
+            }
             item {
                 SearchOptionChip(
-                    state.source.label, StorySearchSource.entries.map { it.label },
-                    iconColor, menuColor, menuTextColor, fontFamily,
-                ) { onOptionSelected(StorySearchOption.SOURCE, it) }
+                    state.sortLabel, state.sortLabels, iconColor, menuColor, menuTextColor, fontFamily, arrow = true,
+                ) { onOptionSelected(StorySearchOption.SORT, it) }
+            }
+            item {
+                SearchOptionChip(
+                    if (filterCount > 0) "Filters · $filterCount" else "Filters",
+                    listOf("Filters"), iconColor, menuColor, menuTextColor, fontFamily,
+                    onEditFilters = { editing = true },
+                ) { }
             }
         }
     }
@@ -231,6 +267,8 @@ private fun SearchOptionChip(
     menuColor: Color,
     menuTextColor: Color,
     fontFamily: FontFamily,
+    arrow: Boolean = false,
+    onEditFilters: (() -> Unit)? = null,
     onSelected: (Int) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -256,8 +294,10 @@ private fun SearchOptionChip(
             FilterChip(
                 selected = selected,
                 onClick = {
-                    checkedLabelAtOpen = label
-                    expanded = true
+                    if (onEditFilters != null) onEditFilters() else {
+                        checkedLabelAtOpen = label
+                        expanded = true
+                    }
                 },
                 shape = shape,
                 modifier = Modifier
@@ -300,10 +340,16 @@ private fun SearchOptionChip(
                         Text(visibleLabel, maxLines = 1, softWrap = false)
                     }
                 },
+                leadingIcon = if (onEditFilters != null) {
+                    { Icon(painterResource(Res.drawable.ic_filter_list), null, Modifier.size(17.dp)) }
+                } else null,
+                trailingIcon = if (arrow) {
+                    { Icon(painterResource(Res.drawable.ic_keyboard_arrow_down), null, Modifier.size(16.dp)) }
+                } else null,
                 border = border,
             )
         }
-        HarmonicDropdownMenu(
+        if (onEditFilters == null) HarmonicDropdownMenu(
             expanded = expanded,
             onDismiss = { expanded = false },
             modifier = Modifier.width(196.dp),
@@ -339,4 +385,88 @@ private fun Modifier.graphiteGlass(shape: RoundedCornerShape, dark: Boolean, act
     val tint = Color(0xFF8793A1).copy(alpha = if (active) tintAlpha * 0.55f else tintAlpha)
     val edge = if (dark) Color(0xFFC7CFD7).copy(alpha = 0.42f) else Color(0xFF485360).copy(alpha = 0.43f)
     return background(tint).border(1.dp, edge, shape)
+}
+
+@Composable
+private fun StorySearchFilters(
+    state: StorySearchPresentationState,
+    date: Int, points: Int, comments: Int,
+    onDismiss: () -> Unit,
+    onApply: (Int, Int, Int) -> Unit,
+) {
+    var dateIndex by rememberSaveable { mutableIntStateOf(date) }
+    var pointsIndex by rememberSaveable { mutableIntStateOf(points) }
+    var commentsIndex by rememberSaveable { mutableIntStateOf(comments) }
+    SettingsAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { SettingsDialogTitle("Search filters") },
+        scrollableContent = true,
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                val periods = state.dateLabels.map { label ->
+                    if (label == "All time") "Any" else label.removePrefix("Past ").replaceFirstChar { it.uppercase() }
+                }
+                SearchFilterGroup("Time range", periods, dateIndex) { dateIndex = it }
+                SearchFilterGroup("Minimum points", state.pointsLabels.map { it.substringBefore(" ") }, pointsIndex) { pointsIndex = it }
+                SearchFilterGroup("Minimum comments", state.commentsLabels.map { it.substringBefore(" ") }, commentsIndex) { commentsIndex = it }
+            }
+        },
+        neutralButton = {
+            SettingsDialogTextButton(
+                enabled = dateIndex > 0 || pointsIndex > 0 || commentsIndex > 0,
+                onClick = {
+                    dateIndex = 0
+                    pointsIndex = 0
+                    commentsIndex = 0
+                },
+            ) { Text("Reset") }
+        },
+        dismissButton = { SettingsDialogTextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { SettingsDialogTextButton(onClick = { onApply(dateIndex, pointsIndex, commentsIndex) }) { Text("Apply") } },
+    )
+}
+
+@Composable
+private fun SearchFilterGroup(title: String, labels: List<String>, selected: Int, onChange: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        HarmonicMenuText(title, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup()) {
+            val density = LocalDensity.current
+            val measurer = rememberTextMeasurer()
+            val minimums = labels.map { label ->
+                val width = measurer.measure(
+                    label, TextStyle(fontFamily = AppUiFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                    maxLines = 1,
+                ).size.width
+                with(density) { (width.toDp() + 19.dp).coerceAtLeast(48.dp) }
+            }
+            val remaining = maxWidth - 2.dp * (labels.size - 1) - minimums.fold(0.dp) { sum, item -> sum + item }
+            if (remaining >= 0.dp) {
+                val fitEqual = minimums.maxOrNull()!! * labels.size <= maxWidth - 2.dp * (labels.size - 1)
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    labels.forEachIndexed { index, label ->
+                        HarmonicFilterButton(
+                            label = label, selected = index == selected, position = index,
+                            lastPosition = labels.lastIndex, colors = harmonicFilterButtonColors(),
+                            onClick = { onChange(index) },
+                            modifier = Modifier.weight(
+                                if (fitEqual) 1f else (minimums[index] + remaining / labels.size).value,
+                            ),
+                            animateSelection = true,
+                        )
+                    }
+                }
+            } else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                labels.forEachIndexed { index, label ->
+                    FilterChip(
+                        selected = index == selected, onClick = { onChange(index) },
+                        label = { Text(label) },
+                    )
+                }
+            }
+        }
+    }
 }

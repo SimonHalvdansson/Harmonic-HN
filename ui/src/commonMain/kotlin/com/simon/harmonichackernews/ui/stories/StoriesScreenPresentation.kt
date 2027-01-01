@@ -48,6 +48,7 @@ data class StoriesScreenPresentation(
     val showCachedAction: Boolean = false,
     val showEmptySavedList: Boolean = false,
     val emptySavedListText: String = "No saved stories",
+    val emptySavedListHint: String? = null,
     val emptySavedListIcon: DrawableResource = Res.drawable.ic_bookmark,
     val showEmptySearch: Boolean = false,
     val showEmptyFeed: Boolean = false,
@@ -151,6 +152,12 @@ internal fun storiesScreenPresentation(
             state.savedSourceHasItems,
         ),
         emptySavedListIcon = emptyIcon,
+        emptySavedListHint = when {
+            state.savedSourceHasItems -> null
+            savedKind == SavedListKind.BOOKMARKS -> "Touch and hold a story, then tap the bookmark icon to save it here."
+            savedKind == SavedListKind.HISTORY -> "Stories you open will appear here."
+            else -> null
+        },
         showEmptySearch = shell.showEmptySearch,
         showEmptyFeed = shell.showEmptyFeed,
         isDownloads = type == com.simon.harmonichackernews.StoryType.DOWNLOADS,

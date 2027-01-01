@@ -714,6 +714,7 @@ class StoriesScreenController private constructor(
         fun onSearch(query: String)
         fun onClearSearch() = Unit
         fun onSearchOption(kind: StorySearchOption, index: Int)
+        fun onApplySearchFilters(date: Int, points: Int, comments: Int) = Unit
         fun onRefresh(showMainLoadingIndicator: Boolean = false)
         fun onShowCached()
         fun onLoadMore()

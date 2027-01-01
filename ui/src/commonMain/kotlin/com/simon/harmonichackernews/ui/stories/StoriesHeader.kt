@@ -4,6 +4,8 @@
 
 package com.simon.harmonichackernews.ui.stories
 
+import com.simon.harmonichackernews.presentation.StorySearchOption
+import com.simon.harmonichackernews.resources.ic_file_download
 import com.simon.harmonichackernews.ui.content.AnimatedMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.animateColorAsState
@@ -833,6 +835,7 @@ private fun SearchHeader(
         onClose = controller.listener::onCloseSearch,
         consumeFocusRequest = controller.listener::consumeSearchFocusRequest,
         onOptionSelected = controller.listener::onSearchOption,
+        onApplyFilters = controller.listener::onApplySearchFilters,
     )
 }
 
@@ -959,19 +962,26 @@ internal fun HeaderStatus(
     if (!centerFailure && !searchMode && controller.presentation.showEmptyFeed) {
         val filtered = controller.canFilterNewStories && controller.newStoriesFilter.active
         val downloads = controller.presentation.isDownloads
-        Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 24.dp)) {
+        if (downloads) {
+            EmptyState(
+                text = "No downloads",
+                hint = "In a feed, open the menu and tap Download stories. Recent discussions also appear here for seven days.",
+                icon = Res.drawable.ic_file_download,
+                color = colors.onSurface,
+                fontFamily = AppUiFontFamily,
+                large = true,
+            )
+        } else Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 24.dp)) {
             Text(
                 when {
-                    downloads -> "No downloaded stories to show"
                     filtered -> "No stories match these filters"
                     else -> "No stories to show"
                 },
                 color = colors.onSurface, fontFamily = AppUiFontFamily,
             )
-            if (downloads || filtered) {
+            if (filtered) {
                 Text(
-                    if (downloads) "Use Cache stories on a feed. Downloaded and recently cached discussions appear here for seven days."
-                    else "Try lower minimums or clear the filters.",
+                    "Try lower minimums or clear the filters.",
                     color = colors.onSurfaceVariant, fontFamily = AppUiFontFamily,
                 )
             }
@@ -991,6 +1001,7 @@ internal fun HeaderStatus(
             showCachedAction = controller.presentation.showCachedAction,
             showEmptySavedList = !centerFailure && controller.presentation.showEmptySavedList,
             emptySavedListText = controller.presentation.emptySavedListText,
+            emptySavedListHint = controller.presentation.emptySavedListHint,
             emptySavedListIcon = controller.presentation.emptySavedListIcon,
             showEmptySearch = !centerFailure && controller.presentation.showEmptySearch,
         ),
@@ -1003,6 +1014,12 @@ internal fun HeaderStatus(
         showFailure = showFailure,
         onRetry = controller::refresh,
         onShowCached = controller.listener::onShowCached,
+        searchFilterCount = if (!searchMode) 0 else with(controller.presentation) {
+            (if (searchDateLabel != searchDateLabels.firstOrNull()) 1 else 0) +
+                (if (searchPointsLabel != searchPointsLabels.firstOrNull()) 1 else 0) +
+                (if (searchCommentsLabel != searchCommentsLabels.firstOrNull()) 1 else 0)
+        },
+        clearSearchFilters = { controller.listener.onSearchOption(StorySearchOption.CLEAR_FILTERS, 0) },
     )
 }
 
