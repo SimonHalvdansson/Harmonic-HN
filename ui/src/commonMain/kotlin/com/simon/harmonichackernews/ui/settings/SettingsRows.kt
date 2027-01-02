@@ -112,6 +112,7 @@ fun SettingsMainToggle(
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     summary: String? = null,
+    switchSpacing: Dp = 0.dp,
 ) {
     val backgroundColor by animateColorAsState(
         targetValue = MaterialTheme.colorScheme.primaryContainer.copy(
@@ -147,6 +148,7 @@ fun SettingsMainToggle(
                 onValueChange = onCheckedChange,
             )
             .padding(start = 24.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(switchSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

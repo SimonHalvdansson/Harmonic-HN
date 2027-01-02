@@ -65,6 +65,8 @@ data class StoryPreferences(
     val spacing: Int = RowSpacingPreferences.DEFAULT,
     val showDividers: Boolean = false,
     val hideDeadPosts: Boolean = false,
+    /** Null on hosts where the individual display preferences alone control automatic loading. */
+    val automaticStoryPreviews: Boolean? = null,
 ) {
     val markScrolledPostsRead get() = readBehavior.scrolling != ScrollPastAction.DoNothing
     val cardStyle: Boolean

@@ -45,7 +45,7 @@ class WelcomePreviewColorTest {
                             initialPreset = WelcomePreset.Expressive,
                             storyPreferences = settings.story,
                             commentPreferences = settings.comments,
-                            onApplyPreset = {},
+                            onApplyPreset = { _, _ -> },
                             filterButtonColors = harmonicFilterButtonColors(),
                             contentWindowInsets = WindowInsets(0),
                             launcherIcon = {},

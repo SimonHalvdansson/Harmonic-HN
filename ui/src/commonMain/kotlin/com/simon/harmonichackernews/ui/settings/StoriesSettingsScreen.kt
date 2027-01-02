@@ -27,6 +27,11 @@ import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.ui.content.StoryRow
 import com.simon.harmonichackernews.ui.content.StoryRowModel
 
+internal const val AutomaticStoryPreviewsTitle = "Load images automatically"
+
+internal fun automaticStoryPreviewsSummary(provider: String) =
+    "$provider gets the site name for each thumbnail. Sites can see your IP address when preview images load, even if you never open a story."
+
 data class StoriesSettingsUiState(
     val previewModel: StoryRowModel,
     val previewImageMode: StoryPreviewMode,
@@ -65,9 +70,11 @@ data class StoriesSettingsUiState(
     val glassPosts: Boolean = false,
     val backgroundStyle: PostBackgroundStyle = PostBackgroundStyle.Solid,
     val pureBlackDarkMode: Boolean = false,
+    val automaticStoryPreviews: Boolean? = null,
 )
 
 enum class StoriesBooleanSetting(internal val preference: StoryBooleanPreference) {
+    AutomaticStoryPreviews(StoryBooleanPreference.AUTOMATIC_STORY_PREVIEWS),
     BorderlessLargeImage(StoryBooleanPreference.BORDERLESS_LARGE_IMAGE),
     GlassPosts(StoryBooleanPreference.GLASS_POSTS),
     Tint(StoryBooleanPreference.TINT_CARD_USING_PREVIEW),
@@ -110,6 +117,7 @@ fun StoriesSettingsScreen(
     contentVersion: Int = 0,
 ) {
     var readActionDialog by rememberSaveable { mutableStateOf<StoriesStringSetting?>(null) }
+    val previewsAllowed = state.automaticStoryPreviews != false
     // Palette settings remain reachable even when story tint is disabled.
     PreloadPalettePreviewResources()
     SettingsPage(
@@ -134,6 +142,15 @@ fun StoriesSettingsScreen(
         },
     ) {
         settingsCategory("Layout") {
+            state.automaticStoryPreviews?.let { enabled ->
+                row {
+                    BooleanRow(
+                        AutomaticStoryPreviewsTitle, Res.drawable.ic_public, enabled,
+                        StoriesBooleanSetting.AutomaticStoryPreviews, onBooleanChanged,
+                        summary = automaticStoryPreviewsSummary(state.faviconProvider),
+                    )
+                }
+            }
             row {
                 SegmentedSetting(
                     title = "Preview image",
@@ -144,6 +161,7 @@ fun StoriesSettingsScreen(
                         StoryPreviewMode.LARGE to "Large",
                     ),
                     selected = state.previewImageMode,
+                    enabled = previewsAllowed,
                     onSelected = onPreviewImageModeChanged,
                 )
             }
@@ -244,10 +262,10 @@ fun StoriesSettingsScreen(
                 BooleanRow("Compact layout", Res.drawable.ic_view_agenda, state.compact, StoriesBooleanSetting.Compact, onBooleanChanged, summary = "Hides points, domain and time")
             }
             row {
-                BooleanRow("Summary", Res.drawable.ic_subject, state.showPreviewText, StoriesBooleanSetting.ShowPreviewText, onBooleanChanged)
+                BooleanRow("Summary", Res.drawable.ic_subject, state.showPreviewText, StoriesBooleanSetting.ShowPreviewText, onBooleanChanged, enabled = previewsAllowed)
             }
             row {
-                BooleanRow("Thumbnails", Res.drawable.ic_public, state.showFavicons, StoriesBooleanSetting.ShowFavicons, onBooleanChanged, enabled = !state.compact)
+                BooleanRow("Thumbnails", Res.drawable.ic_public, state.showFavicons, StoriesBooleanSetting.ShowFavicons, onBooleanChanged, enabled = previewsAllowed && !state.compact)
             }
             row {
                 BooleanRow("Points", Res.drawable.ic_thumbs_up_down, state.showPoints, StoriesBooleanSetting.ShowPoints, onBooleanChanged, enabled = !state.compact)

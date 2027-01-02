@@ -82,6 +82,7 @@ internal fun WelcomeAnimatedHeader(
     time: State<Double>,
     title: String = "Welcome to Harmonic",
     subtitle: String = "Choose a style to get started.",
+    compact: Boolean = false,
     launcherIcon: @Composable () -> Unit,
 ) {
     val paths = remember { headerPaths() }
@@ -91,7 +92,8 @@ internal fun WelcomeAnimatedHeader(
     val reply = lerp(scheme.secondaryContainer, scheme.pageBackground, .25f)
     val marks = lerp(scheme.primaryContainer, scheme.onPrimaryContainer, .35f)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        BoxWithConstraints(Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(360f / 190f).testTag("welcome-artwork")) {
+        BoxWithConstraints(Modifier.widthIn(max = if (compact) 248.dp else 360.dp)
+            .fillMaxWidth().aspectRatio(360f / 190f).testTag("welcome-artwork")) {
             val artworkWidth = maxWidth
             Canvas(Modifier.matchParentSize()) {
                 val scale = size.width / 360f
@@ -163,7 +165,7 @@ internal fun WelcomeAnimatedHeader(
             }, horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                title, Modifier.widthIn(max = 240.dp),
+                title, Modifier.widthIn(max = if (compact) 360.dp else 240.dp),
                 color = scheme.onSurface, fontFamily = AppHeadlineFontFamily,
                 fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp,
                 textAlign = TextAlign.Center, style = LocalSettingsPlatformStyle.current.textStyle,

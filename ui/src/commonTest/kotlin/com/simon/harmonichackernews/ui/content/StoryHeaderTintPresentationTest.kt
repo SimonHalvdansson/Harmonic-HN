@@ -28,6 +28,25 @@ class StoryHeaderTintPresentationTest {
     private val mode = "default"
 
     @Test
+    fun optedOutFeedDoesNotExposeImageOrFaviconUrlsToBackgroundPainters() {
+        val story = Story("Cached story", 42, true, false).apply {
+            url = "http://example.com/story"
+            previewImageUrl = imageUrl
+        }
+        val snapshot = StoryListItemSnapshot(story.toSnapshot(), story.presentationSnapshot())
+        val resource = StoryPreviewResourceState(story.id, story.url!!, imageUrl = imageUrl, imageUrlResolved = true)
+        fun row(restricted: Boolean) = storyRowModel(
+            snapshot, 0, StoryDisplaySettings.from(StoredUserSettings(
+                InMemoryKeyValueStore(), emptyFlow(), requireStoryPreviewOptIn = restricted,
+            ).story), resource, base, StoryResourceTintStore.None,
+        )
+        assertNull(row(true).faviconUrl)
+        assertNull(row(true).previewImageUrl)
+        assertEquals(FaviconUrlBuilder.faviconUrl(story.url!!, provider), row(false).faviconUrl)
+        assertEquals(imageUrl, row(false).previewImageUrl)
+    }
+
+    @Test
     fun hnPermalinkSuppliesArtworkForASelfPostOnly() {
         val permalink = "https://news.ycombinator.com/item?id=42"
         val favicon = FaviconUrlBuilder.faviconUrl(permalink, provider)

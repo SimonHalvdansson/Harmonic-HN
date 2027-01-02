@@ -150,6 +150,8 @@ fun HeaderDisplaySettingsRoute(
     val presenter = remember(repository) { CommentsSettingsPresenter(repository) }
     val settings by repository.updates.collectAsStateWithLifecycle(initialValue = repository.snapshot())
     val state = presenter.state(settings)
+    val previewsAllowed = settings.story.automaticStoryPreviews != false
+    val previewHint = if (!previewsAllowed) "Turn on “$AutomaticStoryPreviewsTitle” in Stories" else null
     val displaySettings = CommentDisplaySettings.from(
         preferences = settings.comments.forPureBlackDarkMode(settings.pureBlackDarkMode),
         showInvert = false,
@@ -260,6 +262,7 @@ fun HeaderDisplaySettingsRoute(
                 SettingsCategory("Layout") {
                     SegmentedSetting(
                         title = "Preview image",
+                        summary = previewHint,
                         options = CommentsHeaderImage.entries.map { it to it.label },
                         selected = CommentsHeaderImage.from(
                             displaySettings.showHeaderPreviewImage, displaySettings.headerLayout,
@@ -295,8 +298,8 @@ fun HeaderDisplaySettingsRoute(
                     SettingsDivider()
                     SwitchSettingRow(
                         title = "Thumbnail",
-                        enabled = settings.comments.showHeaderDomain,
-                        summary = if (!settings.comments.showHeaderDomain) "Turn on Domain" else null,
+                        enabled = previewsAllowed && settings.comments.showHeaderDomain,
+                        summary = previewHint ?: if (!settings.comments.showHeaderDomain) "Turn on Domain" else null,
                         icon = Res.drawable.ic_public,
                         checked = settings.comments.showFavicons,
                         onCheckedChange = { repository.setCommentBoolean(CommentBooleanPreference.HEADER_FAVICON, it) },
@@ -311,6 +314,8 @@ fun HeaderDisplaySettingsRoute(
                     SettingsDivider()
                     SwitchSettingRow(
                         title = "Summary",
+                        enabled = previewsAllowed,
+                        summary = previewHint,
                         icon = Res.drawable.ic_subject,
                         checked = settings.comments.showHeaderSummary,
                         onCheckedChange = { repository.setCommentBoolean(CommentBooleanPreference.HEADER_SUMMARY, it) },
@@ -352,12 +357,17 @@ fun HeaderDisplaySettingsRoute(
                         title = "Background tint",
                         summary = when {
                             state.pureBlackDarkMode -> "Forced to Off in pure black mode"
+                            !previewsAllowed -> previewHint
                             !displaySettings.showHeaderPreviewImage -> "Blurred image requires a preview image"
                             else -> null
                         },
                         options = CommentsHeaderTint.entries.map { it to it.label },
                         selected = displaySettings.headerTint,
-                        disabledOptions = if (displaySettings.showHeaderPreviewImage) emptySet() else setOf(CommentsHeaderTint.REPEAT_IMAGE),
+                        disabledOptions = when {
+                            !previewsAllowed -> setOf(CommentsHeaderTint.IMAGE, CommentsHeaderTint.GRADIENT, CommentsHeaderTint.REPEAT_IMAGE)
+                            displaySettings.showHeaderPreviewImage -> emptySet()
+                            else -> setOf(CommentsHeaderTint.REPEAT_IMAGE)
+                        },
                         enabled = !state.pureBlackDarkMode,
                         onSelected = repository::setCommentsHeaderTint,
                     )

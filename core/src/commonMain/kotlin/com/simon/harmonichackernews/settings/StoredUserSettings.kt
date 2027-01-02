@@ -19,6 +19,7 @@ object UserPreferenceKeys {
     const val SHOW_COMMENTS_COUNT = "pref_show_comments_count"
     const val COMPACT_VIEW = "pref_compact_view"
     const val THUMBNAILS = "pref_thumbnails"
+    const val AUTOMATIC_STORY_PREVIEWS = "pref_automatic_story_previews"
     const val STORY_PREVIEW_IMAGE_MODE = "pref_story_preview_image_mode"
     const val STORY_PREVIEW_IMAGE_BORDERLESS = "pref_story_preview_image_borderless"
     const val SHOW_STORY_SUMMARY = "pref_show_story_summary"
@@ -167,7 +168,13 @@ class StoredUserSettings(
     private val showCommentsUpButtonByDefault: Boolean = false,
     private val preloadCommentsFromStoriesByDefault: Boolean = false,
     private val defaultSurfaceEffectMode: SurfaceEffectMode = SurfaceEffectMode.Frosted,
+    private val requireStoryPreviewOptIn: Boolean = false,
 ) : UserSettings {
+    // The feed starts behind Welcome. Apply the choice before the first snapshot, independently
+    // of stored layout options, so presets and restored settings cannot grant permission.
+    private val automaticStoryPreviews: Boolean?
+        get() = if (requireStoryPreviewOptIn) boolean(UserPreferenceKeys.AUTOMATIC_STORY_PREVIEWS, false) else null
+
     private fun readBehavior(): StoryReadBehavior {
         val legacyOpening = when {
             boolean(UserPreferenceKeys.HIDE_CLICKED, false) -> OpenPostAction.Hide
@@ -192,18 +199,20 @@ class StoredUserSettings(
     override val story: StoryPreferences
         get() {
             val paletteConfig = paletteTintConfigKey()
+            val previews = automaticStoryPreviews
             return StoryPreferences(
+                automaticStoryPreviews = previews,
                 showPoints = boolean(UserPreferenceKeys.SHOW_POINTS, true),
                 compactPoints = boolean(UserPreferenceKeys.COMPACT_POINTS, false),
                 includeTopLevelDomain =
                     boolean(UserPreferenceKeys.INCLUDE_TOP_LEVEL_DOMAIN, true),
                 showCommentsCount = boolean(UserPreferenceKeys.SHOW_COMMENTS_COUNT, true),
                 compactView = boolean(UserPreferenceKeys.COMPACT_VIEW, false),
-                showFavicons = boolean(UserPreferenceKeys.THUMBNAILS, true),
-                previewImageMode = previewImageMode(),
+                showFavicons = previews != false && boolean(UserPreferenceKeys.THUMBNAILS, true),
+                previewImageMode = if (previews == false) StoryPreviewMode.OFF else previewImageMode(),
                 borderlessLargePreviewImage =
                     boolean(UserPreferenceKeys.STORY_PREVIEW_IMAGE_BORDERLESS, false),
-                showPreviewText = boolean(UserPreferenceKeys.SHOW_STORY_SUMMARY, false),
+                showPreviewText = previews != false && boolean(UserPreferenceKeys.SHOW_STORY_SUMMARY, false),
                 spacing = RowSpacingPreferences.sanitize(integer(UserPreferenceKeys.STORY_SPACING, RowSpacingPreferences.DEFAULT)),
                 showDividers = boolean(UserPreferenceKeys.STORY_DIVIDERS, false),
                 storyTextSize = storyTextSize(),
@@ -256,11 +265,12 @@ class StoredUserSettings(
 
     override val comments: CommentPreferences
         get() {
+            val previewsAllowed = automaticStoryPreviews != false
             val tintCard = boolean(UserPreferenceKeys.TINT_CARD_USING_PREVIEW, true)
             val headerPreviewImageEnabled =
                 boolean(UserPreferenceKeys.COMMENTS_HEADER_PREVIEW_IMAGE, true)
             val headerTintEnabled = boolean(UserPreferenceKeys.COMMENTS_HEADER_TINT, true)
-            val headerTint = CommentsHeaderTint.fromStored(
+            val configuredHeaderTint = CommentsHeaderTint.fromStored(
                 store.getString(UserPreferenceKeys.COMMENTS_HEADER_TINT_SOURCE),
                 when {
                     !headerTintEnabled || !tintCard -> CommentsHeaderTint.OFF
@@ -268,19 +278,22 @@ class StoredUserSettings(
                     else -> CommentsHeaderTint.IMAGE
                 },
             )
+            val headerTint = if (!previewsAllowed && configuredHeaderTint != CommentsHeaderTint.OFF) {
+                CommentsHeaderTint.THEME
+            } else configuredHeaderTint
             return CommentPreferences(
                 collapseParent = boolean(UserPreferenceKeys.COLLAPSE_PARENT, false),
-                showFavicons = boolean(UserPreferenceKeys.COMMENTS_HEADER_FAVICON, true),
+                showFavicons = previewsAllowed && boolean(UserPreferenceKeys.COMMENTS_HEADER_FAVICON, true),
                 minimalisticHeader = boolean(UserPreferenceKeys.COMMENTS_HEADER_MINIMALISTIC, false),
                 showHeaderDomain = boolean(UserPreferenceKeys.COMMENTS_HEADER_DOMAIN, true),
                 showHeaderPoints = boolean(UserPreferenceKeys.COMMENTS_HEADER_POINTS, true),
-                showHeaderSummary = boolean(UserPreferenceKeys.COMMENTS_HEADER_SUMMARY, false),
+                showHeaderSummary = previewsAllowed && boolean(UserPreferenceKeys.COMMENTS_HEADER_SUMMARY, false),
                 showHeaderCategories = boolean(UserPreferenceKeys.COMMENTS_HEADER_CATEGORIES, true),
                 headerButtons = CommentsHeaderButtons(CommentsHeaderButton.entries
                     .filter { it.configurable && store.contains(it.storageKey) }
                     .associateWith { boolean(it.storageKey, false) }),
                 headerPreviewImageEnabled = headerPreviewImageEnabled,
-                showHeaderPreviewImage = previewImageMode() != StoryPreviewMode.OFF &&
+                showHeaderPreviewImage = previewsAllowed && previewImageMode() != StoryPreviewMode.OFF &&
                     headerPreviewImageEnabled,
                 headerTintEnabled = headerTintEnabled,
                 glassHeader = boolean(UserPreferenceKeys.GLASS_HEADER, false),

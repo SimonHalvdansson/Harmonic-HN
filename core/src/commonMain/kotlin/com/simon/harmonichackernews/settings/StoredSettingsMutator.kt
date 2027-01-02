@@ -437,8 +437,9 @@ class StoredSettingsMutator(
         }
     }
 
-    fun applyWelcomePreset(preset: WelcomePreset) {
+    fun applyWelcomePreset(preset: WelcomePreset, automaticStoryPreviews: Boolean? = null) {
         store.update {
+            automaticStoryPreviews?.let { putBoolean(UserPreferenceKeys.AUTOMATIC_STORY_PREVIEWS, it) }
             writeSurfaceEffectMode(preset.surfaceMode)
             writePostBackgroundStyle(preset.postBackgroundStyle)
             if (preset == WelcomePreset.Glass) {

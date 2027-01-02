@@ -4,12 +4,57 @@ import com.simon.harmonichackernews.StoryType
 import com.simon.harmonichackernews.StoryTypeMenuPolicy
 import com.simon.harmonichackernews.StoryTypeSettingsPolicy
 import com.simon.harmonichackernews.data.LinkPreviewType
+import kotlinx.coroutines.flow.emptyFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class StoredSettingsMutatorTest {
+    @Test
+    fun automaticPreviewsRequireLocalConsentOnlyOnHostsThatRequestIt() {
+        val store = TestKeyValueStore()
+        fun restricted() = StoredUserSettings(store, emptyFlow(), requireStoryPreviewOptIn = true)
+        val writer = StoredSettingsMutator(store)
+        val unrestricted = StoredUserSettings(store, emptyFlow())
+        assertTrue(unrestricted.story.showFavicons)
+        assertEquals(StoryPreviewMode.MEDIUM, unrestricted.story.previewImageMode)
+        assertEquals(null, unrestricted.story.automaticStoryPreviews)
+
+        fun assertPrivate() {
+            val settings = restricted()
+            assertEquals(false, settings.story.automaticStoryPreviews)
+            assertEquals(StoryPreviewMode.OFF, settings.story.previewImageMode)
+            assertFalse(settings.story.showFavicons)
+            assertFalse(settings.story.showPreviewText)
+            assertFalse(settings.comments.showHeaderPreviewImage)
+            assertFalse(settings.comments.showHeaderSummary)
+            assertFalse(settings.comments.showFavicons)
+        }
+        assertPrivate()
+        writer.setStoryBoolean(StoryBooleanPreference.SHOW_SUMMARY, true)
+        writer.setCommentBoolean(CommentBooleanPreference.HEADER_SUMMARY, true)
+        writer.applyWelcomePreset(WelcomePreset.Glass, automaticStoryPreviews = false)
+        assertPrivate()
+        writer.applyWelcomePreset(WelcomePreset.Expressive)
+        assertPrivate()
+        assertTrue(unrestricted.story.showPreviewText)
+        assertTrue(unrestricted.story.showFavicons)
+
+        writer.applyWelcomePreset(WelcomePreset.Glass, automaticStoryPreviews = true)
+        assertEquals(true, restricted().story.automaticStoryPreviews)
+        assertTrue(restricted().story.showFavicons)
+        assertTrue(restricted().story.showPreviewText)
+        assertTrue(restricted().comments.showHeaderSummary)
+        assertEquals(StoryPreviewMode.MEDIUM, restricted().story.previewImageMode)
+        writer.applyWelcomePreset(WelcomePreset.Simple)
+        assertEquals(StoryPreviewMode.OFF, restricted().story.previewImageMode)
+        assertTrue(restricted().story.showFavicons)
+        writer.setStoryBoolean(StoryBooleanPreference.AUTOMATIC_STORY_PREVIEWS, false)
+        writer.resetStoryLayout()
+        assertPrivate()
+    }
+
     @Test
     fun clickedAppearancePreservesDefaultsAndPersistsClampedAdjustments() {
         val store = TestKeyValueStore()

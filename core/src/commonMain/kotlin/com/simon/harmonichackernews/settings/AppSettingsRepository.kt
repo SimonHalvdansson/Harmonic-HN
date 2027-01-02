@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.shareIn
 
 /** Typed story toggles accepted by [StoredSettingsMutator]. */
 enum class StoryBooleanPreference(internal val storageKey: String) {
+    AUTOMATIC_STORY_PREVIEWS(UserPreferenceKeys.AUTOMATIC_STORY_PREVIEWS),
     SHOW_DIVIDERS(UserPreferenceKeys.STORY_DIVIDERS),
     BORDERLESS_LARGE_IMAGE(UserPreferenceKeys.STORY_PREVIEW_IMAGE_BORDERLESS),
     GLASS_POSTS(UserPreferenceKeys.GLASS_POSTS),
@@ -304,7 +305,8 @@ class AppSettingsRepository(
     fun resetSurfaceEffects() = mutator.resetSurfaceEffects()
 
     fun setStoriesToCache(value: Int) = reader.setStoriesToCache(value)
-    fun applyWelcomePreset(preset: WelcomePreset) = mutator.applyWelcomePreset(preset)
+    fun applyWelcomePreset(preset: WelcomePreset, automaticStoryPreviews: Boolean? = null) =
+        mutator.applyWelcomePreset(preset, automaticStoryPreviews)
 
     fun setPaletteTint(
         mode: String?,

@@ -120,6 +120,10 @@ fun storyRowModel(
     nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
 ): StoryRowModel {
     val domain = item.url?.let(DomainNamePolicy::fromUrl).orEmpty()
+    // Background gradients can load a favicon even when the thumbnail itself is hidden.
+    if (!settings.automaticPreviewsAllowed) {
+        return StoryRowModelFactory.create(item, position, resolvedDomain = domain, nowMillis = nowMillis)
+    }
     val favicon = resolvedFaviconUrl(domain, item.url, settings.faviconProvider)
     val paletteMode = PaletteTintPreferences.normalizeConfigKey(settings.paletteTintMode)
     val presentation = item.presentation
@@ -212,7 +216,7 @@ fun rememberSubmissionStoryRowModel(
         domain to resolvedFaviconUrl(domain, story.url, settings.faviconProvider)
     }
     val domain = domainAndFavicon.first
-    val faviconUrl = domainAndFavicon.second
+    val faviconUrl = domainAndFavicon.second.takeIf { settings.automaticPreviewsAllowed }
     val nowMillis = rememberTimeOnResume(story.id, story.createdAtEpochSeconds)
     return StoryRowModelFactory.create(
         story = story,

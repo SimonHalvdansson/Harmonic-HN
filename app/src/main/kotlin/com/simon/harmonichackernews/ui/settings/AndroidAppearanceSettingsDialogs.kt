@@ -33,8 +33,8 @@ fun AndroidWelcomeScreen(
         initialPreset = if (styleChooser) WelcomePreset.current(settings) else WelcomePreset.Expressive,
         storyPreferences = settings.story,
         commentPreferences = settings.comments,
-        onApplyPreset = { preset ->
-            presenter.applyWelcomePreset(preset)
+        onApplyPreset = { preset, previews ->
+            presenter.applyWelcomePreset(preset, previews)
             if (!styleChooser) app.launchState.completeWelcome()
             onDismiss()
         },

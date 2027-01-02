@@ -371,8 +371,8 @@ fun PortableWelcomeScreen(
         initialPreset = if (styleChooser) WelcomePreset.current(settings) else WelcomePreset.Expressive,
         storyPreferences = settings.story,
         commentPreferences = settings.comments,
-        onApplyPreset = { preset ->
-            app.settings.applyWelcomePreset(preset)
+        onApplyPreset = { preset, previews ->
+            app.settings.applyWelcomePreset(preset, previews)
             app.appearance.refreshSelection()
             if (!styleChooser) app.launchState.completeWelcome()
             onDismiss()

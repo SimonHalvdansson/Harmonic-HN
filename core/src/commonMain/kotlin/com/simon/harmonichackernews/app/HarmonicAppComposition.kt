@@ -113,6 +113,7 @@ class HarmonicAppComposition(
         showCommentsUpButtonByDefault = host.showCommentsUpButtonByDefault,
         preloadCommentsFromStoriesByDefault = host.preloadCommentsFromStoriesByDefault,
         defaultSurfaceEffectMode = host.defaultSurfaceEffectMode,
+        requireStoryPreviewOptIn = host.requireStoryPreviewOptIn,
     )
     val userSettings: UserSettings = ThemeUserSettings(
         storedUserSettings, appearance::selection,

@@ -143,9 +143,13 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Coro
                     val previewSize = widgetPreviewImageSize(configuration.previewImageMode, density)
                     val faviconSize = widgetFaviconImageSize(density)
                     val bitmapBudget = widgetBitmapBudget(context, entries.size * 2)
-                    if (configuration.previewImageMode != StoryPreviewMode.OFF || configuration.tint || app.userSettings.story.showFavicons) {
+                    val preferences = app.userSettings.story
+                    if (preferences.automaticStoryPreviews != false &&
+                        (configuration.previewImageMode != StoryPreviewMode.OFF || configuration.tint || preferences.showFavicons)
+                    ) {
                         withTimeoutOrNull(25_000) {
                             result.stories.zip(entries).chunked(4).forEach { batch ->
+                                if (app.userSettings.story.automaticStoryPreviews == false) return@withTimeoutOrNull
                                 coroutineScope {
                                     batch.map { (story, entry) -> async {
                                         withTimeoutOrNull(6_000) {

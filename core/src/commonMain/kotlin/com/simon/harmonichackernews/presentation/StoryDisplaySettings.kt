@@ -40,6 +40,7 @@ data class StoryDisplaySettings(
     val showDividers: Boolean = false,
     val spacing: Int = com.simon.harmonichackernews.settings.RowSpacingPreferences.DEFAULT,
     val categoryTagLocation: com.simon.harmonichackernews.settings.CategoryTagLocation = com.simon.harmonichackernews.settings.CategoryTagLocation.TITLE,
+    val automaticPreviewsAllowed: Boolean = true,
 ) {
     val outline: Boolean get() = displayStyle == DisplayStyle.OUTLINED
     val cardStyle: Boolean get() = displayStyle == DisplayStyle.RAISED || displayStyle == DisplayStyle.OUTLINED
@@ -63,6 +64,7 @@ data class StoryDisplaySettings(
 
     companion object {
         fun from(preferences: StoryPreferences): StoryDisplaySettings = StoryDisplaySettings(
+            automaticPreviewsAllowed = preferences.automaticStoryPreviews != false,
             showPoints = preferences.showPoints,
             compactPoints = preferences.compactPoints,
             includeTopLevelDomain = preferences.includeTopLevelDomain,

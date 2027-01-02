@@ -58,8 +58,16 @@ class StoryListResourceRuntime(
         }
     }
 
-    fun updateSettings(settings: StoryDisplaySettings): StoryDisplaySettings.UpdateResult =
-        settings.changesFrom(this.settings).also { this.settings = settings }
+    fun updateSettings(settings: StoryDisplaySettings): StoryDisplaySettings.UpdateResult {
+        val previous = this.settings
+        this.settings = settings
+        if (previous.automaticPreviewsAllowed && !settings.automaticPreviewsAllowed) {
+            resetPrefetches()
+            listRequestedIds.forEach(resourceRuntime::cancelLoad)
+            listRequestedIds.clear()
+        }
+        return settings.changesFrom(previous)
+    }
 
     fun setResourceChangedListener(listener: (() -> Unit)?) {
         resourceChangedListener = listener
@@ -73,6 +81,7 @@ class StoryListResourceRuntime(
     fun stateFor(storyId: Int): StoryPreviewResourceState? = resourceRuntime.stateFor(storyId)
 
     fun request(story: Story?) {
+        if (!settings.automaticPreviewsAllowed) return
         val previewEnabled = settings.previewImageMode != StoryPreviewMode.OFF
         if (!previewEnabled && !settings.showPreviewText) return
         // A queued prefetch can outlive its feed. Do not repopulate state pruned on replacement.
@@ -94,8 +103,11 @@ class StoryListResourceRuntime(
     fun requestDialogWindow(selectedStoryId: Int) {
         val selected = dialogStories.indexOfFirst { it.id == selectedStoryId }
         if (selected < 0) return
-        val window = listOfNotNull(dialogStories[selected], dialogStories.getOrNull(selected + 1),
-            dialogStories.getOrNull(selected - 1))
+        // Long-pressing requests this story, not a preload of the adjacent links.
+        val window = if (settings.automaticPreviewsAllowed) {
+            listOfNotNull(dialogStories[selected], dialogStories.getOrNull(selected + 1),
+                dialogStories.getOrNull(selected - 1))
+        } else listOf(dialogStories[selected])
         val ids = window.mapTo(mutableSetOf()) { it.id }
         cancelDialogLoadsExcept(ids)
         dialogWindowIds = ids
@@ -160,7 +172,7 @@ class StoryListResourceRuntime(
     }
 
     fun prefetchStory(story: Story?, stories: List<Story>) {
-        if (story == null) return
+        if (story == null || !settings.automaticPreviewsAllowed) return
         prefetchRuntime.enqueue(story, stories)
     }
 
@@ -171,7 +183,7 @@ class StoryListResourceRuntime(
         lastVisibleItem: Int = -1,
         paginationVisibleCount: Int? = null,
     ) {
-        if (stories.isEmpty() ||
+        if (stories.isEmpty() || !settings.automaticPreviewsAllowed ||
             settings.previewImageMode == StoryPreviewMode.OFF && !settings.showPreviewText
         ) {
             return

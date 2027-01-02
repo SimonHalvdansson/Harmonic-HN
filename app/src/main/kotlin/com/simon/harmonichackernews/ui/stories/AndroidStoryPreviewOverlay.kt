@@ -40,8 +40,8 @@ internal fun AndroidStoryPreviewOverlay(
         val summaryState = StoryPreviewSummaryState(
             result = previewResource?.summary,
         )
-        val faviconUrl = remember(story.id, story.url, faviconProvider) {
-            if (!story.isLink || story.url.isNullOrBlank()) {
+        val faviconUrl = remember(story.id, story.url, faviconProvider, displaySettings.automaticPreviewsAllowed) {
+            if (!displaySettings.automaticPreviewsAllowed || !story.isLink || story.url.isNullOrBlank()) {
                 null
             } else {
                 runCatching {

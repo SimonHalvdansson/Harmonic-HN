@@ -31,6 +31,16 @@ class SettingsTransferTest {
         """{"format":"harmonic-settings","version":$version,"settings":$values,"nighttime":$nighttime}"""
 
     @Test
+    fun automaticStoryPreviewPermissionCannotBeImportedOrExported() {
+        val key = UserPreferenceKeys.AUTOMATIC_STORY_PREVIEWS
+        store.putBoolean(key, true)
+        assertFalse(key in transfer.export())
+        store.remove(key)
+        transfer.import(document("""{"$key":true}"""))
+        assertFalse(store.contains(key))
+    }
+
+    @Test
     fun roundTripRestoresTypedValuesAndDefaultsWithoutTouchingPrivateData() {
         store.putBoolean(UserPreferenceKeys.SHOW_POINTS, false)
         store.putBoolean(UserPreferenceKeys.QUOTE_PADDING, false)

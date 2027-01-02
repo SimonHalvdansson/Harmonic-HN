@@ -63,6 +63,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simon.harmonichackernews.presentation.StoryDisplaySettings
+import com.simon.harmonichackernews.resources.HarmonicDimens
 import com.simon.harmonichackernews.resources.Res
 import com.simon.harmonichackernews.resources.ic_arrow_forward
 import com.simon.harmonichackernews.resources.ic_check
@@ -74,6 +75,7 @@ import com.simon.harmonichackernews.settings.GlassPreferences
 import com.simon.harmonichackernews.settings.GlassSurface
 import com.simon.harmonichackernews.settings.PreviewTintPolicy
 import com.simon.harmonichackernews.settings.StoryPreferences
+import com.simon.harmonichackernews.settings.StoryPreviewMode
 import com.simon.harmonichackernews.settings.SurfaceEffectPreferences
 import com.simon.harmonichackernews.settings.SurfaceEffectMode
 import com.simon.harmonichackernews.settings.WelcomePreset
@@ -106,7 +108,7 @@ fun WelcomeScreen(
     initialPreset: WelcomePreset,
     storyPreferences: StoryPreferences,
     commentPreferences: CommentPreferences,
-    onApplyPreset: (WelcomePreset) -> Unit,
+    onApplyPreset: (WelcomePreset, Boolean?) -> Unit,
     filterButtonColors: HarmonicFilterButtonColors,
     contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
     launcherIcon: @Composable () -> Unit,
@@ -117,9 +119,9 @@ fun WelcomeScreen(
         initialPreset = initialPreset,
         storyPreferences = storyPreferences,
         commentPreferences = commentPreferences,
-        onApplyPreset = { preset ->
+        onApplyPreset = { preset, previews ->
             forwardExit()
-            onApplyPreset(preset)
+            onApplyPreset(preset, previews)
         },
         filterButtonColors = filterButtonColors,
         contentWindowInsets = contentWindowInsets,
@@ -133,7 +135,7 @@ internal fun WelcomeScreenContent(
     initialPreset: WelcomePreset,
     storyPreferences: StoryPreferences,
     commentPreferences: CommentPreferences,
-    onApplyPreset: (WelcomePreset) -> Unit,
+    onApplyPreset: (WelcomePreset, Boolean?) -> Unit,
     filterButtonColors: HarmonicFilterButtonColors,
     contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
     entranceTime: State<Double> = rememberWelcomeAnimationTime(),
@@ -148,6 +150,10 @@ internal fun WelcomeScreenContent(
         }
     }
     var preset by rememberSaveable(initialPreset) { mutableStateOf(initialPreset) }
+    // Keep this local until Get started. The feed is already running behind Welcome.
+    val offerPreviews = !styleChooser && storyPreferences.automaticStoryPreviews != null
+    var previews by rememberSaveable { mutableStateOf(storyPreferences.automaticStoryPreviews == true) }
+    val style = WelcomeStyle(preset, previews.takeIf { offerPreviews })
     val layoutDirection = LocalLayoutDirection.current
 
     val density = LocalDensity.current
@@ -170,7 +176,7 @@ internal fun WelcomeScreenContent(
                     preset = preset,
                     styleChooser = styleChooser,
                     hazeState = hazeState,
-                    onClick = { onApplyPreset(preset) },
+                    onClick = { onApplyPreset(preset, style.images) },
                     modifier = Modifier.widthIn(min = 180.dp, max = 320.dp)
                         .onSizeChanged { actionHeight = with(density) { it.height.toDp() } }
                         .welcomeEntrance(reveal, order = 3),
@@ -180,16 +186,23 @@ internal fun WelcomeScreenContent(
     ) { insets ->
         BoxWithConstraints(Modifier.fillMaxSize().sharedHazeSource(hazeState), contentAlignment = Alignment.TopCenter) {
             WelcomeBackground(reveal, Modifier.matchParentSize())
-            val topSpacing = if (maxWidth >= 600.dp) 48.dp else 24.dp
+            val topSpacing = when {
+                offerPreviews -> 12.dp
+                maxWidth >= 600.dp -> 48.dp
+                else -> 24.dp
+            }
+            // On shorter windows keep the disclosure scrollable above the fixed action.
+            val actionSpace = insets.calculateBottomPadding() + actionHeight
             LazyColumn(
                 modifier = Modifier.fillMaxSize()
+                    .then(if (offerPreviews) Modifier.padding(bottom = actionSpace + 24.dp) else Modifier)
                     .consumeWindowInsets(insets).testTag("welcome-content"),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(
                     start = insets.calculateStartPadding(layoutDirection),
                     end = insets.calculateEndPadding(layoutDirection),
                     top = insets.calculateTopPadding() + topSpacing,
-                    bottom = insets.calculateBottomPadding() + actionHeight + 40.dp,
+                    bottom = if (offerPreviews) 0.dp else actionSpace + 40.dp,
                 ),
             ) {
                 item {
@@ -197,6 +210,7 @@ internal fun WelcomeScreenContent(
                         .testTag("welcome-content-column").padding(horizontal = 16.dp)) {
                         WelcomeAnimatedHeader(
                             time = reveal,
+                            compact = offerPreviews,
                             title = if (styleChooser) "Choose your style" else "Welcome to Harmonic",
                             subtitle = if (styleChooser) {
                                 "Preview how stories and comments will look."
@@ -209,7 +223,7 @@ internal fun WelcomeScreenContent(
                 }
                 item {
                     WelcomePreviewArea(
-                        preset = preset,
+                        style = style,
                         storyPreferences = storyPreferences,
                         commentPreferences = commentPreferences,
                         entranceTime = reveal,
@@ -231,23 +245,27 @@ internal fun WelcomeScreenContent(
                             .padding(horizontal = 20.dp, vertical = 12.dp)
                             .welcomeEntrance(reveal, order = 2),
                         content = {
-                            WelcomePreset.entries.forEach { candidate ->
+                            style.choices.forEach { candidate ->
+                                val selected = candidate == style
+                                val showImages = candidate.images ?: (storyPreferences.automaticStoryPreviews != false)
                                 val alpha = animateFloatAsState(
-                                    if (candidate == preset) 1f else 0f,
-                                    animationSpec = if (candidate == preset) tween(120, 60) else tween(70),
+                                    if (selected) 1f else 0f,
+                                    animationSpec = if (selected) tween(120, 60) else tween(70),
                                     label = "Style caption",
                                 )
                                 Text(
-                                    text = when (candidate) {
-                                        WelcomePreset.Glass -> "Translucent controls and photo backdrops"
-                                        WelcomePreset.Expressive -> "Tinted cards and rounded text"
+                                    text = when (candidate.preset) {
+                                        WelcomePreset.Glass -> if (showImages) "Translucent controls and photo backdrops"
+                                            else "Translucent controls and glass cards"
+                                        WelcomePreset.Expressive -> if (showImages) "Tinted cards and rounded text"
+                                            else "Rounded cards and text"
                                         WelcomePreset.Simple -> "A compact list without image previews"
                                     },
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontFamily = AppUiFontFamily,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    modifier = (if (candidate == preset) Modifier else Modifier.clearAndSetSemantics { })
+                                    modifier = (if (selected) Modifier else Modifier.clearAndSetSemantics { })
                                         .graphicsLayer { this.alpha = alpha.value },
                                 )
                             }
@@ -259,7 +277,20 @@ internal fun WelcomeScreenContent(
                         }
                     }
                 }
-
+                if (offerPreviews) {
+                    item {
+                        Box(Modifier.widthIn(max = 560.dp).fillMaxWidth().welcomeEntrance(reveal, order = 3)) {
+                            SettingsMainToggle(
+                                title = AutomaticStoryPreviewsTitle,
+                                summary = automaticStoryPreviewsSummary(storyPreferences.faviconProvider),
+                                switchSpacing = HarmonicDimens.compose_settings_row_trailing_start_space,
+                                checked = previews,
+                                enabled = true,
+                                onCheckedChange = { previews = it },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -341,28 +372,40 @@ internal fun Modifier.welcomeEntrance(time: State<Double>, order: Int): Modifier
 
 private val LargestPreviewHeight = HorizontalAlignmentLine(::maxOf)
 
+// Measure both image states only when Welcome offers the switch. The controls below
+// the sample stay put while the story and comment move to their new positions.
+private data class WelcomeStyle(val preset: WelcomePreset, val images: Boolean? = null) {
+    val choices get() = if (images == null) presets else presetsWithImagesToggle
+
+    private companion object {
+        val presets = WelcomePreset.entries.map { WelcomeStyle(it) }
+        val presetsWithImagesToggle = WelcomePreset.entries.flatMap {
+            listOf(WelcomeStyle(it, false), WelcomeStyle(it, true))
+        }
+    }
+}
+
 @Composable
 private fun WelcomePreviewArea(
-    preset: WelcomePreset,
+    style: WelcomeStyle,
     storyPreferences: StoryPreferences,
     commentPreferences: CommentPreferences,
     entranceTime: State<Double>,
 ) {
-    val transition = updateTransition(preset, label = "Welcome style")
-    val weights = WelcomePreset.entries.map { candidate ->
-        transition.animateFloat(transitionSpec = { MaterialTheme.motionScheme.defaultEffectsSpec() }) {
-            if (it == candidate) 1f else 0f
-        }
-    }
     Layout(
         modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 4.dp)
             .padding(top = 16.dp).testTag("welcome-preview"),
         content = {
             Layout(modifier = Modifier.testTag("welcome-preview-content"), content = {
-                WelcomePreviewRow(preset, weights, Modifier.testTag("welcome-story-preview")
-                    .welcomeEntrance(entranceTime, order = 0)) { WelcomeStoryPreview(it, storyPreferences) }
-                WelcomePreviewRow(preset, weights, Modifier.testTag("welcome-comment-preview")
-                    .welcomeEntrance(entranceTime, order = 1)) { WelcomeCommentPreview(it, commentPreferences) }
+                WelcomePreviewRow(style, Modifier.testTag("welcome-story-preview")
+                    .welcomeEntrance(entranceTime, order = 0)) { candidate ->
+                    val preferences = candidate.images?.let { enabled ->
+                        storyPreferences.copy(automaticStoryPreviews = enabled, showFavicons = enabled)
+                    } ?: storyPreferences
+                    WelcomeStoryPreview(candidate.preset, preferences)
+                }
+                WelcomePreviewRow(WelcomeStyle(style.preset), Modifier.testTag("welcome-comment-preview")
+                    .welcomeEntrance(entranceTime, order = 1)) { WelcomeCommentPreview(it.preset, commentPreferences) }
             }) { children, constraints ->
                 val (story, comment) = children.map { it.measure(constraints.copy(minHeight = 0)) }
                 val maxHeight = story[LargestPreviewHeight] + comment[LargestPreviewHeight]
@@ -382,19 +425,24 @@ private fun WelcomePreviewArea(
 /** Measure the real rows at this width. Text can rewrap without moving the chooser or snapping the next row. */
 @Composable
 private fun WelcomePreviewRow(
-    selected: WelcomePreset,
-    weights: List<State<Float>>,
+    selected: WelcomeStyle,
     modifier: Modifier,
-    content: @Composable (WelcomePreset) -> Unit,
+    content: @Composable (WelcomeStyle) -> Unit,
 ) {
+    val transition = updateTransition(selected, label = "Welcome style")
+    val weights = selected.choices.map { candidate ->
+        transition.animateFloat(transitionSpec = { MaterialTheme.motionScheme.defaultEffectsSpec() }) {
+            if (it == candidate) 1f else 0f
+        }
+    }
     val pureBlack = LocalHazePreferences.current?.pureBlackDarkMode == true
     Layout(
         modifier = modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
         content = {
-            WelcomePreset.entries.forEach { candidate ->
-                val glass = candidate == WelcomePreset.Glass
-                val effects = remember(candidate, pureBlack) {
-                    SurfaceEffectPreferences(candidate.surfaceMode, GlassPreferences(
+            selected.choices.forEach { candidate ->
+                val glass = candidate.preset == WelcomePreset.Glass
+                val effects = remember(candidate.preset, pureBlack) {
+                    SurfaceEffectPreferences(candidate.preset.surfaceMode, GlassPreferences(
                         enabled = GlassSurface.entries.associateWith { glass },
                     ), pureBlack)
                 }
@@ -492,7 +540,7 @@ private fun WelcomeStoryPreview(
         displayStyle = preset.displayStyle,
         tintCardsFromImages = preset.cards,
         font = preset.font,
-        previewImageMode = preset.previewMode,
+        previewImageMode = if (storyPreferences.automaticStoryPreviews == false) StoryPreviewMode.OFF else preset.previewMode,
         glassPosts = preset == WelcomePreset.Glass,
         backgroundStyle = preset.postBackgroundStyle,
     ).forPureBlackDarkMode(LocalHazePreferences.current?.pureBlackDarkMode == true)

@@ -39,6 +39,7 @@ class StoriesSettingsPresenter(
     ): StoriesSettingsUiState {
         val story = settings.story.forPureBlackDarkMode(settings.pureBlackDarkMode)
         return StoriesSettingsUiState(
+            automaticStoryPreviews = story.automaticStoryPreviews,
             pureBlackDarkMode = settings.pureBlackDarkMode,
             previewModel = previewModel,
             spacing = story.spacing,
@@ -82,7 +83,8 @@ class StoriesSettingsPresenter(
     ): Set<SettingsPlatformEffect> {
         repository.setStoryBoolean(setting.preference, value)
         return buildSet {
-            if (setting == StoriesBooleanSetting.IncludeTopLevelDomain ||
+            if (setting == StoriesBooleanSetting.AutomaticStoryPreviews ||
+                setting == StoriesBooleanSetting.IncludeTopLevelDomain ||
                 setting == StoriesBooleanSetting.ShowIndex
             ) add(SettingsPlatformEffect.RefreshStoryWidgets)
         }
@@ -333,7 +335,8 @@ class AppearanceSettingsPresenter(
     }
 
     fun setFont(value: AppFont) = repository.setFont(value)
-    fun applyWelcomePreset(preset: WelcomePreset) = repository.applyWelcomePreset(preset)
+    fun applyWelcomePreset(preset: WelcomePreset, automaticStoryPreviews: Boolean? = null) =
+        repository.applyWelcomePreset(preset, automaticStoryPreviews)
     fun setPaletteTint(
         mode: String?,
         strength: Int,

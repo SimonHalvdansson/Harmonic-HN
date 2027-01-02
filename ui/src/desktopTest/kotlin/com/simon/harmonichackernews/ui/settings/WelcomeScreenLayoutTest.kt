@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.simon.harmonichackernews.app.DesktopHarmonicAppBootstrap
@@ -25,6 +27,8 @@ import com.simon.harmonichackernews.resources.harmonic_app_icon
 import org.jetbrains.compose.resources.painterResource
 import com.simon.harmonichackernews.settings.AppSettingsRepository
 import com.simon.harmonichackernews.settings.InMemoryKeyValueStore
+import com.simon.harmonichackernews.settings.StoredSettingsMutator
+import com.simon.harmonichackernews.settings.StoredUserSettings
 import com.simon.harmonichackernews.ui.common.harmonicFilterButtonColors
 import com.simon.harmonichackernews.ui.theme.HarmonicTheme
 import com.simon.harmonichackernews.ui.theme.HarmonicThemeCatalog
@@ -37,6 +41,83 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class WelcomeScreenLayoutTest {
+    @Test
+    fun previewSwitchAnimatesInPlaceAndOnlyCommitsOnGetStarted() = SwingUtilities.invokeAndWait {
+        val store = InMemoryKeyValueStore()
+        val reader = StoredUserSettings(store, store.changes, requireStoryPreviewOptIn = true)
+        val repository = AppSettingsRepository(reader, StoredSettingsMutator(store))
+        val bootstrap = DesktopHarmonicAppBootstrap.inMemory("WelcomeOptInTest")
+        val styleChooser = mutableStateOf(false)
+        val scene = ImageComposeScene(400, 920, Density(1f)) {
+            val theme = HarmonicThemeCatalog.resolve("material_light", false)
+            HarmonicTheme(theme.colorScheme, theme.dark) {
+                CompositionLocalProvider(LocalHarmonicUiDependencies provides HarmonicUiDependencies(bootstrap.app, bootstrap.scene)) {
+                    WelcomeScreenContent(
+                        styleChooser = styleChooser.value,
+                        initialPreset = WelcomePreset.Expressive,
+                        storyPreferences = reader.story,
+                        commentPreferences = reader.comments,
+                        onApplyPreset = repository::applyWelcomePreset,
+                        filterButtonColors = harmonicFilterButtonColors(),
+                        contentWindowInsets = WindowInsets(top = 54, bottom = 24),
+                        entranceTime = mutableStateOf(-1.0),
+                        launcherIcon = {},
+                    )
+                }
+            }
+        }
+        try {
+            var time = 0L
+            fun frame() { scene.render(time.also { time += 16_666_667L }).close() }
+            fun settle() { repeat(16) { frame() } }
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            fun allNodes() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+            fun toggle() = allNodes().singleOrNull { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }
+            fun click(node: SemanticsNode) {
+                assertTrue(node.config[SemanticsActions.OnClick].action!!.invoke())
+                settle()
+            }
+            fun tagged(tag: String) = allNodes().single { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+            fun action() = tagged("welcome-action")
+            fun toggleImages() {
+                val switchBounds = toggle()!!.boundsInRoot
+                val presetBounds = tagged("welcome-presets").boundsInRoot
+                val start = tagged("welcome-story-preview").boundsInRoot.height
+                assertTrue(toggle()!!.config[SemanticsActions.OnClick].action!!.invoke())
+                val heights = List(24) {
+                    frame()
+                    assertEquals(switchBounds, toggle()!!.boundsInRoot)
+                    assertEquals(presetBounds, tagged("welcome-presets").boundsInRoot)
+                    tagged("welcome-story-preview").boundsInRoot.height
+                }
+                val end = heights.last()
+                assertTrue(heights.any { it > minOf(start, end) && it < maxOf(start, end) },
+                    "The sample should animate between heights, got $start then $heights")
+            }
+            settle()
+            assertEquals(ToggleableState.Off, toggle()!!.config[SemanticsProperties.ToggleableState])
+            assertTrue(toggle()!!.boundsInRoot.bottom < action().boundsInRoot.top)
+            click(action())
+            assertEquals(false, reader.story.automaticStoryPreviews)
+            toggleImages()
+            toggleImages()
+            assertEquals(ToggleableState.Off, toggle()!!.config[SemanticsProperties.ToggleableState])
+            toggleImages()
+            assertEquals(ToggleableState.On, toggle()!!.config[SemanticsProperties.ToggleableState])
+            assertEquals(false, reader.story.automaticStoryPreviews)
+            click(action())
+            assertEquals(true, reader.story.automaticStoryPreviews)
+            styleChooser.value = true
+            settle()
+            assertEquals(null, toggle())
+            click(action())
+            assertEquals(true, reader.story.automaticStoryPreviews)
+        } finally {
+            scene.close()
+            bootstrap.close()
+        }
+    }
+
     private data class WindowCase(
         val width: Int,
         val height: Int,
@@ -74,7 +155,10 @@ class WelcomeScreenLayoutTest {
                             initialPreset = WelcomePreset.Expressive,
                             storyPreferences = settings.story,
                             commentPreferences = settings.comments,
-                            onApplyPreset = { applied = it },
+                            onApplyPreset = { preset, previews ->
+                                assertEquals(null, previews)
+                                applied = preset
+                            },
                             filterButtonColors = harmonicFilterButtonColors(),
                             contentWindowInsets = WindowInsets(top = topInset, right = rightInset, bottom = bottomInset),
                             launcherIcon = { Image(painterResource(Res.drawable.harmonic_app_icon), null, Modifier.size(64.dp).testTag("welcome-icon")) },
@@ -104,6 +188,7 @@ class WelcomeScreenLayoutTest {
                 }
                 settle()
                 val content = tagged("welcome-content").boundsInRoot
+                assertTrue(allNodes().none { it.config.getOrNull(SemanticsProperties.ToggleableState) != null })
                 val column = tagged("welcome-content-column").boundsInRoot
                 val action = tagged("welcome-action").boundsInRoot
                 val surface = tagged("welcome-surface").boundsInRoot

@@ -180,7 +180,8 @@ class SettingsTransfer(private val store: KeyValueStore, private val scheduleSto
         )
 
         private val rules: Map<String, Rule> = buildMap {
-            (StoryBooleanPreference.entries.map { it.storageKey } +
+            // Permission to contact third parties is a local choice, never a backup setting.
+            (StoryBooleanPreference.entries.filterNot { it == StoryBooleanPreference.AUTOMATIC_STORY_PREVIEWS }.map { it.storageKey } +
                 CommentBooleanPreference.entries.map { it.storageKey } +
                 CommentsHeaderButton.entries.filter { it.configurable }.map { it.storageKey } +
                 ReadingBooleanPreference.entries.map { it.storageKey } +

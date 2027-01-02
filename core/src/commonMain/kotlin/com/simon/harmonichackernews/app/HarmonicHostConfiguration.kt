@@ -51,6 +51,7 @@ class HarmonicHostConfiguration(
     val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     val editorDrafts: EditorDraftStorage = InMemoryEditorDraftStorage(),
     val storyResourceTints: StoryResourceTintStore? = null,
+    val requireStoryPreviewOptIn: Boolean = false,
 ) {
     companion object {
         /** Explicitly non-persistent configuration for previews and host-contract checks. */

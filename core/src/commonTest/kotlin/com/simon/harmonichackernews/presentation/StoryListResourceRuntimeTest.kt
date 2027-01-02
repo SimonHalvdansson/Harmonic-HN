@@ -5,6 +5,9 @@ import com.simon.harmonichackernews.data.Story
 import com.simon.harmonichackernews.data.StoryResourceTintRepository
 import com.simon.harmonichackernews.network.StoryResourceTintState
 import com.simon.harmonichackernews.settings.InMemoryKeyValueStore
+import com.simon.harmonichackernews.settings.StoredUserSettings
+import com.simon.harmonichackernews.settings.StoredSettingsMutator
+import com.simon.harmonichackernews.settings.WelcomePreset
 import com.simon.harmonichackernews.settings.StoryPreviewTintState
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -28,6 +31,55 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StoryListResourceRuntimeTest {
+    @Test
+    fun welcomeBlocksAutomaticLoadsUntilAcceptedAndExplicitPreviewSkipsNeighbours() = runTest {
+        val store = InMemoryKeyValueStore()
+        val reader = StoredUserSettings(store, store.changes, requireStoryPreviewOptIn = true)
+        val writer = StoredSettingsMutator(store)
+        val requests = mutableListOf<StoryPreviewResourceRequest>()
+        val runtime = StoryListResourceRuntime(
+            backgroundScope, recordingService(requests), StoryDisplaySettings.from(reader.story),
+        )
+        val stories = List(3) { index -> story().apply { id += index } }
+        runtime.prefetchNearViewport(stories, 3)
+        stories.forEach { runtime.prefetchStory(it, stories) }
+        runtime.request(stories.first())
+        runCurrent()
+        assertTrue(requests.isEmpty())
+
+        runtime.openDialog(stories, stories[1].id)
+        runCurrent()
+        assertEquals(listOf(stories[1].id), requests.map { it.storyId })
+        runtime.closeDialog()
+        writer.applyWelcomePreset(WelcomePreset.Expressive, automaticStoryPreviews = true)
+        runtime.updateSettings(StoryDisplaySettings.from(reader.story))
+        runtime.prefetchNearViewport(stories, 3)
+        runCurrent()
+        assertEquals(stories.map { it.id }.toSet(), requests.map { it.storyId }.toSet())
+        runtime.dispose()
+    }
+
+    @Test
+    fun revokingAutomaticPreviewsCancelsPendingListRequests() = runTest {
+        val active = mutableSetOf<Int>()
+        val allowed = settings(StoryPreviewMode.MEDIUM, false)
+        val runtime = StoryListResourceRuntime(backgroundScope, object : StoryPreviewResourceService {
+            override suspend fun readCached(request: StoryPreviewResourceRequest) = CachedStoryPreviewResource(false, null, null)
+            override suspend fun load(request: StoryPreviewResourceRequest): PreviewContent {
+                active += request.storyId
+                try { awaitCancellation() } finally { active -= request.storyId }
+            }
+        }, allowed)
+        val stories = List(20) { index -> story().apply { id += index } }
+        runtime.prefetchNearViewport(stories, stories.size)
+        runCurrent()
+        assertTrue(active.isNotEmpty())
+        runtime.updateSettings(allowed.copy(automaticPreviewsAllowed = false))
+        testScheduler.advanceTimeBy(1_000)
+        assertTrue(active.isEmpty())
+        runtime.dispose()
+    }
+
     @Test
     fun onlyCanonicalTintIsPublishedWhenAnotherSurfaceHasAlreadySampledTheImage() = runTest {
         val store = StoryResourceTintRepository(InMemoryKeyValueStore())
